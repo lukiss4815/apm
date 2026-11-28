@@ -14,6 +14,10 @@ info:
       actions based on it and never re-implement authorization rules.
     - Unhandled server errors: every operation may return `500` (`internal_error`); it is not repeated
       per operation.
+    - Protocol errors: a known path with an unsupported HTTP method returns `405` (`method_not_allowed`),
+      a request body with a `Content-Type` other than `application/json` returns `415`
+      (`unsupported_media_type`), and an unknown path returns `404` (`not_found`). They are not
+      repeated per operation.
 servers:
   - url: http://localhost:5080
     description: Local backend (docker compose)
@@ -898,8 +902,7 @@ components:
           description: Element type when type = list
         required: { type: boolean, default: false }
         default:
-          description: Default value (any type). Absent = the option has no default; null = the default is null.
-          nullable: true
+          description: Default value (any type, including null). Absent = the option has no default; null = the default is null.
         choices:
           type: array
           items: {}
@@ -1050,6 +1053,7 @@ components:
           items: { $ref: '#/components/schemas/GroupRef' }
         latestVersion: { $ref: '#/components/schemas/VersionRef' }
         latestApprovedVersion:
+          type: object
           allOf: [ { $ref: '#/components/schemas/VersionRef' } ]
           nullable: true
         isArchived: { type: boolean }
@@ -1128,6 +1132,7 @@ components:
           additionalProperties: true
           description: Keys = module option names; values match ModuleOption.type. Values are literal (no Jinja).
         condition:
+          type: object
           allOf: [ { $ref: '#/components/schemas/TaskCondition' } ]
           nullable: true
         become: { type: boolean, nullable: true, description: 'null = inherit from the play' }
@@ -1188,6 +1193,7 @@ components:
         updatedAt: { type: string, format: date-time }
         submittedAt: { type: string, format: date-time, nullable: true }
         review:
+          type: object
           allOf: [ { $ref: '#/components/schemas/Review' } ]
           nullable: true
         validation: { $ref: '#/components/schemas/ValidationState' }
@@ -1360,6 +1366,7 @@ components:
         id: { type: string, format: uuid }
         occurredAt: { type: string, format: date-time }
         actor:
+          type: object
           allOf: [ { $ref: '#/components/schemas/UserRef' } ]
           nullable: true
           description: null = system
@@ -1392,6 +1399,8 @@ components:
         - forbidden
         - self_review_forbidden
         - not_found
+        - method_not_allowed
+        - unsupported_media_type
         - concurrency_conflict
         - draft_already_exists
         - version_not_draft
@@ -1414,6 +1423,7 @@ components:
       description: |
         RFC 7807. `code` is always present. For 400 `validation_failed`, `errors` holds messages keyed by
         field path, e.g. "name", "targetGroupIds", "tasks[2].name", "tasks[2].params.state", "tasks[2].condition".
+        The key "" (empty string) refers to the request body as a whole (unparsable or empty body).
       required: [title, status, code, traceId]
       properties:
         type: { type: string }

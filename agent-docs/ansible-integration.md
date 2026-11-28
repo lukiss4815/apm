@@ -71,7 +71,7 @@ URL values (`get_url.url`, `git.repo`) must not contain credentials either – c
 ### 3.3 Import pipeline (`POST /api/v1/modules/import`, Admin)
 1. API reads `modules.json`, calls tooling `POST /v1/module-docs` with the FQCN list.
 2. Tooling runs `ansible-doc -j -t module <fqcn…>` and returns the `doc` object per module. **(verified)** Unknown modules only produce a warning and exit code 0 – the tooling compares requested vs returned keys and reports `missing`.
-3. API normalizes each module (§3.4), removes denied options, attaches `constraints`, upserts `module_definitions` (`fqcn`, `short_description`, `options_schema`, `basic_options`, `denied_options`, `ansible_version`, `imported_at`). `is_enabled` is kept on re-import (new modules start enabled).
+3. API normalizes each module (§3.4), removes denied options and upserts `module_definitions` (`fqcn`, `short_description`, `options_schema` = the normalized options without denied options, `constraints` = the module's `constraints` from `modules.json` or `{}`, `basic_options`, `denied_options`, `ansible_version`, `imported_at`). `is_enabled` is kept on re-import (new modules start enabled).
 4. The import is **all-or-nothing** (one transaction). It fails with 409 `module_import_failed` (ProblemDetails `detail` names the problem; nothing is changed) when the configuration does not match the installed Ansible: a module reported in `missing` by the tooling, or a basic/denied/constraint option that does not exist in the imported docs. Tooling down or timed out → 503 `ansible_service_unavailable` / `ansible_service_timeout`.
 5. Success returns `ModuleImportResult {imported, ansibleCore}` and writes one audit event `module.imported` (details: `{imported, ansibleCore}`).
 
@@ -86,6 +86,8 @@ URL values (`get_url.url`, `git.repo`) must not contain credentials either – c
 | `required`, `aliases`, `elements` | unchanged |
 | `suboptions` | normalized recursively (none of the 21 MVP modules has them) |
 | `version_added*`, `attributes`, `notes`, `examples` | dropped |
+
+Storage: the normalized option map (denied options removed) is stored in `module_definitions.options_schema` and served unchanged as `ModuleDefinition.options`. `constraints` do not come from ansible-doc and are not part of that map: they are stored in the separate column `module_definitions.constraints` (`{}` when the module has none) and served as `ModuleDefinition.constraints`.
 
 Types present in the 21 modules: `str`, `bool`, `int`, `float`, `path`, `raw`, `list` (elements `str` or `int`), `dict`. Option text may contain Ansible markup (`O(opt)`, `V(value)`, `C(code)`, `I()`, `B()`, `U()`, `L(text,url)`, `M(module)`); the API passes it through, the client renders it safely ([frontend.md](frontend.md)).
 

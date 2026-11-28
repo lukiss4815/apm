@@ -87,9 +87,9 @@ flowchart TB
 | Layer | Contains | Examples |
 |---|---|---|
 | Domain | Aggregates and invariants that do not need I/O | `Playbook`, `PlaybookVersion` (status transitions, `EnsureEditable()`), `PlaybookTask`, `TaskCondition`, `HostGroupName` value object, `VersionStatus` |
-| Application | One handler per use case (feature folders), authorization (resource-based), level-1 validation (hand-written), computing `allowedActions` and `ValidationState`, audit recording, repository and unit-of-work interfaces | `SaveDraftHandler`, `SubmitVersionHandler`, `CreateReviewHandler`, `VersionPermissions` |
-| Infrastructure | Persistence (`AppDbContext`, repositories, unit of work), migrations (incl. SQL triggers), YAML generator, tooling client | `AppDbContext`, `PlaybookRepository`, `YamlPlaybookGenerator`, `AnsibleToolingClient` |
-| API | Controllers (one per resource, see [api.md §2](api.md#2-endpoints)), JWT bearer, claims transformation, user provisioning middleware, ProblemDetails mapping, rate limiting, OpenAPI document | `PlaybooksController`, `KeycloakRolesClaimsTransformation` |
+| Application | One handler per use case (feature folders), authorization (resource-based), level-1 validation (hand-written), computing `allowedActions` and `ValidationState`, audit recording, the user provisioning use case, repository and unit-of-work interfaces | `SaveDraftHandler`, `SubmitVersionHandler`, `CreateReviewHandler`, `VersionPermissions`, `ProvisionCurrentUserHandler` |
+| Infrastructure | Persistence (`AppDbContext`, repositories incl. the user repository used by provisioning, unit of work), migrations (incl. SQL triggers), YAML generator, tooling client | `AppDbContext`, `PlaybookRepository`, `UserRepository`, `YamlPlaybookGenerator`, `AnsibleToolingClient` |
+| API | Controllers (one per resource, see [api.md §2](api.md#2-endpoints)), JWT bearer, claims transformation, user provisioning middleware (calls the Application use case; no persistence logic), ProblemDetails mapping, rate limiting, OpenAPI document | `PlaybooksController`, `KeycloakRolesClaimsTransformation`, `UserProvisioningMiddleware` |
 
 Guidelines:
 - Use plain handler classes injected via DI. **Do not add MediatR, AutoMapper, FluentValidation, Serilog or a generic repository** unless the team decides so in a PR (AD-13); mapping is done by hand.

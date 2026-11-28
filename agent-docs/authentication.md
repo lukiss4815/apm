@@ -97,19 +97,23 @@ Configuration (`appsettings.json` → env overrides):
   "Issuer": "http://localhost:8080/realms/apm",
   "MetadataAddress": "http://keycloak:8080/realms/apm/.well-known/openid-configuration",
   "Audience": "apm-api",
-  "RequireHttpsMetadata": false
+  "RequireHttpsMetadata": true
 }
 ```
 
+The base `appsettings.json` keeps `RequireHttpsMetadata = true`; the development compose file overrides it with `Auth__RequireHttpsMetadata=false` (docker.md §3).
+
 - The **issuer** is the public URL that browsers and phones use (`http://localhost:8080/...`). Inside Docker the API reaches Keycloak as `http://keycloak:8080`. Keycloak is started with `KC_HOSTNAME=http://localhost:8080` and `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`, so the metadata fetched via `keycloak:8080` still reports the public issuer while the JWKS URL points to the backchannel host. The API therefore sets `MetadataAddress` to the internal URL and `ValidIssuer` to the public one.
     
-- `AddAuthentication().AddJwtBearer(...)` with: `MetadataAddress`, `RequireHttpsMetadata` (false only in Development), `MapInboundClaims = false` (keep `iss`, `sub`, `preferred_username`), `TokenValidationParameters { ValidIssuer, ValidAudience = "apm-api", NameClaimType = "preferred_username", ClockSkew = 30 s }`.
+- `AddAuthentication().AddJwtBearer(...)` with: `MetadataAddress`, `RequireHttpsMetadata` (false only in Development), `MapInboundClaims = false` (keep `iss`, `sub`, `preferred_username`), `TokenValidationParameters { ValidIssuer = Auth:Issuer, ValidAudience = Auth:Audience, NameClaimType = "preferred_username", RoleClaimType = "role", ClockSkew = 30 s }`. `RoleClaimType = "role"` is required: with `MapInboundClaims = false` the default role claim type is the long `…/claims/role` URI, and the `role` claims added below would never satisfy `RequireRole` / `IsInRole`.
     
-- `KeycloakRolesClaimsTransformation : IClaimsTransformation` reads the `realm_access` JSON claim and adds one `role` claim per entry that is one of `Author`, `Reviewer`, `Admin` (others ignored). The transformation must operate on the already validated principal.
+- `KeycloakRolesClaimsTransformation : IClaimsTransformation` reads the `realm_access` JSON claim and adds one `role` claim per entry that is one of `Author`, `Reviewer`, `Admin` (others ignored) to the authenticated identity. The transformation must operate on the already validated principal and must be **idempotent**: ASP.NET Core may run it more than once per request, so it never adds a role claim that is already present.
     
 - Every API controller requires an authenticated user by default. Anonymous access is explicitly limited to health endpoints and `/openapi` (Development only).
     
 - Policies: `RequireAuthor`, `RequireReviewer`, `RequireAdmin` (role checks). Resource rules (ownership, version author, self-review) are checked in the Application layer, not with attributes.
+    
+- Error bodies: one custom `IAuthorizationMiddlewareResultHandler` writes the ProblemDetails for both 401 (`unauthorized`, after `ChallengeAsync()` so `WWW-Authenticate` is kept) and 403 (`forbidden`). `JwtBearerEvents.OnChallenge` does not write a body. Details: [api.md §6.1](api.md#61-producing-the-error-shape-implementation).
     
 - CORS: allow origin `http://localhost:4200` (configurable list), methods/headers needed by the API, no credentials (tokens go in headers, not cookies). **Expose** the response headers the web app reads – `Content-Disposition`, `X-Content-Sha256`, `Location`, `Retry-After` (`WithExposedHeaders`); browsers hide them from JavaScript otherwise. (The mobile app is not subject to CORS.)
     
@@ -140,30 +144,39 @@ Email must never be used as the identity mapping key. Matching email addresses m
 
 ### 4.1 Just-in-Time provisioning
 
-`UserProvisioningMiddleware` runs after authentication on authenticated API requests, before controller execution and application authorization that depends on the local user context.
+Layering:
+
+- **Api:** `UserProvisioningMiddleware` runs after authentication on authenticated API requests, before controller execution and application authorization that depends on the local user context. It only extracts the claims below and calls the provisioning use case; it contains no persistence logic.
+    
+- **Application:** a provisioning use case (e.g. `ProvisionCurrentUserHandler`) implements steps 2–7 and uses the user repository port (e.g. `IUserRepository`) and `IUnitOfWork`.
+    
+- **Infrastructure:** the repository implementation (EF Core) and the unit of work.
+    
+
+Steps:
 
 1. Read the validated `iss` and `sub` claims, profile claims (`email`, `name`, with `preferred_username` as a display-name fallback) and mapped application roles.
     
 2. Look up `user_identities` using `(issuer, subject)`.
     
-3. If the identity does not exist, create a local `users` record and the corresponding `user_identities` record.
+3. If the identity does not exist, create a local `users` record and the corresponding `user_identities` record in **one** `SaveChangesAsync` (one transaction).
     
 4. If the identity exists, load its associated local user.
     
-5. Synchronize the local profile fields and `users.roles` snapshot when they differ.
+5. Write `display_name`, `email`, `roles` and `last_seen_at = now` only when the display name, email or roles differ from the token, or when `last_seen_at` is older than 5 minutes. Otherwise write nothing.
     
-6. Update `last_seen_at` according to the database/application update policy.
+6. Roles are compared as a set (order does not matter).
     
 7. Expose the resolved local user through `ICurrentUser { Id, DisplayName, Roles }` to the Application layer.
     
 
-Provisioning must be idempotent and safe under concurrent first requests. The unique constraint on `(issuer, subject)` is the final protection against duplicate identity mappings; the implementation must handle a concurrent insert conflict by loading the identity that was created by the competing request.
+Provisioning must be idempotent and safe under concurrent first requests. The unique index `user_identities_issuer_subject_uq` on `(issuer, subject)` is the final protection against duplicate identity mappings. When the insert in step 3 fails with SQLSTATE `23505`, the transaction has rolled back both rows (no orphan `users` row); the use case clears the change tracker (through the unit of work) and reloads the identity created by the competing request.
 
 The backend must not create or assign Keycloak roles. Newly created Keycloak users receive the `Author` role through Keycloak's default realm roles.
 
 ### 4.2 Role snapshot synchronization
 
-`users.roles` is a local snapshot of the application roles contained in the validated Keycloak access token.
+`users.roles` is a local snapshot of the application roles contained in the validated Keycloak access token. It is rewritten under the write rule of §4.1 step 5; a token with different roles always triggers the write.
 
 The snapshot is synchronized before the request reaches application logic so that both application authorization and database triggers operate on the same role state.
 
@@ -215,7 +228,11 @@ If they are added later, they are configured **in Keycloak only** (identity brok
 
 ## 8. Tests
 
-- Most integration tests do **not** call Keycloak. `Apm.Api.IntegrationTests` replaces the JWT scheme with a `TestAuthHandler` (in the test project only) that builds a principal from a header, e.g. `X-Test-User: author` → predefined issuer, subject, name and roles. The rest of the pipeline (claims transformation, provisioning middleware, policies) runs unchanged.
+- Most integration tests do **not** call Keycloak. `Apm.Api.IntegrationTests` replaces the JWT scheme with a `TestAuthHandler` (in the test project only) that builds a principal from a header, e.g. `X-Test-User: author` → predefined issuer, subject, name and a `realm_access` claim with the roles. The rest of the pipeline (claims transformation, provisioning middleware, policies, the 401/403 result handler) runs unchanged. `TestAuthHandler` writes no body in its challenge or forbid; without the header it returns no result, so the request gets the regular 401 ProblemDetails.
+    
+- Role policies need a **positive** test as well as a negative one: Admin → 200 and Author → 403 on an Admin-policy endpoint. A test-only controller registered in the integration test host is allowed for this (B1 has no other endpoints).
+    
+- The real `JwtBearer` configuration is tested with tokens signed by a locally generated RSA key exposed through test metadata: a valid token → 200; wrong issuer, wrong audience, expired token and bad signature → 401 (backend-architecture.md §20.3).
     
 - Provisioning tests must cover both first-time creation and subsequent requests for an existing `(issuer, subject)` identity.
     
