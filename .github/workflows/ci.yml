@@ -31,3 +31,51 @@ jobs:
       # Microsoft.Testing.Platform (backend/global.json). Exit code 8 ("zero tests ran") is a failure.
       - name: Test
         run: dotnet test --solution Apm.slnx --no-build --configuration Release
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+
+      # Node version has a single source: web/.nvmrc
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # npm version has a single source: "packageManager" in web/package.json (same npm as local).
+      # Install scripts stay blocked (npm 12 default); prebuilt platform binaries are used.
+      - name: Install npm from packageManager
+        run: |
+          pm="$(node -p "require('./package.json').packageManager")"
+          case "$pm" in npm@*) ;; *) echo "::error::packageManager must be npm@<version>, got '$pm'"; exit 1 ;; esac
+          npm install -g "$pm"
+          node --version
+          npm --version
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      # The committed client must match the contract (AD-16). `git add -N` makes newly
+      # generated (untracked) files visible to git diff as well.
+      - name: Check generated API client
+        run: |
+          npm run api:generate
+          git add -N src/app/api/generated
+          git diff --exit-code -- src/app/api/generated || {
+            echo "::error::Generated API client is out of date - run 'npm run api:generate' and commit the result."
+            exit 1
+          }
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
