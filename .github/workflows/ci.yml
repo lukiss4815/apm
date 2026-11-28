@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore Apm.slnx
+
+      - name: Build
+        run: dotnet build Apm.slnx --no-restore --configuration Release
+
+      # Microsoft.Testing.Platform (backend/global.json). Exit code 8 ("zero tests ran") is a failure.
+      - name: Test
+        run: dotnet test --solution Apm.slnx --no-build --configuration Release
