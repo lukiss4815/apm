@@ -34,7 +34,7 @@ flowchart LR
 | `keycloak` | `quay.io/keycloak/keycloak:26.8.2` | Identity, realm `apm` imported on first start | `127.0.0.1:8080` | postgres |
 | `ansible-tooling` | build `backend/docker/tooling.Dockerfile` | Runs ansible-doc / syntax-check / ansible-lint | none | – |
 | `api` | build `backend/docker/api.Dockerfile` | APM backend; applies EF migrations on startup (Development only) | `127.0.0.1:5080` | postgres, keycloak (tooling is **not** a dependency, AD-15) |
-| `api-mock` (profile `mock`) | `stoplight/prism:5` | Mock API from the reference contract | `127.0.0.1:4010` | – |
+| `api-mock` (profile `mock`) | `stoplight/prism:5.15.10` (pinned, `--multiprocess=false`) | Mock API from the reference contract | `127.0.0.1:4010` | – |
 
 The Angular app runs on the host with `ng serve` (fast reload). Ports are bound to `127.0.0.1` so nothing is exposed to the local network. Android emulators reach host ports through `adb reverse tcp:8080 tcp:8080` and `adb reverse tcp:5080 tcp:5080` (see [mobile.md](mobile.md)).
 
@@ -187,9 +187,9 @@ services:
     networks: [backend, tooling]
 
   api-mock:
-    image: stoplight/prism:5
+    image: stoplight/prism:5.15.10   # pinned for reproducibility; 5.15.x crashes in multiprocess mode (TypeError isPrimary), hence --multiprocess=false
     profiles: [mock]
-    command: ["mock", "-h", "0.0.0.0", "-p", "4010", "/contract/openapi.yaml"]
+    command: ["mock", "-h", "0.0.0.0", "-p", "4010", "--multiprocess=false", "/contract/openapi.yaml"]
     volumes:
       - ./agent-docs/reference/openapi.yaml:/contract/openapi.yaml:ro
     ports:

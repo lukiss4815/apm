@@ -158,7 +158,7 @@ The contract requires `code` and `traceId` on **every** error. Several framework
 | Unhandled exception (500) | Developer page / empty | `UseExceptionHandler` + `AddProblemDetails` → `internal_error` |
 | Any of the above | – | `AddProblemDetails(o => o.CustomizeProblemDetails = …)` adds `traceId` (`Activity.Current?.Id ?? HttpContext.TraceIdentifier`) |
 
-The Prism mock returns its own 401 (without `code`) when the `Authorization` header is missing; only the mock does that.
+The Prism mock returns its own 401 when the `Authorization` header is missing; only the mock does that. Its body is an example generated from the `ProblemDetails` schema with placeholder values (observed with Prism 5.15.10: `"code": "validation_failed"`), so the frontend must not rely on `code` in mock 401 responses.
 
 ## 7. Paging, filtering, sorting
 
@@ -196,7 +196,7 @@ Use the built-in ASP.NET Core rate limiter (`AddRateLimiter`, partitioned by the
 - **Generated document:** the API exposes `/openapi/v1.json` in Development via `Microsoft.AspNetCore.OpenApi`, configured with `options.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_0` (.NET 10 defaults to 3.1). Endpoint names, tags, status codes and schemas should match the reference.
 - **CI check:** generate the document at build time (`Microsoft.Extensions.ApiDescription.Server`) and run `oasdiff breaking agent-docs/reference/openapi.yaml <generated.json>`. Breaking differences (missing endpoint, removed required property, changed type) fail the build. If a finding is a false positive, document it next to the CI step.
 - **Frontend client:** `ng-openapi-gen` generates the Angular client from the reference file (never from the running backend).
-- **Mock:** `npx @stoplight/prism-cli@5 mock agent-docs/reference/openapi.yaml -p 4010` serves the examples; it requires an `Authorization` header (any value) and returns 401 without it.
+- **Mock:** `npx @stoplight/prism-cli@5.15.10 mock agent-docs/reference/openapi.yaml -p 4010 --multiprocess=false` (5.15.x crashes in multiprocess mode) serves the examples; it requires an `Authorization` header (any value) and returns 401 without it.
 
 ## 11. Changing the contract
 1. Edit `reference/openapi.yaml` (+ this file if a convention changes).
