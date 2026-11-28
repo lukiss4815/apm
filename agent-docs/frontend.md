@@ -1,0 +1,91 @@
+# Web Frontend (Angular)
+
+> **Read this when:** you work in `./web`.
+> **Related:** [api.md](api.md) · [authentication.md §5](authentication.md#5-token-handling-in-clients) · [ansible-integration.md §4](ansible-integration.md#4-from-module-definition-to-form-and-back) (form mapping) · [workflow.md](workflow.md) · [implementation-stages.md §4](implementation-stages.md#4-web-frontend-stages-angular-web)
+
+## 1. Principles
+1. **The backend decides.** Show an action only if it is in `allowedActions`; use roles from `/me` only for navigation (e.g. the Admin menu). Never re-implement permission or state rules.
+2. **The contract is the client.** The API client is generated from `agent-docs/reference/openapi.yaml` with ng-openapi-gen into `src/app/api/generated/`. Never edit generated files; regenerate after contract changes (`npm run api:generate`).
+3. **No YAML in the client.** The YAML preview always comes from the API (`POST /versions/{id}/preview`).
+4. **Literal values.** Forms send plain values. The UI must say that `{{ }}` is shown literally and is not a variable.
+
+## 2. Stack
+| Concern | Choice |
+|---|---|
+| Framework | Angular 22 (project created in stage F0 with `ng new`), standalone components, signals; keep the CLI defaults of the generated project (zoneless change detection, Vitest) |
+| UI | Angular Material + CDK (drag & drop for tasks) |
+| Forms | Typed Reactive Forms (`FormGroup`/`FormControl`) – stable and suited to dynamic forms. Do not use experimental form APIs. |
+| HTTP | `HttpClient` + generated client; one interceptor for errors |
+| Auth | `angular-auth-oidc-client` (code flow + PKCE, refresh tokens) |
+| Tests | Vitest (CLI default); Playwright e2e optional |
+
+Do not add state-management libraries (NgRx etc.) in the MVP; services with signals are enough.
+
+## 3. Structure
+```
+web/src/app/
+├── api/generated/            # ng-openapi-gen output (do not edit)
+├── core/                     # auth config, API base URL, error interceptor, ProblemDetails helpers, guards
+├── shared/                   # yaml-viewer, ansible-markup pipe, status chip, confirm dialog
+└── features/
+    ├── playbooks/            # list, playbook page, version history, version view
+    ├── editor/               # draft editor: settings, task list, task form, preview, validation panel
+    ├── reviews/              # pending list, review page
+    └── admin/                # host groups, modules, audit log
+```
+Lazy-load each feature via routes. Route guards check authentication (and the Admin role for `admin/`), nothing else.
+
+## 4. Environments
+| Name | API | Auth |
+|---|---|---|
+| `local` (default for `ng serve`) | `http://localhost:5080` | Keycloak `http://localhost:8080/realms/apm`, client `apm-web` |
+| `mock` (`ng serve -c mock`) | `http://localhost:4010` (Prism) | No Keycloak: a mock auth service returns a fixed user and sends `Authorization: Bearer mock` (Prism only checks that the header exists). Only via `fileReplacements` in the `mock` configuration; never in a production build. |
+
+## 5. Screens
+| Route | Content | API |
+|---|---|---|
+| `/playbooks` | Table with search, status filter, sort, paging; "New playbook" if the user has Author | `listPlaybooks`, `createPlaybook` |
+| `/playbooks/:id` | Header (name, owner, target groups, latest approved with download), version history, actions from `allowedActions` | `getPlaybook`, `listVersions`, `createDraft`, `archivePlaybook` |
+| `/versions/:id` | Read-only version: tasks, YAML, validation runs, review | `getVersion`, `listValidations`, `downloadVersionYaml` |
+| `/versions/:id/edit` | Draft editor (§6) | `getVersion`, `updateDraft`, `previewVersionYaml`, `validateVersion`, `submitVersion`, `deleteDraft` |
+| `/reviews` | Pending reviews (oldest first) | `listPendingReviews` |
+| `/reviews/:versionId` | YAML, tasks, validation, decision form (comment required for reject) | `getVersion`, `createReview` |
+| `/admin/host-groups`, `/admin/modules`, `/admin/audit` | Admin screens | host group, module and audit endpoints |
+
+## 6. Draft editor
+Layout (desktop): left – task list; center – selected task form; right – YAML preview. Top bar – play settings (target groups, `become`, `gather_facts`), Save, Validate, Submit, Discard.
+
+- **Task list:** CDK drag & drop plus "move up/down" buttons (keyboard accessible). Add task = choose module from the catalog (search by FQCN/description), enter name.
+- **Task form** (built from `GET /modules/{fqcn}`, cached per FQCN):
+  - controls per [ansible-integration.md §4.1](ansible-integration.md#41-form-mapping-contract-between-api-metadata-and-the-client); `basicOptions` first, the rest under *Advanced options*;
+  - multi-line textarea for `copy.content`, `blockinfile.block`, `debug.msg` (client constant);
+  - `default` shown as hint, never pre-filled; unset controls are **omitted** from `params` (no `null`, `""`, `[]`);
+  - `constraints` shown as hints ("Set either content or src");
+  - condition editor: fact select, operator select, value input (pattern `^[A-Za-z0-9._-]{1,64}$`); disabled with a hint when `gatherFacts` is off;
+  - task `become` (inherit / yes / no), `changedWhen` (not set / true / false) – show a hint for `command`/`shell`.
+- **Option descriptions:** render Ansible markup with a pipe that produces text and safe elements only: `O(x)`/`V(x)`/`C(x)` → `<code>`, `I(x)` → italic, `B(x)` → bold, `U(url)`/`L(text,url)` → link with `rel="noopener"` (http/https only), `M(fqcn)` → code. Never bind raw description text with `innerHTML`.
+- **Preview:** on every change, debounce 300 ms, `switchMap` to `previewVersionYaml` (cancels the previous call). Show `errors` inline (same mapping as save errors). Monospace, read-only, copy button.
+- **Save:** sends the full state + `rowVersion`. 400 → map `errors` keys (`tasks[2].params.state` → task index 2, control `state`; `tasks[2].condition` → condition editor; `targetGroupIds` → group selector) and show a summary. 409 `concurrency_conflict` → dialog: reload the latest version (local changes lost) or keep editing and copy values manually.
+- **Validate:** disabled while there are unsaved changes (validation runs on the saved Draft). Show both runs; issues grouped by task (`taskPosition`), errors vs warnings, click → select task/field.
+- **Submit:** shown when `Submit` ∈ `allowedActions`; confirm dialog stating that the version becomes immutable.
+- **Leaving with unsaved changes:** `CanDeactivate` guard asks for confirmation.
+
+## 7. Error handling (interceptor)
+| Status | Behaviour |
+|---|---|
+| 401 | Let the OIDC library refresh once; if still 401, start login |
+| 403 | Snackbar "You are not allowed to do this" (+ `detail`); reload the resource (its `allowedActions` may have changed) |
+| 404 | Not-found page |
+| 409 | Show `detail`; for `concurrency_conflict` the editor dialog; reload the resource |
+| 429 | "Too many requests, try again in N s" (from `Retry-After`) |
+| 503 | "Validation service unavailable, try again later" |
+| other | Generic error with `traceId` for bug reports |
+
+## 8. Tests (minimum)
+- Form factory: for each of the 21 modules, the form builds; required/choices/types map correctly (fixtures: saved `GET /modules/{fqcn}` responses).
+- Params serializer: unset values omitted; list/dict/number/bool conversions.
+- Error-key mapper: `tasks[i].params.x`, `tasks[i].condition`, `targetGroupIds`, `name`.
+- Markup pipe: markup rendered, HTML in descriptions escaped, `javascript:` links dropped.
+
+## 9. Open decision
+UI language: English by default (matches the API messages). If the team wants Polish, use Angular i18n from the start rather than hard-coded Polish strings.

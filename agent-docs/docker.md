@@ -1,0 +1,386 @@
+# Local Environment (Docker Compose)
+
+> **Read this when:** you change containers, ports, environment variables, healthchecks, Dockerfiles, database initialization or the start/reset procedure.
+> **Related:** [architecture.md](architecture.md) · [authentication.md §2](authentication.md#2-keycloak-realm-apm-required-configuration) (realm import) · [ansible-integration.md §7](ansible-integration.md#7-ansible-tooling-service) (tooling isolation) · [backend-architecture.md](backend-architecture.md)
+
+This setup is for **local development only**. Production deployment is out of the MVP scope (see §9).
+
+## 1. Services
+
+```mermaid
+flowchart LR
+    subgraph host["Developer machine"]
+        NG["ng serve :4200<br/>(./web, not in compose)"]
+    end
+    subgraph backend["network: backend"]
+        PG[("postgres :5432")]
+        KC["keycloak :8080<br/>mgmt :9000"]
+        API["api :8080 → host 5080"]
+    end
+    subgraph tooling["network: tooling (internal: no internet)"]
+        TOOL["ansible-tooling :8080<br/>(no host port)"]
+    end
+    NG -- "http://localhost:5080" --> API
+    NG -- "http://localhost:8080" --> KC
+    API --> PG
+    KC --> PG
+    API -- "http://keycloak:8080 (JWKS)" --> KC
+    API -- "http://ansible-tooling:8080" --> TOOL
+```
+
+| Service | Image / build | Responsibility | Host port | Depends on (healthy) |
+|---|---|---|---|---|
+| `postgres` | `postgres:18` | Databases `apm` and `keycloak` | `127.0.0.1:5432` | – |
+| `keycloak` | `quay.io/keycloak/keycloak:26.8.2` | Identity, realm `apm` imported on first start | `127.0.0.1:8080` | postgres |
+| `ansible-tooling` | build `backend/docker/tooling.Dockerfile` | Runs ansible-doc / syntax-check / ansible-lint | none | – |
+| `api` | build `backend/docker/api.Dockerfile` | APM backend; applies EF migrations on startup (Development only) | `127.0.0.1:5080` | postgres, keycloak (tooling is **not** a dependency, AD-15) |
+| `api-mock` (profile `mock`) | `stoplight/prism:5` | Mock API from the reference contract | `127.0.0.1:4010` | – |
+
+The Angular app runs on the host with `ng serve` (fast reload). Ports are bound to `127.0.0.1` so nothing is exposed to the local network. Android emulators reach host ports through `adb reverse tcp:8080 tcp:8080` and `adb reverse tcp:5080 tcp:5080` (see [mobile.md](mobile.md)).
+
+Rule: containers talk to each other by **service name** (`postgres`, `keycloak`, `ansible-tooling`), never `localhost`. The only `localhost` URLs inside containers are the public Keycloak issuer (by design, see authentication.md §3) and the containers' own healthchecks.
+
+The API must remain operational when Ansible Tooling is unavailable. Tooling is required only for operations that explicitly invoke it; it is not a mandatory dependency for ordinary API operation or readiness.
+
+## 2. Repository files
+
+```
+.
+├── docker-compose.yml
+├── .env.example                      # committed; copy to .env (git-ignored)
+├── .gitattributes                    # *.sh text eol=lf (Windows checkouts!)
+├── agent-docs/
+│   └── reference/
+│       ├── modules.json              # source of truth for the initial module catalog
+│       └── ansible-lint.yml          # source of truth for Ansible Lint configuration
+├── docker/
+│   ├── postgres/init/01-init.sh      # creates roles + databases on an empty volume
+│   └── keycloak/
+│       └── realm-apm.json            # realm import (placeholders, no secrets)
+├── backend/
+│   ├── config/
+│   │   └── modules.json              # build/runtime copy of agent-docs/reference/modules.json
+│   └── docker/
+│       ├── api.Dockerfile
+│       ├── tooling.Dockerfile
+│       └── tooling/
+│           ├── ansible.cfg
+│           └── ansible-lint.yml      # synchronized copy of agent-docs/reference/ansible-lint.yml
+└── backend/src/Apm.AnsibleTooling/
+    └── requirements.txt              # pinned Python dependencies
+```
+
+Shell scripts must have LF line endings. On Windows, Git may convert them to CRLF, and bash then fails with `$'\r': command not found` – hence `.gitattributes`.
+
+The files under `agent-docs/reference/` are the source of truth for `modules.json` and `ansible-lint.yml`. Their copies under `backend/` exist because Docker build contexts are restricted to `./backend`. When either source file changes, update its backend copy in the same change.
+
+## 3. `docker-compose.yml`
+
+```yaml
+name: apm
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      APM_DB_PASSWORD: ${APM_DB_PASSWORD:?set APM_DB_PASSWORD in .env}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set KEYCLOAK_DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql          # PostgreSQL 18 images: mount the parent directory
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set KC_BOOTSTRAP_ADMIN_PASSWORD in .env}
+      KC_DEV_USERS_PASSWORD: ${KC_DEV_USERS_PASSWORD:?set KC_DEV_USERS_PASSWORD in .env}   # used by realm-apm.json placeholders
+    volumes:
+      - ./docker/keycloak/realm-apm.json:/opt/keycloak/data/import/realm-apm.json:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      # /dev/tcp is a Bash feature; invoke Bash explicitly.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks: [backend]
+
+  ansible-tooling:
+    build:
+      context: ./backend
+      dockerfile: docker/tooling.Dockerfile
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /tmp/home:size=16m,uid=10001,gid=10001,mode=0700
+      - /work:size=64m,uid=10001,gid=10001,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 768m
+    cpus: 1.0
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+      HOME: /tmp/home
+      Tooling__WorkRoot: /work
+      Tooling__ProcessTimeoutSeconds: "30"
+      Tooling__MaxConcurrentValidations: "2"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [tooling]
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: docker/api.Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Database__ApplyMigrationsOnStartup: "true"   # honoured only in Development (AD-12)
+      ConnectionStrings__Apm: Host=postgres;Port=5432;Database=apm;Username=apm;Password=${APM_DB_PASSWORD:?}
+      Auth__Issuer: http://localhost:8080/realms/apm
+      Auth__MetadataAddress: http://keycloak:8080/realms/apm/.well-known/openid-configuration
+      Auth__Audience: apm-api
+      Auth__RequireHttpsMetadata: "false"
+      Tooling__BaseUrl: http://ansible-tooling:8080
+      Cors__AllowedOrigins__0: http://localhost:4200
+    ports:
+      - "127.0.0.1:5080:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend, tooling]
+
+  api-mock:
+    image: stoplight/prism:5
+    profiles: [mock]
+    command: ["mock", "-h", "0.0.0.0", "-p", "4010", "/contract/openapi.yaml"]
+    volumes:
+      - ./agent-docs/reference/openapi.yaml:/contract/openapi.yaml:ro
+    ports:
+      - "127.0.0.1:4010:4010"
+
+networks:
+  backend: {}
+  tooling:
+    internal: true      # no route to the internet; only api and ansible-tooling are attached
+
+volumes:
+  pgdata: {}
+```
+
+(`docker compose config` should parse this file without errors when the required `.env` values are present.)
+
+The `tooling` network is internal. Only the API and Ansible Tooling are attached to it. Do not attach Ansible Tooling to the `backend` network.
+
+The API does not declare a health-based startup dependency on Ansible Tooling. Tooling availability is checked when an operation actually needs it.
+
+## 4. Environment variables and secrets
+
+`.env.example` (committed – development values only):
+
+```dotenv
+# PostgreSQL superuser and application users (development only)
+POSTGRES_PASSWORD=change-me-postgres
+APM_DB_PASSWORD=change-me-apm
+KEYCLOAK_DB_PASSWORD=change-me-keycloak
+
+# Keycloak
+KC_BOOTSTRAP_ADMIN_USERNAME=admin
+KC_BOOTSTRAP_ADMIN_PASSWORD=change-me-keycloak-admin
+KC_DEV_USERS_PASSWORD=dev
+```
+
+- `.env` is git-ignored; real values never go into the repository, the realm file, Dockerfiles or logs.
+- Application settings use the .NET convention `Section__Key` (e.g. `Auth__Issuer` → `Auth:Issuer`).
+- The `ansible-tooling` container receives **no** secrets.
+
+## 5. Initialization
+
+- **PostgreSQL** runs `docker/postgres/init/01-init.sh` only when the data volume is empty:
+  ```bash
+  #!/bin/bash
+  # Runs once, on an empty data volume (docker-entrypoint-initdb.d).
+  set -euo pipefail
+  psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
+       -v apm_pw="$APM_DB_PASSWORD" -v kc_pw="$KEYCLOAK_DB_PASSWORD" <<'EOSQL'
+  CREATE ROLE apm LOGIN PASSWORD :'apm_pw';
+  CREATE DATABASE apm OWNER apm;
+  REVOKE ALL ON DATABASE apm FROM PUBLIC;
+  CREATE ROLE keycloak LOGIN PASSWORD :'kc_pw';
+  CREATE DATABASE keycloak OWNER keycloak;
+  REVOKE ALL ON DATABASE keycloak FROM PUBLIC;
+  EOSQL
+  ```
+
+  (Tested: passwords containing quotes are handled; user `apm` can create tables in `apm`.) Changing this script has no effect on an existing volume – reset (§7).
+
+- **APM schema:** in this Development setup the API applies pending EF Core migrations on startup (`ASPNETCORE_ENVIRONMENT=Development` + `Database__ApplyMigrationsOnStartup=true`, AD-12), before it reports ready. Outside Development the flag is ignored and migrations are a deliberate deployment step (EF migration bundle, see `database.md` §7).
+- **APM initial data:** required seed data is initialized according to `database.md`. The initial module catalog is imported from `backend/config/modules.json` only when the catalog is empty. This is a one-time bootstrap operation, not an automatic overwrite mechanism.
+- **Keycloak** imports `realm-apm.json` on the first start; an existing realm is skipped (changes made in the admin console persist in the `keycloak` database until a reset).
+- **Modules:** after the initial catalog import, an Admin uses *Import modules* for subsequent deliberate refreshes. The API must not overwrite the catalog on every startup.
+
+## 6. Dockerfiles (outline)
+
+`backend/docker/api.Dockerfile`
+```dockerfile
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY . .
+RUN dotnet publish src/Apm.Api/Apm.Api.csproj -c Release -o /app
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /app .
+COPY --from=build /src/config/modules.json /app/config/modules.json
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Apm.Api.dll"]
+```
+
+`backend/docker/tooling.Dockerfile`
+```dockerfile
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY . .
+RUN dotnet publish src/Apm.AnsibleTooling/Apm.AnsibleTooling.csproj -c Release \
+    -r linux-x64 --self-contained true -p:InvariantGlobalization=true -o /app
+
+FROM python:3.13-slim
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 DOTNET_EnableDiagnostics=0
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && rm -rf /var/lib/apt/lists/*
+COPY src/Apm.AnsibleTooling/requirements.txt /tmp/requirements.txt
+RUN pip install -r /tmp/requirements.txt && rm /tmp/requirements.txt   # ansible-core==2.22.0, ansible-lint==26.11.0
+RUN useradd --uid 10001 --no-create-home --home-dir /tmp/home --shell /usr/sbin/nologin apm
+COPY docker/tooling/ansible.cfg /etc/apm/ansible.cfg
+COPY docker/tooling/ansible-lint.yml /etc/apm/ansible-lint.yml
+COPY --from=build /app /app
+USER 10001:10001
+WORKDIR /app
+ENTRYPOINT ["/app/Apm.AnsibleTooling"]
+```
+
+Notes:
+
+- The tooling user **must exist in `/etc/passwd`** (Ansible looks the user up).
+- The image does not create `/tmp/home` (`useradd --no-create-home`), and Compose mounts a fresh tmpfs over `/tmp` anyway. Compose therefore provides a separate writable `/tmp/home` tmpfs owned by UID/GID `10001` (Docker mounts `/tmp` first, then `/tmp/home`).
+- `HOME=/tmp/home` is set explicitly in Compose.
+- `ansible.cfg` sets `local_tmp = /tmp/ansible-local` and nothing else that matters for static checks.
+- `ansible-lint.yml` must remain synchronized with `agent-docs/reference/ansible-lint.yml`.
+- `modules.json` must remain synchronized with `agent-docs/reference/modules.json`. The API reads it at runtime from `Modules:ConfigPath` (default `config/modules.json`, relative to the app directory), so the API image copies it to `/app/config/` – `dotnet publish` alone would not include it. CI (B6) fails when either backend copy differs from its `agent-docs/reference/` source.
+- For faster builds, copy `*.csproj` files and run `dotnet restore` before `COPY . .` – optional optimization.
+- The Python image ships Python 3.13 as required by `ansible-core` 2.22.
+- `requirements.txt` pins `ansible-core==2.22.0` and `ansible-lint==26.11.0`.
+
+The API image must not include Ansible, Ansible Lint or CliWrap-based process execution. Only `Apm.AnsibleTooling` runs Ansible command-line processes.
+
+## 7. Everyday commands
+
+| Goal | Command |
+|---|---|
+| First start | `cp .env.example .env` → edit values → `docker compose up -d --build` (the API migrates the database on startup) |
+| Status | `docker compose ps` |
+| Logs | `docker compose logs -f api` (or `keycloak`, `ansible-tooling`) |
+| Rebuild after backend changes | `docker compose up -d --build api ansible-tooling` |
+| Stop (keep data) | `docker compose stop` / `docker compose down` |
+| **Reset everything** (DB, realm) | `docker compose down -v` then `docker compose up -d --build` |
+| Mock API for frontend work | `docker compose --profile mock up -d api-mock` → `http://localhost:4010` |
+| Smoke test | Get a token (authentication.md §2) → `curl -H "Authorization: Bearer $T" http://localhost:5080/api/v1/me` |
+
+### 7.1 Database migrations
+
+Nothing to do in the normal flow: `docker compose up -d --build` starts the API, which applies pending migrations (AD-12) and then runs the idempotent development seeding (host groups; module import if the catalog is empty and the tooling service is reachable).
+
+Optional – applying or creating migrations from the host (needs the .NET 10 SDK and `dotnet-ef`). The container connection string uses `Host=postgres`, which the host cannot resolve, so pass a host connection string:
+
+```bash
+cd backend
+ConnectionStrings__Apm="Host=localhost;Port=5432;Database=apm;Username=apm;Password=<APM_DB_PASSWORD>" \
+dotnet ef database update \
+  --project src/Apm.Infrastructure/Apm.Infrastructure.csproj \
+  --startup-project src/Apm.Api/Apm.Api.csproj
+```
+
+### 7.2 Reset only the APM database
+
+This procedure removes APM application data but preserves the Keycloak database, realm and development users.
+
+```bash
+docker compose exec postgres psql -U postgres -d postgres \
+  -c "DROP DATABASE IF EXISTS apm WITH (FORCE);"
+
+docker compose exec postgres psql -U postgres -d postgres \
+  -c "CREATE DATABASE apm OWNER apm;"
+
+docker compose exec postgres psql -U postgres -d postgres \
+  -c "REVOKE ALL ON DATABASE apm FROM PUBLIC;"
+```
+
+Then restart the API; it re-applies all migrations to the empty database:
+
+```bash
+docker compose restart api
+```
+
+### 7.3 Reset the complete environment
+
+```bash
+docker compose down -v
+docker compose up -d --build
+```
+
+This removes both databases, including all APM data and the Keycloak realm/users. It is destructive.
+
+Useful URLs: Keycloak admin `http://localhost:8080/admin` · API health `http://localhost:5080/health/ready` · API OpenAPI `http://localhost:5080/openapi/v1.json` · web `http://localhost:4200`.
+
+## 8. Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| API returns 401 for every token, log says issuer invalid | `Auth__Issuer` must be exactly the `iss` of the token (`http://localhost:8080/realms/apm`); check `KC_HOSTNAME` |
+| API cannot fetch signing keys | `Auth__MetadataAddress` must use `keycloak:8080`; `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true` must be set |
+| Realm changes in `realm-apm.json` ignored | Realm already exists → reset Keycloak database/volume or apply the change in the admin console |
+| Init script changes ignored | Volume not empty → reset (§7) |
+| `$'\r': command not found` | CRLF line endings in a `.sh` file → `.gitattributes`, re-checkout |
+| Tooling: "No such user" / `getpwuid` errors | Container user not in `/etc/passwd` → use the Dockerfile above |
+| Tooling cannot write to its home directory | Verify the `/tmp/home` tmpfs mount, UID/GID `10001` ownership and `HOME=/tmp/home` |
+| Tooling unavailable or times out | Check the tooling container health, API-to-tooling URL and internal network membership. Ordinary API operations should remain available. |
+| API readiness fails | Check API initialization, PostgreSQL connectivity and the migration log lines at API startup (`docker compose logs api`). Tooling availability is not a readiness requirement. |
+| Port 5432 / 8080 already in use | Stop the local service or change the host part of the port mapping |
+
+## 9. Not for production
+
+The following are deliberately development-only: `start-dev`, HTTP without TLS, `RequireHttpsMetadata=false`, the `apm-dev-cli` client and test users, `.env` secrets.
+
+A future `deployment.md` would cover TLS termination, `kc.sh start` with a fixed hostname, production secret storage, migration bundles and backups.

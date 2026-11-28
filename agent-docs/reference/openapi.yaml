@@ -1,0 +1,1429 @@
+openapi: 3.0.3
+info:
+  title: APM – Ansible Playbook Manager API
+  version: 1.0.0
+  description: |
+    Agreed API contract for the web and mobile clients. Contract-first: the backend implements exactly
+    this contract; changes go through a pull request that updates this file first.
+    Rules and conventions: agent-docs/api.md.
+
+    - Base path: `/api/v1`. JSON in camelCase. Dates: ISO 8601, UTC.
+    - Authentication: `Authorization: Bearer <access token issued by Keycloak>` on every endpoint.
+    - Errors: RFC 7807 `application/problem+json` with a machine-readable `code` (see ProblemDetails).
+    - Permissions: responses carry `allowedActions` computed by the backend – clients show/hide
+      actions based on it and never re-implement authorization rules.
+    - Unhandled server errors: every operation may return `500` (`internal_error`); it is not repeated
+      per operation.
+servers:
+  - url: http://localhost:5080
+    description: Local backend (docker compose)
+  - url: http://localhost:4010
+    description: Mock server (Prism) generated from this file
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Me
+  - name: Modules
+  - name: HostGroups
+  - name: Playbooks
+  - name: Versions
+  - name: Validation
+  - name: Reviews
+  - name: Audit
+
+paths:
+  # ------------------------------------------------------------------ Me
+  /api/v1/me:
+    get:
+      tags: [Me]
+      summary: Current user and roles (provisions the local user profile on first call)
+      operationId: getMe
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+              example:
+                id: 00000000-0000-0000-0000-00000000000a
+                email: author@apm.local
+                displayName: Anna Author
+                roles: [Author]
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ------------------------------------------------------------- Modules
+  /api/v1/modules:
+    get:
+      tags: [Modules]
+      summary: Module catalog (enabled modules; Admin may include disabled)
+      operationId: listModules
+      parameters:
+        - name: search
+          in: query
+          required: false
+          description: Case-insensitive match on fqcn or short description
+          schema: { type: string, maxLength: 100 }
+        - name: includeDisabled
+          in: query
+          required: false
+          description: Admin only; ignored for other roles
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ModuleSummary' }
+              example:
+                - { fqcn: ansible.builtin.apt, shortDescription: Manages apt-packages, isEnabled: true }
+                - { fqcn: ansible.builtin.copy, shortDescription: Copy files to remote locations, isEnabled: true }
+                - { fqcn: ansible.builtin.service, shortDescription: Manage services, isEnabled: true }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/modules/{fqcn}:
+    parameters:
+      - name: fqcn
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[a-z0-9_]+\.[a-z0-9_]+\.[a-z0-9_]+$' }
+        example: ansible.builtin.copy
+    get:
+      tags: [Modules]
+      summary: Full module definition – the schema used to build the task form
+      operationId: getModule
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModuleDefinition' }
+              example:
+                fqcn: ansible.builtin.copy
+                shortDescription: Copy files to remote locations
+                ansibleVersion: 2.22.0
+                isEnabled: true
+                basicOptions: [content, src, dest, owner, group, mode]
+                deniedOptions: []
+                constraints:
+                  mutuallyExclusive: [[content, src]]
+                  requiredOneOf: [[content, src]]
+                options:
+                  dest:
+                    type: path
+                    required: true
+                    description: ['Remote absolute path where the file should be copied to.']
+                  content:
+                    type: str
+                    description: ['When used instead of O(src), sets the contents of a file directly to the specified value.']
+                  src:
+                    type: path
+                    description: ['Local path to a file to copy to the remote server.']
+                  owner:
+                    type: str
+                    description: ['Name of the user that should own the destination file or directory.']
+                  group:
+                    type: str
+                    description: ['Name of the group that should own the destination file or directory.']
+                  mode:
+                    type: raw
+                    description: ['The permissions of the destination file or directory.']
+                  backup:
+                    type: bool
+                    default: false
+                    description: ['Create a backup file including the timestamp information.']
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Modules]
+      summary: Enable or disable a module (Admin)
+      operationId: updateModuleSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModuleSettingsUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModuleSummary' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+
+  /api/v1/modules/import:
+    post:
+      tags: [Modules]
+      summary: Import or refresh module definitions from ansible-doc (Admin)
+      description: |
+        Synchronous and all-or-nothing. The module list, basicOptions, deniedOptions and constraints come
+        from backend configuration (backend/config/modules.json); the request body is empty.
+        409 `module_import_failed` when the configuration does not match the installed Ansible (a module
+        or option is missing); the catalog is then unchanged.
+      operationId: importModules
+      responses:
+        '200':
+          description: Import finished
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModuleImportResult' }
+              example: { imported: 21, ansibleCore: 2.22.0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  # ---------------------------------------------------------- HostGroups
+  /api/v1/host-groups:
+    get:
+      tags: [HostGroups]
+      summary: Host groups (names of Ansible inventory groups) available as playbook targets
+      operationId: listHostGroups
+      parameters:
+        - name: includeArchived
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HostGroup' }
+              example:
+                - { id: 00000000-0000-0000-0000-0000000000f1, name: web, description: Web servers, isArchived: false, allowedActions: [] }
+                - { id: 00000000-0000-0000-0000-0000000000f2, name: database, description: Database servers, isArchived: false, allowedActions: [] }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [HostGroups]
+      summary: Create a host group (Admin). The name cannot be changed later.
+      operationId: createHostGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HostGroupCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HostGroup' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+
+  /api/v1/host-groups/{groupId}:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    put:
+      tags: [HostGroups]
+      summary: Update the description of a host group (Admin). 409 `host_group_archived` for an archived group.
+      operationId: updateHostGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HostGroupUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HostGroup' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+    delete:
+      tags: [HostGroups]
+      summary: Archive a host group (Admin). Existing versions keep it; it can no longer be selected.
+      operationId: archiveHostGroup
+      responses:
+        '204': { description: Archived }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ----------------------------------------------------------- Playbooks
+  /api/v1/playbooks:
+    get:
+      tags: [Playbooks]
+      summary: Playbook list (paged)
+      operationId: listPlaybooks
+      parameters:
+        - name: search
+          in: query
+          required: false
+          description: Case-insensitive match on name or description
+          schema: { type: string, maxLength: 100 }
+        - name: status
+          in: query
+          required: false
+          description: Status of the latest version
+          schema: { $ref: '#/components/schemas/VersionStatus' }
+        - name: includeArchived
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: sort
+          in: query
+          required: false
+          schema: { type: string, enum: [updatedAt_desc, updatedAt_asc, name_asc, name_desc], default: updatedAt_desc }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookPage' }
+              example:
+                page: 1
+                pageSize: 20
+                totalCount: 1
+                items:
+                  - id: 00000000-0000-0000-0000-000000000b01
+                    name: Install nginx
+                    description: Installs and starts nginx on web servers
+                    owner: { id: 00000000-0000-0000-0000-00000000000a, displayName: Anna Author }
+                    targetGroups: [{ id: 00000000-0000-0000-0000-0000000000f1, name: web }]
+                    latestVersion: { versionId: 00000000-0000-0000-0000-000000000c03, versionNumber: 3, status: Draft }
+                    latestApprovedVersion: { versionId: 00000000-0000-0000-0000-000000000c02, versionNumber: 2, status: Approved }
+                    isArchived: false
+                    updatedAt: '2026-11-10T07:30:00Z'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Playbooks]
+      summary: Create a playbook together with version 1 (Draft) (Author)
+      operationId: createPlaybook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaybookCreate' }
+      responses:
+        '201':
+          description: Created; Location points to the playbook, `draftVersionId` is the new Draft v1
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Playbook' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+
+  /api/v1/playbooks/{playbookId}:
+    parameters:
+      - $ref: '#/components/parameters/PlaybookId'
+    get:
+      tags: [Playbooks]
+      summary: Playbook details
+      operationId: getPlaybook
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Playbook' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Playbooks]
+      summary: Update name and description (owner or Admin)
+      operationId: updatePlaybook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaybookUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Playbook' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+    delete:
+      tags: [Playbooks]
+      summary: Archive the playbook (owner or Admin). Not allowed while a version is in review. Irreversible.
+      operationId: archivePlaybook
+      responses:
+        '204': { description: Archived }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/playbooks/{playbookId}/versions:
+    parameters:
+      - $ref: '#/components/parameters/PlaybookId'
+    get:
+      tags: [Versions]
+      summary: Version history (newest first)
+      operationId: listVersions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/VersionSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Versions]
+      summary: Create a new Draft as a copy of the latest version (Author)
+      description: |
+        Copies play settings, target groups and tasks of the latest version (by number), whatever its status.
+        Archived target groups are not copied. 409 `draft_already_exists` if the playbook already has a Draft;
+        409 `playbook_archived` for an archived playbook.
+      operationId: createDraft
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookVersion' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ------------------------------------------------------------ Versions
+  /api/v1/versions/{versionId}:
+    parameters:
+      - $ref: '#/components/parameters/VersionId'
+    get:
+      tags: [Versions]
+      summary: Version with tasks
+      operationId: getVersion
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookVersion' }
+              example:
+                id: 00000000-0000-0000-0000-000000000c03
+                playbookId: 00000000-0000-0000-0000-000000000b01
+                playbookName: Install nginx
+                versionNumber: 3
+                parentVersionId: 00000000-0000-0000-0000-000000000c02
+                status: Draft
+                targetGroups: [{ id: 00000000-0000-0000-0000-0000000000f1, name: web }]
+                become: true
+                gatherFacts: true
+                tasks:
+                  - id: 00000000-0000-0000-0000-000000000a01
+                    position: 1
+                    name: Install nginx
+                    moduleFqcn: ansible.builtin.apt
+                    params: { name: [nginx], state: present, update_cache: true }
+                    condition: { fact: os_family, operator: '==', value: Debian }
+                    become: null
+                    changedWhen: null
+                  - id: 00000000-0000-0000-0000-000000000a02
+                    position: 2
+                    name: Upload configuration
+                    moduleFqcn: ansible.builtin.copy
+                    params: { content: "server { listen 80; }\n", dest: /etc/nginx/conf.d/app.conf, mode: '0644' }
+                    condition: null
+                    become: null
+                    changedWhen: null
+                createdBy: { id: 00000000-0000-0000-0000-00000000000a, displayName: Anna Author }
+                createdAt: '2026-11-10T07:00:00Z'
+                updatedAt: '2026-11-10T07:30:00Z'
+                submittedAt: null
+                review: null
+                validation: { status: Outdated, checkedAt: '2026-11-10T07:20:00Z' }
+                allowedActions: [Edit, Validate, Delete, Download]
+                rowVersion: 1043
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Versions]
+      summary: Save a Draft (play settings + full task list) – author only
+      description: |
+        Replaces the whole task list and target group list (order = position / array order).
+        A stale `rowVersion` is rejected first (409 `concurrency_conflict`). Then level-1 validation runs
+        (agent-docs/ansible-integration.md); errors are returned as 400 with keys such as
+        `tasks[2].params.state`.
+      operationId: updateDraft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionUpdate' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookVersion' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+    delete:
+      tags: [Versions]
+      summary: Discard a Draft (author or Admin). Version 1 cannot be discarded – archive the playbook instead.
+      operationId: deleteDraft
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/versions/{versionId}/preview:
+    parameters:
+      - $ref: '#/components/parameters/VersionId'
+    post:
+      tags: [Versions]
+      summary: Live YAML preview of an unsaved editor state of a version (saves nothing)
+      description: |
+        Clients call it with ~300 ms debounce while editing a Draft. Returns 200 whenever the body is
+        well-formed: level-1 problems come back in `errors` (same keys as ProblemDetails.errors) together
+        with the best-effort YAML of the valid parts. Playbook name, id and version number come from the
+        stored version, so the header and play name match what will be validated.
+      operationId: previewVersionYaml
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PreviewRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/YamlPreview' }
+              example:
+                yaml: "# Generated by APM (Ansible Playbook Manager). Do not edit by hand.\n# Playbook 00000000-0000-0000-0000-000000000b01, version 3\n---\n- name: !unsafe \"Install nginx\"\n  hosts: web\n  become: true\n  gather_facts: true\n  tasks: []\n"
+                errors: {}
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/v1/versions/{versionId}/yaml:
+    parameters:
+      - $ref: '#/components/parameters/VersionId'
+    get:
+      tags: [Versions]
+      summary: Download the YAML of a version
+      description: |
+        Frozen YAML for submitted versions, freshly generated YAML for a Draft.
+        `Content-Disposition: attachment; filename="<playbook-slug>-v<n>.yml"`.
+        Downloading an Approved version is recorded in the audit log.
+      operationId: downloadVersionYaml
+      responses:
+        '200':
+          description: OK
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+              description: 'attachment; filename="<playbook-slug>-v<n>.yml"'
+            X-Content-Sha256:
+              schema: { type: string }
+              description: Lowercase hex SHA-256 of the returned bytes
+          content:
+            application/yaml:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------- Validation
+  /api/v1/versions/{versionId}/validations:
+    parameters:
+      - $ref: '#/components/parameters/VersionId'
+    get:
+      tags: [Validation]
+      summary: Validation history of a version (newest first)
+      operationId: listValidations
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ValidationRun' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Validation]
+      summary: Validate the saved Draft (author) – level 1, then syntax-check and ansible-lint
+      description: |
+        Synchronous (typically a few seconds, hard timeout configured in the backend).
+        Level-1 errors → 400 without running the tools. Tool failures are NOT HTTP errors: they are
+        returned as runs with `success: false` and `issues`.
+      operationId: validateVersion
+      responses:
+        '200':
+          description: Validation finished
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationResult' }
+              example:
+                state: { status: Failed, checkedAt: '2026-11-10T07:40:04Z' }
+                runs:
+                  - id: 00000000-0000-0000-0000-000000000e01
+                    tool: syntax-check
+                    toolVersion: 2.22.0
+                    success: true
+                    issues: []
+                    output: 'playbook: playbook.yml'
+                    yamlSha256: 3b1f0c6e9a4d2b7f8e5c1a0d9b6e3f2a1c4d7e8f9a0b1c2d3e4f5a6b7c8d9e0f
+                    durationMs: 1830
+                    createdAt: '2026-11-10T07:40:02Z'
+                  - id: 00000000-0000-0000-0000-000000000e02
+                    tool: ansible-lint
+                    toolVersion: 26.11.0
+                    success: false
+                    issues:
+                      - { taskPosition: 1, field: state, rule: 'args[module]', message: 'value of state must be one of: absent, build-dep, fixed, latest, present, got: running', severity: error }
+                      - { taskPosition: 3, field: null, rule: command-instead-of-module, message: apt-get used in place of apt-get module, severity: warning }
+                    output: '[...]'
+                    yamlSha256: 3b1f0c6e9a4d2b7f8e5c1a0d9b6e3f2a1c4d7e8f9a0b1c2d3e4f5a6b7c8d9e0f
+                    durationMs: 2210
+                    createdAt: '2026-11-10T07:40:04Z'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/v1/versions/{versionId}/submit:
+    parameters:
+      - $ref: '#/components/parameters/VersionId'
+    post:
+      tags: [Versions]
+      summary: Submit the Draft for review (author)
+      description: |
+        Runs level-1 validation (400 on errors; submit also needs ≥ 1 task and ≥ 1 target group),
+        then requires validation.status = Passed for the current YAML
+        (409 `validation_required`) and no archived target group (409 `host_group_archived`).
+        The YAML is frozen and the version becomes immutable.
+      operationId: submitVersion
+      responses:
+        '200':
+          description: Status InReview
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookVersion' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ------------------------------------------------------------- Reviews
+  /api/v1/versions/{versionId}/reviews:
+    parameters:
+      - $ref: '#/components/parameters/VersionId'
+    post:
+      tags: [Reviews]
+      summary: Approve or reject (Reviewer; never the author of the version – applies to Admin too)
+      operationId: createReview
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewCreate' }
+            example: { decision: Rejected, comment: Restart nginx after the configuration changes. }
+      responses:
+        '201':
+          description: Created; the version status is now Approved or Rejected
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+
+  /api/v1/reviews/pending:
+    get:
+      tags: [Reviews]
+      summary: Versions waiting for review, oldest first, excluding the caller's own (Reviewer)
+      operationId: listPendingReviews
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PendingReview' }
+              example:
+                - versionId: 00000000-0000-0000-0000-000000000c10
+                  playbookId: 00000000-0000-0000-0000-000000000b02
+                  playbookName: Create deploy user
+                  versionNumber: 1
+                  targetGroups: [{ id: 00000000-0000-0000-0000-0000000000f1, name: web }]
+                  author: { id: 00000000-0000-0000-0000-00000000000a, displayName: Anna Author }
+                  submittedAt: '2026-11-09T09:12:00Z'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # --------------------------------------------------------------- Audit
+  /api/v1/audit-events:
+    get:
+      tags: [Audit]
+      summary: Audit log (paged, newest first)
+      description: Admin may query everything. Other users must pass `playbookId` and see that playbook's history; without it they get 403 `forbidden`.
+      operationId: listAuditEvents
+      parameters:
+        - name: playbookId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: versionId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: actorId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: action
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/AuditAction' }
+        - name: from
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditEventPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token issued by Keycloak (realm `apm`). See agent-docs/authentication.md.
+
+  parameters:
+    PlaybookId:
+      name: playbookId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    VersionId:
+      name: versionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    GroupId:
+      name: groupId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      required: false
+      description: 1-based page number
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  headers:
+    Location:
+      description: URL of the created resource; for a review, the URL of the reviewed version (reviews have no own GET endpoint)
+      schema: { type: string }
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid access token
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Forbidden:
+      description: Authenticated but not allowed (role, ownership, self-review)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    NotFound:
+      description: Resource does not exist
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Conflict:
+      description: The current state does not allow the operation (see ProblemDetails.code)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    ValidationError:
+      description: Invalid input; `errors` holds messages keyed by field path
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    TooManyRequests:
+      description: Rate limit exceeded (code `rate_limited`); see the Retry-After header
+      headers:
+        Retry-After:
+          schema: { type: integer }
+          description: Seconds to wait
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    PayloadTooLarge:
+      description: Request body larger than the limit of 1 MB (code `payload_too_large`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    ServiceUnavailable:
+      description: The Ansible tooling service is unavailable or timed out (codes `ansible_service_unavailable`, `ansible_service_timeout`)
+      headers:
+        Retry-After:
+          schema: { type: integer }
+          description: Seconds to wait before retrying
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+
+  schemas:
+    Role:
+      type: string
+      enum: [Author, Reviewer, Admin]
+
+    VersionStatus:
+      type: string
+      enum: [Draft, InReview, Approved, Rejected]
+
+    UserRef:
+      type: object
+      required: [id, displayName]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+
+    GroupRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+
+    Me:
+      type: object
+      required: [id, email, displayName, roles]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email, nullable: true }
+        displayName: { type: string }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/Role' }
+
+    # --- modules
+    ModuleSummary:
+      type: object
+      required: [fqcn, shortDescription, isEnabled]
+      properties:
+        fqcn: { type: string, example: ansible.builtin.apt }
+        shortDescription: { type: string }
+        isEnabled: { type: boolean }
+
+    ModuleOption:
+      type: object
+      description: |
+        One module option, normalized from `ansible-doc -j` (doc.options.<name>): a missing `type` becomes `str`,
+        `description` is always a list of paragraphs, map-shaped `choices` are split into `choices` + `choiceDescriptions`.
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [str, int, float, bool, list, dict, path, raw, jsonarg, json, bytes, bits, sid]
+        elements:
+          type: string
+          description: Element type when type = list
+        required: { type: boolean, default: false }
+        default:
+          description: Default value (any type). Absent = the option has no default; null = the default is null.
+          nullable: true
+        choices:
+          type: array
+          items: {}
+          description: Allowed values. ansible-doc may return choices as a map (value → description); the backend normalizes it to this list plus `choiceDescriptions`.
+        choiceDescriptions:
+          type: object
+          additionalProperties: { type: string }
+          description: Optional description per choice (present only when ansible-doc provided them)
+        aliases:
+          type: array
+          items: { type: string }
+        description:
+          type: array
+          items: { type: string }
+          description: Paragraphs; may contain Ansible markup C(), O(), V(), I(), B(), U(), L(), M()
+        suboptions:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/ModuleOption' }
+
+    ModuleDefinition:
+      type: object
+      required: [fqcn, shortDescription, ansibleVersion, isEnabled, basicOptions, deniedOptions, options]
+      properties:
+        fqcn: { type: string }
+        shortDescription: { type: string }
+        ansibleVersion: { type: string }
+        isEnabled: { type: boolean }
+        basicOptions:
+          type: array
+          items: { type: string }
+          description: Options shown at the top of the form
+        deniedOptions:
+          type: array
+          items: { type: string }
+          description: Options always rejected by the backend. They are NOT included in `options`.
+        options:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/ModuleOption' }
+        constraints: { $ref: '#/components/schemas/ModuleConstraints' }
+
+    ModuleConstraints:
+      type: object
+      description: |
+        Rules between options, copied from the module's argument_spec (ansible-doc does not expose them).
+        Enforced by level-1 validation; the form may use them for hints. All lists use canonical option names.
+      properties:
+        mutuallyExclusive:
+          type: array
+          description: In each group at most one option may be set
+          items: { type: array, items: { type: string } }
+        requiredOneOf:
+          type: array
+          description: In each group at least one option must be set
+          items: { type: array, items: { type: string } }
+        requiredTogether:
+          type: array
+          description: In each group either all or none of the options are set
+          items: { type: array, items: { type: string } }
+        requiredIf:
+          type: array
+          items:
+            type: object
+            required: [option, value, requires]
+            properties:
+              option: { type: string }
+              value: { description: When `option` equals this value… }
+              requires:
+                type: array
+                items: { type: string }
+                description: …all of these options must be set
+        requiredBy:
+          type: object
+          description: When the key option is set, all listed options must be set
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+    ModuleSettingsUpdate:
+      type: object
+      required: [isEnabled]
+      properties:
+        isEnabled: { type: boolean }
+
+    ModuleImportResult:
+      type: object
+      required: [imported, ansibleCore]
+      properties:
+        imported: { type: integer, description: Number of modules imported or refreshed }
+        ansibleCore: { type: string, description: ansible-core version reported by the tooling service }
+
+    # --- host groups
+    HostGroupAction:
+      type: string
+      enum: [Update, Archive]
+
+    HostGroup:
+      type: object
+      required: [id, name, description, isArchived, allowedActions]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, description: Ansible group name; written 1:1 to `hosts:` }
+        description: { type: string, nullable: true, description: 'Human-friendly label, e.g. "Web servers"' }
+        isArchived: { type: boolean }
+        allowedActions:
+          type: array
+          items: { $ref: '#/components/schemas/HostGroupAction' }
+
+    HostGroupCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          pattern: '^[a-z][a-z0-9_]{0,62}$'
+          description: Must not be all, ungrouped or localhost. Immutable.
+          example: web
+        description: { type: string, maxLength: 500, nullable: true }
+
+    HostGroupUpdate:
+      type: object
+      properties:
+        description: { type: string, maxLength: 500, nullable: true }
+
+    # --- playbooks
+    VersionRef:
+      type: object
+      required: [versionId, versionNumber, status]
+      properties:
+        versionId: { type: string, format: uuid }
+        versionNumber: { type: integer }
+        status: { $ref: '#/components/schemas/VersionStatus' }
+
+    PlaybookAction:
+      type: string
+      enum: [Update, Archive, CreateDraft]
+
+    PlaybookSummary:
+      type: object
+      required: [id, name, description, owner, targetGroups, latestVersion, latestApprovedVersion, isArchived, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        owner: { $ref: '#/components/schemas/UserRef' }
+        targetGroups:
+          type: array
+          description: Target groups of the latest version
+          items: { $ref: '#/components/schemas/GroupRef' }
+        latestVersion: { $ref: '#/components/schemas/VersionRef' }
+        latestApprovedVersion:
+          allOf: [ { $ref: '#/components/schemas/VersionRef' } ]
+          nullable: true
+        isArchived: { type: boolean }
+        updatedAt: { type: string, format: date-time }
+
+    Playbook:
+      allOf:
+        - $ref: '#/components/schemas/PlaybookSummary'
+        - type: object
+          required: [createdAt, draftVersionId, allowedActions]
+          properties:
+            createdAt: { type: string, format: date-time }
+            draftVersionId:
+              type: string
+              format: uuid
+              nullable: true
+              description: The current Draft, if any
+            allowedActions:
+              type: array
+              items: { $ref: '#/components/schemas/PlaybookAction' }
+
+    PlaybookPage:
+      type: object
+      required: [items, page, pageSize, totalCount]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PlaybookSummary' }
+        page: { type: integer }
+        pageSize: { type: integer }
+        totalCount: { type: integer }
+
+    PlaybookCreate:
+      type: object
+      required: [name, targetGroupIds]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000, nullable: true }
+        targetGroupIds:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { type: string, format: uuid }
+
+    PlaybookUpdate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000, nullable: true }
+
+    TaskCondition:
+      type: object
+      description: |
+        Structured run condition. A free-form `when` is not accepted because it is a Jinja expression.
+        Requires gatherFacts = true. Generated as: ansible_facts['<fact>'] <operator> '<value>'.
+      required: [fact, operator, value]
+      properties:
+        fact: { type: string, enum: [os_family, distribution, distribution_major_version] }
+        operator: { type: string, enum: ['==', '!='] }
+        value: { type: string, pattern: '^[A-Za-z0-9._-]{1,64}$', example: Debian }
+
+    PlaybookTask:
+      type: object
+      required: [position, name, moduleFqcn, params]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Omitted for new tasks in a save request
+        position: { type: integer, minimum: 1 }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        moduleFqcn: { type: string }
+        params:
+          type: object
+          additionalProperties: true
+          description: Keys = module option names; values match ModuleOption.type. Values are literal (no Jinja).
+        condition:
+          allOf: [ { $ref: '#/components/schemas/TaskCondition' } ]
+          nullable: true
+        become: { type: boolean, nullable: true, description: 'null = inherit from the play' }
+        changedWhen:
+          type: boolean
+          nullable: true
+          description: Literal true/false only (no expressions). Mainly for command/shell. null = not emitted.
+
+    VersionSummary:
+      type: object
+      required: [id, versionNumber, status, createdBy, createdAt, submittedAt, reviewedAt]
+      properties:
+        id: { type: string, format: uuid }
+        versionNumber: { type: integer }
+        status: { $ref: '#/components/schemas/VersionStatus' }
+        createdBy: { $ref: '#/components/schemas/UserRef' }
+        createdAt: { type: string, format: date-time }
+        submittedAt: { type: string, format: date-time, nullable: true }
+        reviewedAt: { type: string, format: date-time, nullable: true }
+
+    VersionAction:
+      type: string
+      enum: [Edit, Validate, Submit, Delete, Review, Download]
+
+    ValidationState:
+      type: object
+      description: |
+        Computed by the backend for the current YAML of the version.
+        NotRun – never validated; Passed – latest syntax-check and ansible-lint succeeded on the current
+        YAML (submit allowed); Failed – the latest syntax-check (or the latest lint) on the current YAML
+        failed; Outdated – otherwise (the YAML changed since the latest validation). Exact rules:
+        agent-docs/ansible-integration.md §6.5. For submitted versions it describes the frozen YAML.
+      required: [status, checkedAt]
+      properties:
+        status: { type: string, enum: [NotRun, Passed, Failed, Outdated] }
+        checkedAt: { type: string, format: date-time, nullable: true }
+
+    PlaybookVersion:
+      type: object
+      required: [id, playbookId, playbookName, versionNumber, parentVersionId, status, targetGroups, become, gatherFacts, tasks, createdBy, createdAt, updatedAt, submittedAt, review, validation, allowedActions, rowVersion]
+      properties:
+        id: { type: string, format: uuid }
+        playbookId: { type: string, format: uuid }
+        playbookName: { type: string }
+        versionNumber: { type: integer }
+        parentVersionId: { type: string, format: uuid, nullable: true }
+        status: { $ref: '#/components/schemas/VersionStatus' }
+        targetGroups:
+          type: array
+          items: { $ref: '#/components/schemas/GroupRef' }
+        become: { type: boolean }
+        gatherFacts: { type: boolean }
+        tasks:
+          type: array
+          items: { $ref: '#/components/schemas/PlaybookTask' }
+        createdBy: { $ref: '#/components/schemas/UserRef' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        submittedAt: { type: string, format: date-time, nullable: true }
+        review:
+          allOf: [ { $ref: '#/components/schemas/Review' } ]
+          nullable: true
+        validation: { $ref: '#/components/schemas/ValidationState' }
+        allowedActions:
+          type: array
+          items: { $ref: '#/components/schemas/VersionAction' }
+        rowVersion:
+          type: integer
+          format: int64
+          description: Concurrency token – send it back when saving the Draft
+
+    VersionUpdate:
+      type: object
+      required: [targetGroupIds, become, gatherFacts, tasks, rowVersion]
+      properties:
+        targetGroupIds:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { type: string, format: uuid }
+        become: { type: boolean }
+        gatherFacts: { type: boolean }
+        tasks:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/PlaybookTask' }
+        rowVersion: { type: integer, format: int64 }
+
+    PreviewRequest:
+      type: object
+      description: |
+        Same as VersionUpdate without `rowVersion`. `targetGroupIds` may be empty while the user is still
+        editing; level-1 validation reports it in the response `errors`.
+      required: [targetGroupIds, become, gatherFacts, tasks]
+      properties:
+        targetGroupIds:
+          type: array
+          maxItems: 10
+          items: { type: string, format: uuid }
+        become: { type: boolean }
+        gatherFacts: { type: boolean }
+        tasks:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/PlaybookTask' }
+
+    YamlPreview:
+      type: object
+      required: [yaml, errors]
+      properties:
+        yaml: { type: string }
+        errors:
+          type: object
+          description: Level-1 problems, same keys as ProblemDetails.errors (empty = none)
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+    # --- validation and review
+    ValidationIssue:
+      type: object
+      required: [taskPosition, field, rule, message, severity]
+      properties:
+        taskPosition:
+          type: integer
+          nullable: true
+          description: 1-based task position; null = issue of the play as a whole
+        field:
+          type: string
+          nullable: true
+          description: Module option name, when it can be determined
+        rule: { type: string, example: 'args[module]' }
+        message: { type: string }
+        severity:
+          type: string
+          enum: [error, warning]
+          description: warning does not block submission
+
+    ValidationRun:
+      type: object
+      required: [id, tool, toolVersion, success, issues, output, yamlSha256, durationMs, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        tool: { type: string, enum: [syntax-check, ansible-lint] }
+        toolVersion: { type: string, nullable: true }
+        success: { type: boolean }
+        issues:
+          type: array
+          items: { $ref: '#/components/schemas/ValidationIssue' }
+        output: { type: string, description: Raw tool output (truncated to 256 KB) }
+        yamlSha256: { type: string }
+        durationMs: { type: integer, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    ValidationResult:
+      type: object
+      required: [state, runs]
+      properties:
+        state: { $ref: '#/components/schemas/ValidationState' }
+        runs:
+          type: array
+          items: { $ref: '#/components/schemas/ValidationRun' }
+
+    ReviewDecision:
+      type: string
+      enum: [Approved, Rejected]
+
+    ReviewCreate:
+      type: object
+      required: [decision]
+      properties:
+        decision: { $ref: '#/components/schemas/ReviewDecision' }
+        comment:
+          type: string
+          maxLength: 2000
+          nullable: true
+          description: Required (non-blank) when decision = Rejected
+
+    Review:
+      type: object
+      required: [id, versionId, reviewer, decision, comment, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        versionId: { type: string, format: uuid }
+        reviewer: { $ref: '#/components/schemas/UserRef' }
+        decision: { $ref: '#/components/schemas/ReviewDecision' }
+        comment: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    PendingReview:
+      type: object
+      required: [versionId, playbookId, playbookName, versionNumber, targetGroups, author, submittedAt]
+      properties:
+        versionId: { type: string, format: uuid }
+        playbookId: { type: string, format: uuid }
+        playbookName: { type: string }
+        versionNumber: { type: integer }
+        targetGroups:
+          type: array
+          items: { $ref: '#/components/schemas/GroupRef' }
+        author: { $ref: '#/components/schemas/UserRef' }
+        submittedAt: { type: string, format: date-time }
+
+    # --- audit
+    AuditAction:
+      type: string
+      enum:
+        - playbook.created
+        - playbook.updated
+        - playbook.archived
+        - version.draft_created
+        - version.draft_saved
+        - version.draft_deleted
+        - version.validated
+        - version.submitted
+        - version.approved
+        - version.rejected
+        - version.downloaded
+        - host_group.created
+        - host_group.updated
+        - host_group.archived
+        - module.imported
+        - module.enabled
+        - module.disabled
+
+    AuditEvent:
+      type: object
+      required: [id, occurredAt, actor, action, entityType, entityId, playbookId, versionId, details]
+      properties:
+        id: { type: string, format: uuid }
+        occurredAt: { type: string, format: date-time }
+        actor:
+          allOf: [ { $ref: '#/components/schemas/UserRef' } ]
+          nullable: true
+          description: null = system
+        action: { $ref: '#/components/schemas/AuditAction' }
+        entityType: { type: string, enum: [playbook, version, host_group, module] }
+        entityId: { type: string }
+        playbookId: { type: string, format: uuid, nullable: true }
+        versionId: { type: string, format: uuid, nullable: true }
+        details:
+          type: object
+          additionalProperties: true
+
+    AuditEventPage:
+      type: object
+      required: [items, page, pageSize, totalCount]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AuditEvent' }
+        page: { type: integer }
+        pageSize: { type: integer }
+        totalCount: { type: integer }
+
+    ErrorCode:
+      type: string
+      description: Machine-readable error code. Meaning and HTTP status of each code – agent-docs/api.md.
+      enum:
+        - validation_failed
+        - unauthorized
+        - forbidden
+        - self_review_forbidden
+        - not_found
+        - concurrency_conflict
+        - draft_already_exists
+        - version_not_draft
+        - version_not_in_review
+        - validation_required
+        - first_version_not_deletable
+        - playbook_archived
+        - playbook_has_version_in_review
+        - host_group_archived
+        - host_group_name_taken
+        - module_import_failed
+        - ansible_service_unavailable
+        - ansible_service_timeout
+        - rate_limited
+        - payload_too_large
+        - internal_error
+
+    ProblemDetails:
+      type: object
+      description: |
+        RFC 7807. `code` is always present. For 400 `validation_failed`, `errors` holds messages keyed by
+        field path, e.g. "name", "targetGroupIds", "tasks[2].name", "tasks[2].params.state", "tasks[2].condition".
+      required: [title, status, code, traceId]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code: { $ref: '#/components/schemas/ErrorCode' }
+        traceId: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }

@@ -1,0 +1,51 @@
+{
+  "$comment": "Generator input for the golden test. Playbook id/version go into the header comment only.",
+  "playbookId": "00000000-0000-0000-0000-000000000b01",
+  "playbookName": "Install nginx",
+  "versionNumber": 3,
+  "targetGroups": ["web", "database"],
+  "become": true,
+  "gatherFacts": true,
+  "tasks": [
+    {
+      "position": 1,
+      "name": "Install nginx package",
+      "moduleFqcn": "ansible.builtin.apt",
+      "params": { "name": ["nginx"], "state": "present", "update_cache": true },
+      "condition": { "fact": "os_family", "operator": "==", "value": "Debian" },
+      "become": null,
+      "changedWhen": null
+    },
+    {
+      "position": 2,
+      "name": "Upload {{ site }} configuration",
+      "moduleFqcn": "ansible.builtin.copy",
+      "params": {
+        "content": "server {\n    listen 80;\n    # {{ not a variable }}\n}\n",
+        "dest": "/etc/nginx/conf.d/app.conf",
+        "mode": "0644"
+      },
+      "condition": null,
+      "become": null,
+      "changedWhen": null
+    },
+    {
+      "position": 3,
+      "name": "Check configuration",
+      "moduleFqcn": "ansible.builtin.command",
+      "params": { "cmd": "nginx -t" },
+      "condition": null,
+      "become": null,
+      "changedWhen": false
+    },
+    {
+      "position": 4,
+      "name": "Start nginx",
+      "moduleFqcn": "ansible.builtin.service",
+      "params": { "name": "nginx", "state": "started", "enabled": true },
+      "condition": null,
+      "become": true,
+      "changedWhen": null
+    }
+  ]
+}

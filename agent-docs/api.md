@@ -1,0 +1,202 @@
+# API
+
+> **Read this when:** you implement or call an endpoint, change a request/response shape, add an error code, or touch paging, downloads or the OpenAPI document.
+> **Source of truth:** [reference/openapi.yaml](reference/openapi.yaml) (OpenAPI 3.0.3). This document explains the conventions behind it. If they disagree, stop and raise it – do not pick one silently.
+> **Related:** [workflow.md](workflow.md) (state rules and permissions) · [authentication.md](authentication.md) · [ansible-integration.md](ansible-integration.md) (level-1 validation keys, validation results), [backend-architecture.md](backend-architecture.md)
+
+## 1. Conventions
+
+| Topic              | Rule                                                                                                                                                                                                                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base path          | `/api/v1`. A breaking change requires `/api/v2` (not planned for the MVP). Adding optional fields/endpoints is non-breaking.                                                                                                                                                                        |
+| Style              | REST resources, plural nouns, kebab-case paths (`/host-groups`), actions as sub-resources (`/submit`, `/reviews`, `/validations`, `/preview`).                                                                                                                                                      |
+| Format             | JSON, `camelCase` properties, `application/json`; errors `application/problem+json`; download `application/yaml`.                                                                                                                                                                                   |
+| Ids                | UUID strings. Modules are identified by FQCN (`ansible.builtin.copy`).                                                                                                                                                                                                                              |
+| Dates              | ISO 8601 in UTC with `Z` (`2026-11-10T07:30:00Z`).                                                                                                                                                                                                                                                  |
+| Enums              | Strings, exactly as in the contract (`Draft`, `InReview`, …). Clients must tolerate unknown values.                                                                                                                                                                                                 |
+| Nulls              | Nullable fields are always present (`null`), never omitted. Absent optional request fields are treated as `null`. Exceptions: `PlaybookTask.condition`, `become` and `changedWhen` are used for both requests and responses, so the schema keeps them optional; responses still always contain them. `ModuleOption.default` is genuinely optional: absent = the option has no default, `null` = its default is null. |
+| Created            | `201` with a `Location` header (URL of the created resource) and the created resource in the body. Playbook → `/api/v1/playbooks/{id}`; host group → `/api/v1/host-groups/{id}`; draft → `/api/v1/versions/{id}`; review → the reviewed version `/api/v1/versions/{versionId}`.                     |
+| Deleted / archived | `204` without body. "Delete" on playbooks and host groups means **archive**.                                                                                                                                                                                                                        |
+| Permissions        | Detail resources (`Playbook`, `PlaybookVersion`, `HostGroup`) return `allowedActions` (§5). List summaries (`PlaybookSummary`, `VersionSummary`, `PendingReview`) do not; the client reads the detail resource.                                                                                     |
+
+## 2. Endpoints
+
+All endpoints require a bearer token ([authentication.md](authentication.md)). "Role" = the minimum role; resource rules are in [workflow.md §4](workflow.md#4-permissions).
+
+| Method | Path                                | operationId          | Role                   | Notes                                                                               |
+| ------ | ----------------------------------- | -------------------- | ---------------------- | ----------------------------------------------------------------------------------- |
+| GET    | `/me`                               | getMe                | any                    | Current user + roles; provisions the profile                                        |
+| GET    | `/modules`                          | listModules          | any                    | `search`, `includeDisabled` (honoured for Admin, ignored for other roles – no 403). |
+| GET    | `/modules/{fqcn}`                   | getModule            | any                    | Full definition for the task form                                                   |
+| PATCH  | `/modules/{fqcn}`                   | updateModuleSettings | Admin                  | `isEnabled`                                                                         |
+| POST   | `/modules/import`                   | importModules        | Admin                  | Synchronous import from ansible-doc                                                 |
+| GET    | `/host-groups`                      | listHostGroups       | any                    | `includeArchived`                                                                   |
+| POST   | `/host-groups`                      | createHostGroup      | Admin                  | Name immutable afterwards                                                           |
+| PUT    | `/host-groups/{groupId}`            | updateHostGroup      | Admin                  | Description only                                                                    |
+| DELETE | `/host-groups/{groupId}`            | archiveHostGroup     | Admin                  | Archive                                                                             |
+| GET    | `/playbooks`                        | listPlaybooks        | any                    | Paged; `search`, `status`, `includeArchived`, `sort`                                |
+| POST   | `/playbooks`                        | createPlaybook       | Author                 | Creates the playbook **and** version 1 (Draft)                                      |
+| GET    | `/playbooks/{playbookId}`           | getPlaybook          | any                    |                                                                                     |
+| PUT    | `/playbooks/{playbookId}`           | updatePlaybook       | owner / Admin          | Name, description                                                                   |
+| DELETE | `/playbooks/{playbookId}`           | archivePlaybook      | owner / Admin          | Irreversible                                                                        |
+| GET    | `/playbooks/{playbookId}/versions`  | listVersions         | any                    | Newest first                                                                        |
+| POST   | `/playbooks/{playbookId}/versions`  | createDraft          | Author                 | Copy of the latest version                                                          |
+| GET    | `/versions/{versionId}`             | getVersion           | any                    | With tasks, review, validation state                                                |
+| PUT    | `/versions/{versionId}`             | updateDraft          | version author         | Full replace of settings, groups, tasks; `rowVersion`                               |
+| DELETE | `/versions/{versionId}`             | deleteDraft          | version author / Admin | Not version 1                                                                       |
+| POST   | `/versions/{versionId}/preview`     | previewVersionYaml   | any                    | Unsaved state → YAML + level-1 errors                                               |
+| GET    | `/versions/{versionId}/yaml`        | downloadVersionYaml  | any                    | File download                                                                       |
+| GET    | `/versions/{versionId}/validations` | listValidations      | any                    | History                                                                             |
+| POST   | `/versions/{versionId}/validations` | validateVersion      | version author         | Synchronous level 1–3                                                               |
+| POST   | `/versions/{versionId}/submit`      | submitVersion        | version author         | Draft → InReview                                                                    |
+| POST   | `/versions/{versionId}/reviews`     | createReview         | Reviewer, not author   | Approve / reject                                                                    |
+| GET    | `/reviews/pending`                  | listPendingReviews   | Reviewer               | Oldest first, own versions excluded                                                 |
+| GET    | `/audit-events`                     | listAuditEvents      | any (filtered)         | Non-Admin must pass `playbookId`                                                    |
+
+Implementation: ASP.NET Core Controllers. Use one controller class per resource (e.g. `PlaybooksController`, `VersionsController`) under the `/api/v1` route prefix. Apply `[ApiController]` and `[Authorize]` at the controller level, with authorization policies or role requirements applied where needed. Action methods use normal C# names (`GetVersion`); the contract's `operationId` is set as the **endpoint name**, which `Microsoft.AspNetCore.OpenApi` emits as `operationId`: `[HttpGet("{versionId:guid}", Name = "getVersion")]` (or `[EndpointName("getVersion")]`). The method name alone does not produce an `operationId`. Verify the result in `/openapi/v1.json`. Path ids use the `:guid` route constraint.
+
+## 3. Order of checks (determines which error wins)
+
+1. **401** – no/invalid token.
+2. **400** `validation_failed` – malformed request: unparsable JSON, missing required fields, wrong JSON types, values outside schema limits.
+3. **404** `not_found` – the addressed resource does not exist.
+4. **403** `forbidden` / `self_review_forbidden` – the user may not perform this action on this resource. A non-Admin calling `GET /audit-events` without `playbookId` gets `forbidden`.
+5. **409** – the current state does not allow it (`version_not_draft`, `draft_already_exists`, `concurrency_conflict`, `playbook_archived`, …). A stale `rowVersion` is therefore rejected before level 1.
+6. **400** `validation_failed` – business validation of the content (level 1, …).
+7. **409** – conflicts that depend on the validated content: on submit, `validation_required` and `host_group_archived`.
+
+All authenticated users can read all playbooks in the MVP, so "not visible" never applies: 404 means "does not exist". A malformed path id (not a UUID, or an FQCN that does not match the pattern) is also 404 – the route does not match – not 400. Invalid **query** values (`pageSize=500`, unknown `sort`, bad date) are 400 (step 2).
+
+## 4. Request/response notes per area
+
+- **Create playbook:** body `{name, description, targetGroupIds}` → playbook + Draft v1 (`become=false`, `gatherFacts=true`, no tasks). `Location` points to the playbook; `draftVersionId` in the body points to the new Draft.
+- **Save draft (`PUT /versions/{id}`):** full replacement. Tasks are sent in order; `position` must equal array index + 1. Existing tasks keep their `id`; tasks without `id` are new; tasks not sent are deleted. `rowVersion` from the last GET is required. Response = the saved version (new `rowVersion`, recomputed `validation`).
+- **Preview:** same body shape as save without `rowVersion`; never writes; works for any version but is used for Drafts. Level-1 problems come back as 200 with `errors` (same keys as §6) plus best-effort YAML; only a malformed body is 400. `targetGroupIds` may be empty while the user is still editing.
+- **Validate:** no body. Level-1 errors → 400 (no runs stored). Otherwise 200 with `ValidationResult` even when tools report errors – tool findings are data, not HTTP errors.
+- **Submit:** no body. Level 1 → 400, plus the submit-only content rules: at least one task (key `tasks`) and at least one target group (key `targetGroupIds`); then 409 `validation_required` unless `validation.status = Passed`; 409 `host_group_archived` if a target group was archived meanwhile.
+- **Review:** `{decision: Approved|Rejected, comment}`; comment required for `Rejected` (400). 201 with the review; the version is then `Approved`/`Rejected`.
+- **Download:** see §8.
+
+## 5. `allowedActions`
+
+Computed by the Application layer (`VersionPermissions`, `PlaybookPermissions`, `HostGroupPermissions`) with the same rules the handlers enforce. A client shows an action iff it is listed. The conditions are defined in [workflow.md §4](workflow.md#4-permissions); in short:
+
+| Resource   | Action              | Present when                                                                              |
+| ---------- | ------------------- | ----------------------------------------------------------------------------------------- |
+| Version    | `Edit`, `Validate`  | Draft ∧ user is the version author ∧ playbook not archived                                |
+| Version    | `Submit`            | as `Edit` ∧ `validation.status = Passed` ∧ ≥ 1 task ∧ no archived target group            |
+| Version    | `Delete`            | Draft ∧ version number > 1 ∧ (user is the version author ∨ Admin) ∧ playbook not archived |
+| Version    | `Review`            | InReview ∧ user has Reviewer ∧ user is not the version author                             |
+| Version    | `Download`          | always                                                                                    |
+| Playbook   | `Update`            | (owner ∨ Admin) ∧ not archived                                                            |
+| Playbook   | `Archive`           | (owner ∨ Admin) ∧ not archived ∧ no version InReview                                      |
+| Playbook   | `CreateDraft`       | user has Author ∧ not archived ∧ no Draft exists                                          |
+| Host group | `Update`, `Archive` | Admin ∧ not archived                                                                      |
+
+## 6. Errors
+
+Every error response is RFC 7807 ProblemDetails with a mandatory `code` (and a `traceId` for log correlation):
+
+```json
+{
+  "type": "https://apm.local/errors/validation_failed",
+  "title": "One or more fields are invalid.",
+  "status": 400,
+  "code": "validation_failed",
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "errors": {
+    "tasks[0].params.state": ["Value must be one of: absent, build-dep, latest, present, fixed."],
+    "tasks[2].params.content": ["Set either 'content' or 'src', not both."]
+  }
+}
+```
+
+| `code`                           | HTTP          | When                                                                                                                                                        |
+| -------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `validation_failed`              | 400           | Malformed request or level-1 validation errors (errors filled); preview reports level-1 in a 200 body instead                                               |
+| `unauthorized`                   | 401           | Missing/invalid/expired token                                                                                                                               |
+| `forbidden`                      | 403           | Role or ownership rule not met                                                                                                                              |
+| `self_review_forbidden`          | 403           | Reviewer is the author of the version                                                                                                                       |
+| `not_found`                      | 404           | Resource does not exist                                                                                                                                     |
+| `concurrency_conflict`           | 409           | `rowVersion` does not match (someone saved in between)                                                                                                      |
+| `draft_already_exists`           | 409           | Creating a Draft when one exists                                                                                                                            |
+| `version_not_draft`              | 409           | Edit/validate/submit/delete of a non-Draft                                                                                                                  |
+| `version_not_in_review`          | 409           | Review of a version not InReview (incl. second review)                                                                                                      |
+| `validation_required`            | 409           | Submit without `validation.status = Passed`                                                                                                                 |
+| `first_version_not_deletable`    | 409           | Deleting version 1                                                                                                                                          |
+| `playbook_archived`              | 409           | Any write on an archived playbook                                                                                                                           |
+| `playbook_has_version_in_review` | 409           | Archiving while a version is InReview                                                                                                                       |
+| `host_group_archived`            | 409           | Submit while a target group is archived; updating or archiving an archived group                                                                            |
+| `host_group_name_taken`          | 409           | Duplicate host group name                                                                                                                                   |
+| `rate_limited`                   | 429           | Rate limit exceeded (`Retry-After` header)                                                                                                                  |
+| `payload_too_large`              | 413           | Body over the limit                                                                                                                                         |
+| `module_import_failed`           | 409           | Module import rejected: `modules.json` does not match the installed Ansible (missing module or option); nothing changed                                     |
+| `ansible_service_unavailable`    | 503           | Tooling service down, overloaded or failed (`Retry-After` header)                                                                                           |
+| `ansible_service_timeout`        | 503           | Tooling did not finish in time                                                                                                                              |
+| `internal_error`                 | 500           | Unhandled exception (details only in logs)                                                                                                                  |
+
+Rules:
+- The contract lists `401` on every operation, `413` on every operation with a request body, `400` on every operation with a body or query parameters, and `500` only once in the info description (not per operation).
+- Use `AddProblemDetails()` + one exception/result mapper; never return plain strings or stack traces. `detail` is a human sentence safe to show; it never contains SQL, file paths, tokens or tool internals.
+- **Validation error keys** are JSON paths of the request body with 0-based indexes: `name`, `targetGroupIds`, `tasks[3].name`, `tasks[3].params.dest`, `tasks[3].condition`. The web form maps them to controls ([frontend.md](frontend.md)).
+- Tool findings (syntax-check, ansible-lint) are **not** errors of the API – they are returned as `ValidationRun.issues` with `taskPosition` (1-based) and `field`. Note the deliberate difference: error keys use 0-based array indexes (`tasks[0]`), issues use 1-based positions (`taskPosition: 1` = the same task). Test the mapping.
+
+### 6.1 Producing the error shape (implementation)
+
+The contract requires `code` and `traceId` on **every** error. Several framework components do not produce that by default – each needs explicit handling:
+
+| Source | Default behaviour | Required handling |
+|---|---|---|
+| JWT bearer challenge (401) | Empty body + `WWW-Authenticate` | `JwtBearerEvents.OnChallenge`: `HandleResponse()`, keep the header, write ProblemDetails `unauthorized` |
+| Authorization failure (403) | Empty body | Custom `IAuthorizationMiddlewareResultHandler` writing `forbidden` |
+| `[ApiController]` model validation (400) | `ValidationProblemDetails` without `code`; keys like `$.tasks[0].position` | `ApiBehaviorOptions.InvalidModelStateResponseFactory`: add `code = validation_failed`, convert keys to `tasks[0].position` (camelCase, no `$.`) |
+| Kestrel body limit (413) | `BadHttpRequestException`, no body | Exception handler maps it to `payload_too_large` |
+| Rate limiter (429) | Empty 503 by default | `RejectionStatusCode = 429` + `OnRejected` writing `rate_limited` and `Retry-After` |
+| Unhandled exception (500) | Developer page / empty | `UseExceptionHandler` + `AddProblemDetails` → `internal_error` |
+| Any of the above | – | `AddProblemDetails(o => o.CustomizeProblemDetails = …)` adds `traceId` (`Activity.Current?.Id ?? HttpContext.TraceIdentifier`) |
+
+The Prism mock returns its own 401 (without `code`) when the `Authorization` header is missing; only the mock does that.
+
+## 7. Paging, filtering, sorting
+
+- Paged lists (`/playbooks`, `/audit-events`): query `page` (1-based, default 1), `pageSize` (default 20, max 100). Response `{items, page, pageSize, totalCount}`. Out-of-range page → empty `items`, not an error.
+- Small dictionaries (`/modules`, `/host-groups`, `/playbooks/{id}/versions`, `/reviews/pending`, `/versions/{versionId}/validations`) return plain arrays.
+- Filters are explicit query parameters from the contract; `search` is a case-insensitive substring match (`ILIKE`, input escaped). Unknown query parameters are ignored.
+- Sorting (`/playbooks` only): `sort=<field>_<asc|desc>` from the allowed list in the contract; default `updatedAt_desc`. `/audit-events` has no `sort` parameter: always `occurredAt` descending. Ties are broken by `id` to keep paging stable.
+
+## 8. Downloads
+
+`GET /versions/{versionId}/yaml`:
+- `200`, `Content-Type: application/yaml; charset=utf-8`, `Content-Disposition: attachment; filename="<slug>-v<n>.yml"`.
+- `slug` = playbook name lowercased, every run of characters outside `[a-z0-9]` replaced by `-`, trimmed of `-`, max 60 characters, fallback `playbook`. Example: "Install nginx" v3 → `install-nginx-v3.yml`.
+- Submitted versions return the frozen `generated_yaml`; Drafts return freshly generated YAML.
+- Also add `X-Content-Sha256: <hex>` with the hash of the returned bytes (lets users verify an approved file). Both headers must be listed in the CORS exposed headers (authentication.md §3), otherwise the web app cannot read them.
+- Downloading an **Approved** version writes audit `version.downloaded`.
+
+## 9. Limits
+
+| Limit | Value |
+|---|---|
+| Request body | 1 MB (Kestrel `MaxRequestBodySize`) → 413 `payload_too_large` |
+| `pageSize` | ≤ 100 |
+| Tasks per version / target groups | ≤ 200 / ≤ 10 |
+| Validation rate | 10 requests per minute per user (fixed window) → 429 |
+| Preview rate | 120 requests per minute per user (sliding window) → 429 |
+| Tooling timeouts | per process 30 s; API → tooling HTTP timeout 75 s |
+
+Use the built-in ASP.NET Core rate limiter (`AddRateLimiter`, partitioned by the user's `sub`).
+
+## 10. OpenAPI and contract checks
+
+- **Reference contract:** `agent-docs/reference/openapi.yaml`. Every API change starts by editing this file in the same PR. Keep examples valid against their schemas.
+- **Nullable references:** fields like `review`, `condition`, `latestApprovedVersion` use `allOf: [$ref] + nullable: true`. This is the common OpenAPI 3.0 convention; ng-openapi-gen generates `T | null` for it. Every nullable property of a response schema is listed in `required` (present, possibly `null`), matching §1.
+- **Generated document:** the API exposes `/openapi/v1.json` in Development via `Microsoft.AspNetCore.OpenApi`, configured with `options.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_0` (.NET 10 defaults to 3.1). Endpoint names, tags, status codes and schemas should match the reference.
+- **CI check:** generate the document at build time (`Microsoft.Extensions.ApiDescription.Server`) and run `oasdiff breaking agent-docs/reference/openapi.yaml <generated.json>`. Breaking differences (missing endpoint, removed required property, changed type) fail the build. If a finding is a false positive, document it next to the CI step.
+- **Frontend client:** `ng-openapi-gen` generates the Angular client from the reference file (never from the running backend).
+- **Mock:** `npx @stoplight/prism-cli@5 mock agent-docs/reference/openapi.yaml -p 4010` serves the examples; it requires an `Authorization` header (any value) and returns 401 without it.
+
+## 11. Changing the contract
+1. Edit `reference/openapi.yaml` (+ this file if a convention changes).
+2. Validate it (`openapi-spec-validator` or Spectral) and regenerate the Angular client.
+3. Implement backend changes; the contract check must pass.
+4. Mention the change in the PR description under "API changes".

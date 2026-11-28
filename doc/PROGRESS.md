@@ -1,0 +1,55 @@
+# Postęp projektu
+
+**Jedyne miejsce, w którym zapisujemy stan.** Aktualizujesz go sam, ręcznie, w dwóch momentach
+(`WORKFLOW.md` §2): na starcie etapu (ten etap → ◐, poprzedni → ☑ z numerem PR i datą) oraz gdy
+odkładasz problem na później (tabela „Otwarte sprawy”).
+
+> **Teraz:** P0 – Przygotowanie · **Następny:** B0
+> **Ostatnia aktualizacja:** 2026-11-28
+
+Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
+
+## Etapy
+
+Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalone przed startem.
+
+| # | Etap | Plik | Wymaga | Gałąź | Status | PR | Scalono | Uwagi |
+|---|---|---|---|---|---|---|---|---|
+| 0 | P0 Przygotowanie | [00-P0](stages/00-P0-przygotowanie.md) | – | `main` | ☐ | – | | |
+| 1 | B0 Środowisko i szkielet | [01-B0](stages/01-B0-srodowisko.md) | P0 | `feat/b0-environment` | ☐ | | | |
+| 2 | B1 Persystencja i tożsamość | [02-B1](stages/02-B1-persystencja.md) | B0 | `feat/b1-persistence-identity` | ☐ | | | |
+| 3 | F0 Narzędzia web | [03-F0](stages/03-F0-web-narzedzia.md) | B0 | `feat/f0-web-tooling` | ☐ | | | |
+| 4 | B2 Grupy hostów i katalog modułów | [04-B2](stages/04-B2-grupy-moduly.md) | B1 | `feat/b2-host-groups-modules` | ☐ | | | |
+| 5 | F1 Web: logowanie i powłoka | [05-F1](stages/05-F1-web-auth.md) | F0, B1 | `feat/f1-web-auth-shell` | ☐ | | | |
+| 6 | B3 Playbooki, szkice, YAML | [06-B3](stages/06-B3-playbooki-yaml.md) | B2 | `feat/b3-playbooks-drafts-yaml` | ☐ | | | |
+| 7 | F2 Web: listy i widoki playbooków | [07-F2](stages/07-F2-web-playbooki.md) | F1, B3 | `feat/f2-web-playbooks` | ☐ | | | |
+| 8 | B4 Walidacja i wysłanie do recenzji | [08-B4](stages/08-B4-walidacja.md) | B3 | `feat/b4-validation-submit` | ☐ | | | |
+| 9 | F3a Edytor – struktura | [09-F3a](stages/09-F3a-edytor-struktura.md) | F2 | `feat/f3a-editor-structure` | ☐ | | | |
+| 10 | F3b Edytor – formularze modułów | [10-F3b](stages/10-F3b-edytor-formularze.md) | F3a, B2 | `feat/f3b-editor-forms` | ☐ | | | |
+| 11 | F3c Edytor – podgląd, zapis, błędy | [11-F3c](stages/11-F3c-edytor-zapis.md) | F3b, B3 | `feat/f3c-editor-save` | ☐ | | | |
+| 12 | F4 Web: walidacja i wysłanie | [12-F4](stages/12-F4-web-walidacja.md) | F3c, B4 | `feat/f4-web-validation` | ☐ | | | |
+| 13 | B5 Recenzja, kolejka, audyt, E2E | [13-B5](stages/13-B5-recenzja-audyt.md) | B4 | `feat/b5-review-audit` | ☐ | | | |
+| 14 | F5 Web: recenzje | [14-F5](stages/14-F5-web-recenzje.md) | F4, B5 | `feat/f5-web-reviews` | ☐ | | | |
+| 15 | F6 Web: administracja | [15-F6](stages/15-F6-web-admin.md) | F5 | `feat/f6-web-admin` | ☐ | | | |
+| 16 | B6 Utwardzenie i CI | [16-B6](stages/16-B6-utwardzenie-ci.md) | B5, F6 | `feat/b6-hardening-ci` | ☐ | | | |
+| 17 | M1 Mobile: start, logowanie, kolejka | [17-M1](stages/17-M1-mobile-kolejka.md) | B5 | `feat/m1-mobile-queue` | ☐ | | | |
+| 18 | M2 Mobile: recenzja | [18-M2](stages/18-M2-mobile-recenzja.md) | M1 | `feat/m2-mobile-review` | ☐ | | | |
+| 19 | F7 PWA (opcjonalny) | [19-F7](stages/19-F7-pwa.md) | F6 | `feat/f7-pwa` | ☐ | | | opcjonalny |
+| 20 | FINAL Kontrola całości | [20-FINAL](stages/20-FINAL-kontrola.md) | wszystko | `chore/final-check` | ☐ | | | tag `v1.0.0` |
+| – | B7 Zewnętrzni dostawcy tożsamości | – | – | – | — | – | – | odłożone, D-01 |
+
+## Otwarte sprawy
+
+Rzeczy, które wyszły w trakcie etapu i nie zostały naprawione od razu. Nic nie zostaje „tylko w
+głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, gdzie została rozwiązana.
+
+| # | Z etapu | Opis | Kiedy załatwić | Stan |
+|---|---|---|---|---|
+| | | | | |
+
+## Dziennik
+
+Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
+dokumentacji, decyzja (z numerem `D-nn`).
+
+- 2026-11-28 – Nowe repozytorium: dokumentacja v2 (bez Entra ID, D-01), start od P0 (D-02).
