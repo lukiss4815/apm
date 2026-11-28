@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Separately deployed tooling service; the only project that runs Ansible processes (ansible-integration.md §7). -->
+  <PropertyGroup>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Apm.AnsibleTooling.Contracts\Apm.AnsibleTooling.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CliWrap" />
+  </ItemGroup>
+</Project>

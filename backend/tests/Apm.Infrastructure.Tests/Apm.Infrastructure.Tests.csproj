@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Apm.Infrastructure\Apm.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
