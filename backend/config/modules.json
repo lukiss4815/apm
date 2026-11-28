@@ -1,0 +1,416 @@
+{
+  "$comment": "APM module catalog configuration. Read by POST /api/v1/modules/import. Option names are the canonical names from ansible-doc (aliases are not accepted). constraints = argument_spec rules copied from the module source of ansible-core 2.22 (not exposed by ansible-doc); enforced by level-1 validation. See agent-docs/ansible-integration.md.",
+  "ansibleCore": "2.22.0",
+  "modules": [
+    {
+      "fqcn": "ansible.builtin.package",
+      "basicOptions": [
+        "name",
+        "state"
+      ],
+      "deniedOptions": []
+    },
+    {
+      "fqcn": "ansible.builtin.apt",
+      "basicOptions": [
+        "name",
+        "state",
+        "update_cache"
+      ],
+      "deniedOptions": [],
+      "constraints": {
+        "mutuallyExclusive": [
+          [
+            "deb",
+            "name",
+            "upgrade"
+          ]
+        ],
+        "requiredOneOf": [
+          [
+            "autoremove",
+            "deb",
+            "name",
+            "update_cache",
+            "upgrade"
+          ]
+        ]
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.dnf",
+      "basicOptions": [
+        "name",
+        "state",
+        "update_cache"
+      ],
+      "deniedOptions": [],
+      "constraints": {
+        "mutuallyExclusive": [
+          [
+            "name",
+            "list"
+          ],
+          [
+            "best",
+            "nobest"
+          ]
+        ],
+        "requiredOneOf": [
+          [
+            "name",
+            "list",
+            "update_cache"
+          ]
+        ]
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.pip",
+      "basicOptions": [
+        "name",
+        "state",
+        "virtualenv"
+      ],
+      "deniedOptions": [],
+      "constraints": {
+        "mutuallyExclusive": [
+          [
+            "name",
+            "requirements"
+          ],
+          [
+            "executable",
+            "virtualenv"
+          ],
+          [
+            "editable",
+            "requirements"
+          ]
+        ],
+        "requiredOneOf": [
+          [
+            "name",
+            "requirements"
+          ]
+        ]
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.copy",
+      "basicOptions": [
+        "content",
+        "src",
+        "dest",
+        "owner",
+        "group",
+        "mode"
+      ],
+      "deniedOptions": [],
+      "constraints": {
+        "mutuallyExclusive": [
+          [
+            "content",
+            "src"
+          ]
+        ],
+        "requiredOneOf": [
+          [
+            "content",
+            "src"
+          ]
+        ]
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.file",
+      "basicOptions": [
+        "path",
+        "state",
+        "owner",
+        "group",
+        "mode"
+      ],
+      "deniedOptions": []
+    },
+    {
+      "fqcn": "ansible.builtin.lineinfile",
+      "basicOptions": [
+        "path",
+        "line",
+        "regexp",
+        "state",
+        "create",
+        "mode"
+      ],
+      "deniedOptions": [],
+      "constraints": {
+        "mutuallyExclusive": [
+          [
+            "insertbefore",
+            "insertafter"
+          ],
+          [
+            "regexp",
+            "search_string"
+          ],
+          [
+            "backrefs",
+            "search_string"
+          ]
+        ]
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.blockinfile",
+      "basicOptions": [
+        "path",
+        "block",
+        "marker",
+        "state",
+        "create",
+        "mode"
+      ],
+      "deniedOptions": [],
+      "constraints": {
+        "mutuallyExclusive": [
+          [
+            "insertbefore",
+            "insertafter"
+          ]
+        ]
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.get_url",
+      "basicOptions": [
+        "url",
+        "dest",
+        "mode",
+        "checksum"
+      ],
+      "deniedOptions": [
+        "url_password",
+        "headers"
+      ]
+    },
+    {
+      "fqcn": "ansible.builtin.service",
+      "basicOptions": [
+        "name",
+        "state",
+        "enabled"
+      ],
+      "deniedOptions": [],
+      "constraints": {
+        "requiredOneOf": [
+          [
+            "state",
+            "enabled"
+          ]
+        ]
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.systemd_service",
+      "basicOptions": [
+        "name",
+        "state",
+        "enabled",
+        "daemon_reload"
+      ],
+      "deniedOptions": [],
+      "constraints": {
+        "requiredOneOf": [
+          [
+            "state",
+            "enabled",
+            "masked",
+            "daemon_reload",
+            "daemon_reexec"
+          ]
+        ]
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.user",
+      "basicOptions": [
+        "name",
+        "state",
+        "groups",
+        "append",
+        "shell",
+        "create_home"
+      ],
+      "deniedOptions": [
+        "password",
+        "ssh_key_passphrase"
+      ],
+      "constraints": {
+        "requiredIf": [
+          {
+            "option": "append",
+            "value": true,
+            "requires": [
+              "groups"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.group",
+      "basicOptions": [
+        "name",
+        "state",
+        "gid",
+        "system"
+      ],
+      "deniedOptions": [],
+      "constraints": {
+        "requiredIf": [
+          {
+            "option": "non_unique",
+            "value": true,
+            "requires": [
+              "gid"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.cron",
+      "basicOptions": [
+        "name",
+        "job",
+        "minute",
+        "hour",
+        "day",
+        "month",
+        "weekday",
+        "state",
+        "user"
+      ],
+      "deniedOptions": [],
+      "constraints": {
+        "mutuallyExclusive": [
+          [
+            "insertafter",
+            "insertbefore"
+          ]
+        ]
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.hostname",
+      "basicOptions": [
+        "name"
+      ],
+      "deniedOptions": []
+    },
+    {
+      "fqcn": "ansible.builtin.reboot",
+      "basicOptions": [
+        "reboot_timeout",
+        "msg"
+      ],
+      "deniedOptions": []
+    },
+    {
+      "fqcn": "ansible.builtin.wait_for",
+      "basicOptions": [
+        "host",
+        "port",
+        "path",
+        "state",
+        "timeout"
+      ],
+      "deniedOptions": []
+    },
+    {
+      "fqcn": "ansible.builtin.command",
+      "basicOptions": [
+        "cmd",
+        "argv",
+        "chdir",
+        "creates",
+        "removes"
+      ],
+      "deniedOptions": [
+        "free_form"
+      ],
+      "constraints": {
+        "mutuallyExclusive": [
+          [
+            "cmd",
+            "argv"
+          ]
+        ],
+        "requiredOneOf": [
+          [
+            "cmd",
+            "argv"
+          ]
+        ]
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.shell",
+      "basicOptions": [
+        "cmd",
+        "chdir",
+        "creates",
+        "removes",
+        "executable"
+      ],
+      "deniedOptions": [
+        "free_form"
+      ],
+      "constraints": {
+        "requiredOneOf": [
+          [
+            "cmd"
+          ]
+        ]
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.git",
+      "basicOptions": [
+        "repo",
+        "dest",
+        "version",
+        "update"
+      ],
+      "deniedOptions": [],
+      "constraints": {
+        "mutuallyExclusive": [
+          [
+            "separate_git_dir",
+            "bare"
+          ],
+          [
+            "accept_hostkey",
+            "accept_newhostkey"
+          ]
+        ],
+        "requiredBy": {
+          "archive_prefix": [
+            "archive"
+          ]
+        }
+      }
+    },
+    {
+      "fqcn": "ansible.builtin.debug",
+      "basicOptions": [
+        "msg",
+        "verbosity"
+      ],
+      "deniedOptions": [
+        "var"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+---
+# ansible-lint configuration used by the Ansible tooling service.
+# Deployed inside the tooling container as .ansible-lint next to the validated playbook.
+# Verified with ansible-lint 26.11.0 / ansible-core 2.22.0 (see agent-docs/ansible-integration.md, "Validation").
+#
+# APM-generated playbooks tag every user-provided string with !unsafe, so it is never templated.
+# The skipped rules would only report false positives on literal "{{ }}" text or long literal lines.
+offline: true
+skip_list:
+  - jinja[invalid]
+  - jinja[spacing]
+  - name[template]
+  - yaml[line-length]
+# Reported as warnings (shown to the user, do not block submission).
+warn_list:
+  - name[casing]
+  - command-instead-of-module
+  - command-instead-of-shell

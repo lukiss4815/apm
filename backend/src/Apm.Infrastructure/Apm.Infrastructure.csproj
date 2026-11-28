@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Implements the Application ports. No ASP.NET Core reference: only Microsoft.Extensions.* abstractions (architecture.md §2.1). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Apm.Application\Apm.Application.csproj" />
+    <ProjectReference Include="..\Apm.AnsibleTooling.Contracts\Apm.AnsibleTooling.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions" />
+  </ItemGroup>
+</Project>

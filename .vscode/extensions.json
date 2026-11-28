@@ -1,0 +1,12 @@
+{
+  "recommendations": [
+    "anthropic.claude-code",
+    "editorconfig.editorconfig",
+    "bierner.markdown-mermaid",
+    "ms-dotnettools.csdevkit",
+    "ms-azuretools.vscode-containers",
+    "dbaeumer.vscode-eslint",
+    "angular.ng-template",
+    "redhat.vscode-yaml"
+  ]
+}

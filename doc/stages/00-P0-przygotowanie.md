@@ -56,9 +56,13 @@ sprawdza środowisko.
    *Settings → General → Pull Requests*: zostaw tylko **Allow squash merging**, włącz
    **Automatically delete head branches**.
 6. **Stare repo:** daj znać koledze, że stare repo zostaje tylko do wglądu; potem *Settings → Archive this repository*.
-7. **Claude Code:** otwórz folder repo w VS Code / terminalu i uruchom `claude`. Sprawdź, czy agent
+7. **VS Code i GitHub Desktop:**
+   - VS Code: *File → Open Folder* → folder repo → *Trust*. Terminal: *Terminal → New Terminal* (PowerShell, ścieżka kończy się na `\apm`).
+   - *Ctrl+Shift+P → Preferences: Open Workspace Settings (JSON)* i *Extensions: Configure Recommended Extensions (Workspace Folder)* – treść w `.vscode/settings.json` i `.vscode/extensions.json` (są w repo od startu B0). Zainstaluj polecane rozszerzenia (*Extensions → filtr @recommended*).
+   - GitHub Desktop: *File → Add local repository* → folder repo. Służy tylko do podglądu zmian – commity robi agent albo terminal. Ostrzeżenie o niezaufanym certyfikacie → *Cancel*, nigdy nie akceptuj.
+8. **Claude Code:** w terminalu VS Code uruchom `claude`. Sprawdź, czy agent
    czyta zasady: zapytaj `What does rule 10 in AGENTS.md §4 say?` – ma streścić zasady Gita.
-8. **Kontrola środowiska** – prompt poniżej (w zwykłym trybie, nie planowania).
+9. **Kontrola środowiska** – prompt poniżej (w zwykłym trybie, nie planowania).
 
 ## Prompt (zwykły tryb, nie planowania)
 
@@ -79,6 +83,7 @@ fix. Do not install or change anything yourself.
 - [ ] Kontrola środowiska: nic nie brakuje, `core.autocrlf` = `false`, porty wolne.
 - [ ] `gh auth status` – zalogowany.
 - [ ] Ochrona `main` ustawiona (albo świadomie pominięta przy prywatnym repo bez Pro).
+- [ ] VS Code: repo otwarte, ustawienia workspace i polecane rozszerzenia; GitHub Desktop: repo dodane (tylko podgląd).
 - [ ] `doc/PROGRESS.md`: P0 ☑ zrobisz na starcie B0 (WORKFLOW §2 krok 2).
 
 ## Wynik (wypełnij przed scaleniem)

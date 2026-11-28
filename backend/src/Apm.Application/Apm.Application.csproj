@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Use cases, ports, permissions, level-1 validation. References only Apm.Domain (architecture.md §2.1). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Apm.Domain\Apm.Domain.csproj" />
+  </ItemGroup>
+</Project>

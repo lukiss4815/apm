@@ -58,6 +58,7 @@ The API must remain operational when Ansible Tooling is unavailable. Tooling is 
 │   └── keycloak/
 │       └── realm-apm.json            # realm import (placeholders, no secrets)
 ├── backend/
+│   ├── .dockerignore                 # keeps host bin/ and obj/ (Windows restore assets) out of the image build context
 │   ├── config/
 │   │   └── modules.json              # build/runtime copy of agent-docs/reference/modules.json
 │   └── docker/
@@ -93,7 +94,9 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      # TCP, not the Unix socket: during first-time init the temporary server listens only on the socket,
+      # so a socket check could pass before docker-entrypoint-initdb.d has finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -120,8 +123,9 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
     healthcheck:
-      # /dev/tcp is a Bash feature; invoke Bash explicitly.
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      # /dev/tcp is a Bash feature; invoke Bash explicitly. Match the status line: /health/ready answers 503 when DOWN,
+      # and a DOWN body can still contain "UP" for individual checks.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '^HTTP/1.1 200' <&3"]
       interval: 10s
       timeout: 5s
       retries: 30

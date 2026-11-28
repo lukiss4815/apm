@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Apm.AnsibleTooling.Contracts/Apm.AnsibleTooling.Contracts.csproj" />
+    <Project Path="src/Apm.AnsibleTooling/Apm.AnsibleTooling.csproj" />
+    <Project Path="src/Apm.Api/Apm.Api.csproj" />
+    <Project Path="src/Apm.Application/Apm.Application.csproj" />
+    <Project Path="src/Apm.Domain/Apm.Domain.csproj" />
+    <Project Path="src/Apm.Infrastructure/Apm.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Apm.AnsibleTooling.Tests/Apm.AnsibleTooling.Tests.csproj" />
+    <Project Path="tests/Apm.Api.IntegrationTests/Apm.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Apm.Application.Tests/Apm.Application.Tests.csproj" />
+    <Project Path="tests/Apm.Domain.Tests/Apm.Domain.Tests.csproj" />
+    <Project Path="tests/Apm.Infrastructure.Tests/Apm.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

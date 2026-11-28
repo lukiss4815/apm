@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Apm.AnsibleTooling\Apm.AnsibleTooling.csproj" />
+  </ItemGroup>
+</Project>
