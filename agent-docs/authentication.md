@@ -74,7 +74,7 @@ The test users cover separation of duties: `lead` can review `author`'s version 
   4. Replace the built-in scopes in the file, keeping `apm-api`.
   5. Compare the default and optional scope lists: `kcadm.sh get default-default-client-scopes -r probe` and `kcadm.sh get default-optional-client-scopes -r probe`.
   6. Reset the volume and re-run the B0 token checks.
-- **Default scopes:** `defaultDefaultClientScopes` and each client's `defaultClientScopes` are `web-origins`, `acr`, `profile`, `roles`, `basic`, `email` and `apm-api`.
+- **Default scopes:** `defaultDefaultClientScopes` and each client's `defaultClientScopes` are `web-origins`, `acr`, `profile`, `roles`, `basic`, `email` and `apm-api`. The SAML-only built-in scopes (`role_list`, `saml_organization`, `AuthnContextClassRef`) exist in the realm but are intentionally not default scopes, because APM has no SAML clients.
 - **Test users need `firstName` and `lastName`** (plus a verified `email`). Keycloak's default declarative user profile requires them. Without them the password grant fails with "Account is not fully set up".
 
 ### Getting a token in development

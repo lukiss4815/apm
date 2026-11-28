@@ -46,6 +46,12 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | # | Z etapu | Opis | Kiedy załatwić | Stan |
 |---|---|---|---|---|
 | 1 | P0 | Archiwizacja starego repo `ansible-playbook-manager` – kolega ma tam niescalone gałęzie F0/B1 | po rozmowie z kolegą | otwarte |
+| 2 | B0 | Token z jednym odbiorcą ma `aud` jako napis, nie tablicę – walidacja JWT w B1 musi przyjąć oba kształty | B1 | otwarte |
+| 3 | B0 | `apm-mobile` nie ma `post.logout.redirect.uris` – zdecydować w M1 | M1 | otwarte |
+| 4 | B0 | Testy reguł zależności nie wykrywają nieużywanej zabronionej referencji (pakietu, projektu, frameworka) – mocniejsze sprawdzenie przez `*.deps.json` lub csproj | B6 | otwarte |
+| 5 | B0 | Obraz tooling budowany na sztywno dla `linux-x64` – brak wsparcia arm64 / Apple Silicon | backlog | otwarte |
+| 6 | B0 | Przechodnie zależności Pythona dla Ansible nie są przypięte (tylko `ansible-core` i `ansible-lint`) | B6 | otwarte |
+| 7 | B0 | Procesy Ansible dziedziczą całe środowisko kontenera – ograniczyć je do jawnej listy dozwolonych zmiennych, gdy walidacja uruchamia dane użytkownika | B4 | otwarte |
 
 ## Dziennik
 
