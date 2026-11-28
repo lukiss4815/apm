@@ -1,0 +1,7 @@
+# Build context for backend/docker/*.Dockerfile.
+# Host build output (Windows restore assets in obj/) must not leak into the container build.
+**/bin/
+**/obj/
+**/TestResults/
+.vs/
+*.user

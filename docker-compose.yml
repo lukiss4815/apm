@@ -1,0 +1,124 @@
+name: apm
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      APM_DB_PASSWORD: ${APM_DB_PASSWORD:?set APM_DB_PASSWORD in .env}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set KEYCLOAK_DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql          # PostgreSQL 18 images: mount the parent directory
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      # TCP, not the Unix socket: during first-time init the temporary server listens only on the socket,
+      # so a socket check could pass before docker-entrypoint-initdb.d has finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set KC_BOOTSTRAP_ADMIN_PASSWORD in .env}
+      KC_DEV_USERS_PASSWORD: ${KC_DEV_USERS_PASSWORD:?set KC_DEV_USERS_PASSWORD in .env}   # used by realm-apm.json placeholders
+    volumes:
+      - ./docker/keycloak/realm-apm.json:/opt/keycloak/data/import/realm-apm.json:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      # /dev/tcp is a Bash feature; invoke Bash explicitly. Match the status line: /health/ready answers 503 when DOWN,
+      # and a DOWN body can still contain "UP" for individual checks.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '^HTTP/1.1 200' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks: [backend]
+
+  ansible-tooling:
+    build:
+      context: ./backend
+      dockerfile: docker/tooling.Dockerfile
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /tmp/home:size=16m,uid=10001,gid=10001,mode=0700
+      - /work:size=64m,uid=10001,gid=10001,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 768m
+    cpus: 1.0
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+      HOME: /tmp/home
+      Tooling__WorkRoot: /work
+      Tooling__ProcessTimeoutSeconds: "30"
+      Tooling__MaxConcurrentValidations: "2"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [tooling]
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: docker/api.Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Database__ApplyMigrationsOnStartup: "true"   # honoured only in Development (AD-12)
+      ConnectionStrings__Apm: Host=postgres;Port=5432;Database=apm;Username=apm;Password=${APM_DB_PASSWORD:?}
+      Auth__Issuer: http://localhost:8080/realms/apm
+      Auth__MetadataAddress: http://keycloak:8080/realms/apm/.well-known/openid-configuration
+      Auth__Audience: apm-api
+      Auth__RequireHttpsMetadata: "false"
+      Tooling__BaseUrl: http://ansible-tooling:8080
+      Cors__AllowedOrigins__0: http://localhost:4200
+    ports:
+      - "127.0.0.1:5080:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend, tooling]
+
+  api-mock:
+    image: stoplight/prism:5
+    profiles: [mock]
+    command: ["mock", "-h", "0.0.0.0", "-p", "4010", "/contract/openapi.yaml"]
+    volumes:
+      - ./agent-docs/reference/openapi.yaml:/contract/openapi.yaml:ro
+    ports:
+      - "127.0.0.1:4010:4010"
+
+networks:
+  backend: {}
+  tooling:
+    internal: true      # no route to the internet; only api and ansible-tooling are attached
+
+volumes:
+  pgdata: {}
