@@ -2,7 +2,7 @@
 
 > **Read this when:** implementing or modifying backend components, application services, dependency boundaries, authentication, authorization, persistence, validation, or backend-wide technical conventions.
 > 
-> **Precedence:** [architecture.md](architecture.md) owns the solution layout and the key decisions (AD-1…AD-15); this document owns backend coding conventions. If they disagree, stop and report it.
+> **Precedence:** [architecture.md](architecture.md) owns the solution layout and the key decisions (AD-n, §4); this document owns backend coding conventions. If they disagree, stop and report it.
 >
 > **Related:** [project-overview.md](project-overview.md) · [architecture.md](architecture.md) · [database.md](database.md) · [api.md](api.md) · [authentication.md](authentication.md) · [workflow.md](workflow.md) · [docker.md](docker.md)
 

@@ -1,7 +1,7 @@
 # Rejestr decyzji
 
 Decyzje dotyczące zakresu produktu i sposobu pracy. Decyzje techniczne architektury są w
-`agent-docs/architecture.md` §4 (AD-1…AD-15) – tu tylko się do nich odwołujemy.
+`agent-docs/architecture.md` §4 (AD-n) – tu tylko się do nich odwołujemy.
 
 Zasady:
 - Nowa decyzja = nowy wiersz `D-nn` na końcu. Starych nie kasujemy; zmieniona decyzja dostaje

@@ -4,7 +4,7 @@
 (`WORKFLOW.md` §2): na starcie etapu (ten etap → ◐, poprzedni → ☑ z numerem PR i datą) oraz gdy
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
-> **Teraz:** B1 – Persystencja i tożsamość · **Następny:** F0
+> **Teraz:** F0 – Narzędzia web · **Następny:** B2;
 > **Ostatnia aktualizacja:** 2026-11-28
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
@@ -17,8 +17,8 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 |---|---|---|---|---|---|---|---|---|
 | 0 | P0 Przygotowanie | [00-P0](stages/00-P0-przygotowanie.md) | – | `main` | ☑ | – | 2026-11-28 | commit startowy, bez PR |
 | 1 | B0 Środowisko i szkielet | [01-B0](stages/01-B0-srodowisko.md) | P0 | `feat/b0-environment` | ☑ | #1 | 2026-11-28 | |
-| 2 | B1 Persystencja i tożsamość | [02-B1](stages/02-B1-persystencja.md) | B0 | `feat/b1-persistence-identity` | ◐ | | | |
-| 3 | F0 Narzędzia web | [03-F0](stages/03-F0-web-narzedzia.md) | B0 | `feat/f0-web-tooling` | ☐ | | | |
+| 2 | B1 Persystencja i tożsamość | [02-B1](stages/02-B1-persystencja.md) | B0 | `feat/b1-persistence-identity` | ☑ | #1 | 2026-11-28 | |
+| 3 | F0 Narzędzia web | [03-F0](stages/03-F0-web-narzedzia.md) | B0 | `feat/f0-web-tooling` | ◐ | | | |
 | 4 | B2 Grupy hostów i katalog modułów | [04-B2](stages/04-B2-grupy-moduly.md) | B1 | `feat/b2-host-groups-modules` | ☐ | | | |
 | 5 | F1 Web: logowanie i powłoka | [05-F1](stages/05-F1-web-auth.md) | F0, B1 | `feat/f1-web-auth-shell` | ☐ | | | |
 | 6 | B3 Playbooki, szkice, YAML | [06-B3](stages/06-B3-playbooki-yaml.md) | B2 | `feat/b3-playbooks-drafts-yaml` | ☐ | | | |
@@ -53,10 +53,11 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 6 | B0 | Przechodnie zależności Pythona dla Ansible nie są przypięte (tylko `ansible-core` i `ansible-lint`) | B6 | otwarte |
 | 7 | B0 | Procesy Ansible dziedziczą całe środowisko kontenera – ograniczyć je do jawnej listy dozwolonych zmiennych, gdy walidacja uruchamia dane użytkownika | B4 | otwarte |
 | 8 | B1 | Dodać redocly lint dla `openapi.yaml` do CI (job contract) i plik `redocly.yaml` wyciszający ostrzeżenia stylistyczne. Znane i zaakceptowane: 2 ostrzeżenia `no-invalid-media-type-examples` (`condition: null` i `review: null` w przykładzie `getVersion`) – skutek wzorca `type: object` + `allOf` + `nullable` w OpenAPI 3.0 | B6 | otwarte |
-| 9 | B1 | F0: sprawdzić, że ng-openapi-gen generuje typ `T \| null` dla `latestApprovedVersion`, `condition`, `review` i `actor` | F0 | otwarte |
+| 9 | B1 | ~~F0: sprawdzić, że ng-openapi-gen generuje typ `T \| null` dla `latestApprovedVersion`, `condition`, `review` i `actor`~~ | F0 | zamknięte (F0) – ng-openapi-gen 1.1.0 generuje `(T & {}) \| null` dla 4 referencji nullable i `T \| null` dla skalarów |
 | 10 | B1 | Błędy triggerów bazy (SQLSTATE 23514) nie są jeszcze mapowane na HTTP 409 – zrobić razem z endpointami zapisu | B3 | otwarte |
 | 11 | B1 | Logi w formacie JSON (`AddJsonConsole`, AD-13) nie są włączone | B6 | otwarte |
 | 12 | B1 | Przy treści > 1 MB przeglądarka może zobaczyć zerwane połączenie zamiast 413 – obsłużyć błąd sieci w edytorze | F3c | otwarte |
+| 13 | F0 | Google Fonts (Roboto, Material Symbols Outlined) ładowane z `fonts.googleapis.com` / `fonts.gstatic.com` w `web/src/index.html` (dodane przez `ng add @angular/material`) – przenieść na fonty hostowane lokalnie, aby PWA działała offline | F7 | otwarte |
 
 ## Dziennik
 
@@ -67,3 +68,4 @@ dokumentacji, decyzja (z numerem `D-nn`).
 - 2026-11-28 – Start B0 (gałąź `feat/b0-environment`); w tym commicie także `.vscode/` i poprawiony plik etapu P0.
 - 2026-11-28 – P0 zakończone: repo `lukiss4815/apm`, tag `contract-v1`, ruleset `protect-main`, squash-only; VS Code + PowerShell 7.7 + Claude Code CLI; stary stack Dockera (projekt Compose `apm`) usunięty, porty wolne.
 - 2026-11-28 – Nowe repozytorium: dokumentacja v2 (bez Entra ID, D-01), start od P0 (D-02).
+-   2026-11-28 – B1 scalony (#3), start F0  
