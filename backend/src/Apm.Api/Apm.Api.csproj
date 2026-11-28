@@ -4,4 +4,15 @@
     <ProjectReference Include="..\Apm.Application\Apm.Application.csproj" />
     <ProjectReference Include="..\Apm.Infrastructure\Apm.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Apm.Api.IntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <!-- Design-time only: required by the dotnet ef tools with startup project Apm.Api (database.md §7). Not published. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
 </Project>

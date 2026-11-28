@@ -1,10 +1,36 @@
+using System.Reflection;
+using Apm.Api.Auth;
+using Apm.Api.Errors;
+using Apm.Api.Users;
+using Apm.Application;
+using Apm.Application.Interfaces;
 using Apm.Infrastructure;
 using Apm.Infrastructure.HealthChecks;
+using Apm.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Request body limit stays in Kestrel; the exception handler maps it to 413 payload_too_large (api.md §9).
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = ApiLimits.MaxRequestBodyBytes);
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
+
+builder.Services.AddApmProblemDetails();
+builder.Services.AddApmAuthentication(builder.Configuration);
+builder.Services.AddScoped<CurrentUserContext>();
+builder.Services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUserContext>());
+builder.Services.AddControllers().AddApmModelValidation();
+
+var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(corsOrigins)
+    .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
+    .WithHeaders("Authorization", "Content-Type")
+    .WithExposedHeaders("Content-Disposition", "X-Content-Sha256", "Location", "Retry-After")));
 
 // Liveness has no checks (process only); readiness checks the database only.
 // The Ansible tooling service is deliberately not a readiness dependency (AD-15).
@@ -13,12 +39,71 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains(HealthTags.Ready) });
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseRouting();
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseMiddleware<UserProvisioningMiddleware>();
 
-app.Run();
+// Health endpoints are anonymous and short-circuit right after routing: probes carry no token, and liveness must not
+// depend on authentication configuration (e.g. metadata settings that are only valid in some environments).
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous().ShortCircuit();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains(HealthTags.Ready) })
+    .AllowAnonymous()
+    .ShortCircuit();
+app.MapControllers().RequireAuthorization();
+
+// Startup failures (invalid options from ValidateOnStart, failed migrations, port in use, …) are logged at Critical and
+// end the process with exit code 1 instead of an unhandled-exception crash.
+// StartAsync + WaitForShutdownAsync instead of RunAsync: RunAsync disposes the host (and its loggers) before the
+// exception reaches the catch block, so the Critical entry could not be written.
+// When the API is hosted in-process (WebApplicationFactory in the integration tests), this assembly is not the entry
+// assembly and the exception is rethrown, so the host owner sees the failure.
+var ownsProcess = Assembly.GetEntryAssembly() == typeof(Program).Assembly;
+var exitCode = 0;
+try
+{
+    // Run every ValidateOnStart validation (e.g. Auth options) BEFORE the database is touched, so a misconfigured
+    // instance never applies migrations. StartAsync would validate too, but only after the migrations.
+    app.Services.GetRequiredService<IStartupValidator>().Validate();
+
+    // AD-12: auto-migrate only in Development and only when explicitly enabled (docker compose sets the flag).
+    if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+    {
+        app.Logger.LogInformation("Applying database migrations (Development, Database:ApplyMigrationsOnStartup=true).");
+        await DatabaseMigrator.ApplyMigrationsAsync(app.Services, CancellationToken.None);
+        app.Logger.LogInformation("Database migrations applied.");
+    }
+
+    await app.StartAsync();
+    await app.WaitForShutdownAsync();
+}
+catch (Exception ex) when (ex is not HostAbortedException)
+{
+    app.Logger.LogCritical(ex, "APM API failed to start: {Reason}", ex.Message);
+    if (!ownsProcess)
+    {
+        throw;
+    }
+
+    exitCode = 1;
+}
+finally
+{
+    // Disposing flushes the console logger, so the Critical entry is written before the process exits.
+    await app.DisposeAsync();
+}
+
+return exitCode;
 
 internal static class HealthTags
 {
     public const string Ready = "ready";
+}
+
+internal static class ApiLimits
+{
+    public const long MaxRequestBodyBytes = 1024 * 1024;
 }
