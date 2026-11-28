@@ -178,7 +178,7 @@ Responsibilities:
     
 - Database migrations and database-specific objects.
     
-- User provisioning and seeding infrastructure.
+- The user repository used by provisioning, and seeding infrastructure. The provisioning logic itself is an Application use case called by `UserProvisioningMiddleware` in Api (§6).
     
 - External service integrations (the HTTP client for the Ansible tooling service; Infrastructure never runs Ansible processes itself).
     
@@ -361,7 +361,9 @@ When an authenticated user makes their first request to the API:
 5. The local user profile and role snapshot are made available to the application.
     
 
-The provisioning process must be idempotent and must not create duplicate users when multiple requests arrive concurrently.
+Layering: `UserProvisioningMiddleware` (Api) extracts the validated claims and calls a provisioning use case in Application, which uses a user repository whose implementation lives in Infrastructure.
+
+The provisioning process must be idempotent and must not create duplicate users when multiple requests arrive concurrently: the new `users` and `user_identities` rows are inserted in one `SaveChangesAsync`; on SQLSTATE `23505` the change tracker is cleared and the identity is reloaded. Profile, roles and `last_seen_at` are written only when display name, email or roles differ from the token, or `last_seen_at` is older than 5 minutes.
 
 The identity mapping must use `(issuer, subject)`, never email.
 

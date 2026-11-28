@@ -58,9 +58,10 @@ Implementation: ASP.NET Core Controllers. Use one controller class per resource 
 ## 3. Order of checks (determines which error wins)
 
 1. **401** – no/invalid token.
+   1b. **403** `forbidden` – the role required by the endpoint's policy (`RequireAuthor`, `RequireReviewer`, `RequireAdmin`) is missing. Policies run in the authorization middleware before model binding, so this wins over every later step.
 2. **400** `validation_failed` – malformed request: unparsable JSON, missing required fields, wrong JSON types, values outside schema limits.
 3. **404** `not_found` – the addressed resource does not exist.
-4. **403** `forbidden` / `self_review_forbidden` – the user may not perform this action on this resource. A non-Admin calling `GET /audit-events` without `playbookId` gets `forbidden`.
+4. **403** `forbidden` / `self_review_forbidden` – resource-based: the user may not perform this action on this resource (ownership, version author, self-review). A non-Admin calling `GET /audit-events` without `playbookId` gets `forbidden`.
 5. **409** – the current state does not allow it (`version_not_draft`, `draft_already_exists`, `concurrency_conflict`, `playbook_archived`, …). A stale `rowVersion` is therefore rejected before level 1.
 6. **400** `validation_failed` – business validation of the content (level 1, …).
 7. **409** – conflicts that depend on the validated content: on submit, `validation_required` and `host_group_archived`.
@@ -117,7 +118,9 @@ Every error response is RFC 7807 ProblemDetails with a mandatory `code` (and a `
 | `unauthorized`                   | 401           | Missing/invalid/expired token                                                                                                                               |
 | `forbidden`                      | 403           | Role or ownership rule not met                                                                                                                              |
 | `self_review_forbidden`          | 403           | Reviewer is the author of the version                                                                                                                       |
-| `not_found`                      | 404           | Resource does not exist                                                                                                                                     |
+| `not_found`                      | 404           | Resource does not exist, or no route matches (incl. a malformed path id)                                                                                    |
+| `method_not_allowed`             | 405           | The route exists but not for this HTTP method                                                                                                               |
+| `unsupported_media_type`         | 415           | Request body with a `Content-Type` other than `application/json`                                                                                            |
 | `concurrency_conflict`           | 409           | `rowVersion` does not match (someone saved in between)                                                                                                      |
 | `draft_already_exists`           | 409           | Creating a Draft when one exists                                                                                                                            |
 | `version_not_draft`              | 409           | Edit/validate/submit/delete of a non-Draft                                                                                                                  |
@@ -136,9 +139,9 @@ Every error response is RFC 7807 ProblemDetails with a mandatory `code` (and a `
 | `internal_error`                 | 500           | Unhandled exception (details only in logs)                                                                                                                  |
 
 Rules:
-- The contract lists `401` on every operation, `413` on every operation with a request body, `400` on every operation with a body or query parameters, and `500` only once in the info description (not per operation).
+- The contract lists `401` on every operation, `413` on every operation with a request body, `400` on every operation with a body or query parameters, and `405`, `415` and `500` only once in the info description (not per operation).
 - Use `AddProblemDetails()` + one exception/result mapper; never return plain strings or stack traces. `detail` is a human sentence safe to show; it never contains SQL, file paths, tokens or tool internals.
-- **Validation error keys** are JSON paths of the request body with 0-based indexes: `name`, `targetGroupIds`, `tasks[3].name`, `tasks[3].params.dest`, `tasks[3].condition`. The web form maps them to controls ([frontend.md](frontend.md)).
+- **Validation error keys** are camelCase JSON paths of the request body with 0-based indexes: `name`, `targetGroupIds`, `tasks[3].name`, `tasks[3].params.dest`, `tasks[3].condition`. An error of the body as a whole (unparsable or empty body) uses the key `""`. The web form maps them to controls ([frontend.md](frontend.md)).
 - Tool findings (syntax-check, ansible-lint) are **not** errors of the API – they are returned as `ValidationRun.issues` with `taskPosition` (1-based) and `field`. Note the deliberate difference: error keys use 0-based array indexes (`tasks[0]`), issues use 1-based positions (`taskPosition: 1` = the same task). Test the mapping.
 
 ### 6.1 Producing the error shape (implementation)
@@ -147,11 +150,11 @@ The contract requires `code` and `traceId` on **every** error. Several framework
 
 | Source | Default behaviour | Required handling |
 |---|---|---|
-| JWT bearer challenge (401) | Empty body + `WWW-Authenticate` | `JwtBearerEvents.OnChallenge`: `HandleResponse()`, keep the header, write ProblemDetails `unauthorized` |
-| Authorization failure (403) | Empty body | Custom `IAuthorizationMiddlewareResultHandler` writing `forbidden` |
-| `[ApiController]` model validation (400) | `ValidationProblemDetails` without `code`; keys like `$.tasks[0].position` | `ApiBehaviorOptions.InvalidModelStateResponseFactory`: add `code = validation_failed`, convert keys to `tasks[0].position` (camelCase, no `$.`) |
-| Kestrel body limit (413) | `BadHttpRequestException`, no body | Exception handler maps it to `payload_too_large` |
-| Rate limiter (429) | Empty 503 by default | `RejectionStatusCode = 429` + `OnRejected` writing `rate_limited` and `Retry-After` |
+| Authentication challenge (401) and authorization failure (403) | Empty body (+ `WWW-Authenticate` for 401) | **One** custom `IAuthorizationMiddlewareResultHandler` writes both bodies. `Challenged` → `await context.ChallengeAsync()` (the scheme sets 401 and `WWW-Authenticate`), then write ProblemDetails `unauthorized`. `Forbidden` → 403 ProblemDetails `forbidden`. `JwtBearerEvents.OnChallenge` does **not** write a body (no `HandleResponse()`). Because the handler does not depend on the scheme, the same code runs with `TestAuthHandler` (authentication.md §8), whose challenge/forbid must not write a body either. |
+| `[ApiController]` model validation (400) | `ValidationProblemDetails` without `code`; keys like `$.tasks[0].position` (JSON errors) or `Tasks[0].Name` (attribute errors), plus an entry keyed by the C# parameter name (`request`) | Register `SystemTextJsonValidationMetadataProvider` (`MvcOptions.ModelMetadataDetailsProviders`) so attribute errors use JSON names. `ApiBehaviorOptions.InvalidModelStateResponseFactory`: add `code = validation_failed`; keys are camelCase JSON paths without `$.` (`tasks[0].position`); an error of the body as a whole (unparsable or empty body, key `$`) uses the key `""`; no entry keyed by the C# parameter name. |
+| Kestrel body limit (413) | `BadHttpRequestException`, no body | The limit stays in Kestrel (`KestrelServerOptions.Limits.MaxRequestBodySize`); the exception handler maps the exception to `payload_too_large`. The default `WebApplicationFactory` test server does not run Kestrel, so the 413 test runs against a real Kestrel host (`WebApplicationFactory` with Kestrel, .NET 10). |
+| Status codes without a body: unmatched route (404), wrong method (405), unsupported `Content-Type` (415) | Empty body | `UseStatusCodePages()` with `AddProblemDetails` (writes through `IProblemDetailsService`); `CustomizeProblemDetails` sets `code` from the status when no code is set yet: 404 → `not_found`, 405 → `method_not_allowed`, 415 → `unsupported_media_type`. This also covers `[ApiController]` client error results (e.g. 415). |
+| Rate limiter (429) | Empty 503 by default | `RejectionStatusCode = 429` + `OnRejected` writing `rate_limited` and `Retry-After`. **Wired in B4** together with the rate-limit policies; B1 has no rate limiter. |
 | Unhandled exception (500) | Developer page / empty | `UseExceptionHandler` + `AddProblemDetails` → `internal_error` |
 | Any of the above | – | `AddProblemDetails(o => o.CustomizeProblemDetails = …)` adds `traceId` (`Activity.Current?.Id ?? HttpContext.TraceIdentifier`) |
 
@@ -177,7 +180,7 @@ The Prism mock returns its own 401 (without `code`) when the `Authorization` hea
 
 | Limit | Value |
 |---|---|
-| Request body | 1 MB (Kestrel `MaxRequestBodySize`) → 413 `payload_too_large` |
+| Request body | 1 MB (Kestrel `MaxRequestBodySize`) → 413 `payload_too_large`; tested against a real Kestrel host (§6.1) |
 | `pageSize` | ≤ 100 |
 | Tasks per version / target groups | ≤ 200 / ≤ 10 |
 | Validation rate | 10 requests per minute per user (fixed window) → 429 |
@@ -189,7 +192,7 @@ Use the built-in ASP.NET Core rate limiter (`AddRateLimiter`, partitioned by the
 ## 10. OpenAPI and contract checks
 
 - **Reference contract:** `agent-docs/reference/openapi.yaml`. Every API change starts by editing this file in the same PR. Keep examples valid against their schemas.
-- **Nullable references:** fields like `review`, `condition`, `latestApprovedVersion` use `allOf: [$ref] + nullable: true`. This is the common OpenAPI 3.0 convention; ng-openapi-gen generates `T | null` for it. Every nullable property of a response schema is listed in `required` (present, possibly `null`), matching §1.
+- **Nullable references:** fields like `review`, `condition`, `latestApprovedVersion` use `type: object` + `allOf: [$ref]` + `nullable: true` (OpenAPI 3.0 ignores `nullable` without a sibling `type`). This is the common OpenAPI 3.0 convention; ng-openapi-gen generates `T | null` for it. Every nullable property of a response schema is listed in `required` (present, possibly `null`), matching §1.
 - **Generated document:** the API exposes `/openapi/v1.json` in Development via `Microsoft.AspNetCore.OpenApi`, configured with `options.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_0` (.NET 10 defaults to 3.1). Endpoint names, tags, status codes and schemas should match the reference.
 - **CI check:** generate the document at build time (`Microsoft.Extensions.ApiDescription.Server`) and run `oasdiff breaking agent-docs/reference/openapi.yaml <generated.json>`. Breaking differences (missing endpoint, removed required property, changed type) fail the build. If a finding is a false positive, document it next to the CI step.
 - **Frontend client:** `ng-openapi-gen` generates the Angular client from the reference file (never from the running backend).
