@@ -280,7 +280,9 @@ Do not add indexes without a query that needs them. Text search in the MVP uses 
         => b.Conventions.Remove(typeof(ForeignKeyIndexConvention));
     ```
     
-- **Defaults:** every non-id `DEFAULT` of `schema.sql` is declared in the model with the same expression (`HasDefaultValueSql("now()")`, `HasDefaultValueSql("'{}'::jsonb")`, `HasDefaultValue(false)`, …). `id` columns get no default.
+- **Defaults:** every non-id `DEFAULT` of `schema.sql` is declared in the model with the same expression (`HasDefaultValueSql("now()")`, `HasDefaultValueSql("'{}'::jsonb")`, `HasDefaultValue(false)`, …). `id` columns get no default. Defaulted properties are additionally `.ValueGeneratedNever()` (helper `HasSqlDefault`): the application always supplies the value and EF always sends it. Without it EF omits a CLR default value on insert, so e.g. `gather_facts = false` would silently become the database default `true`.
+    
+- Enum text values are the C# member names, except `validation_runs.tool`: `ValidationTool.SyntaxCheck` / `AnsibleLint` map to `syntax-check` / `ansible-lint` with an explicit value converter (the schema values are not valid C# names).
     
 - `text[]` columns (`users.roles`, `basic_options`, `denied_options`) map to `string[]` or `List<string>`.
     

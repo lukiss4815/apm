@@ -46,7 +46,7 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | # | Z etapu | Opis | Kiedy załatwić | Stan |
 |---|---|---|---|---|
 | 1 | P0 | Archiwizacja starego repo `ansible-playbook-manager` – kolega ma tam niescalone gałęzie F0/B1 | po rozmowie z kolegą | otwarte |
-| 2 | B0 | Token z jednym odbiorcą ma `aud` jako napis, nie tablicę – walidacja JWT w B1 musi przyjąć oba kształty | B1 | otwarte |
+| 2 | B0 | ~~Token z jednym odbiorcą ma `aud` jako napis, nie tablicę – walidacja JWT w B1 musi przyjąć oba kształty~~ | B1 | zamknięte w B1 – testy: lokalny token z aud jako napis i token Keycloak z aud jako tablica |
 | 3 | B0 | `apm-mobile` nie ma `post.logout.redirect.uris` – zdecydować w M1 | M1 | otwarte |
 | 4 | B0 | Testy reguł zależności nie wykrywają nieużywanej zabronionej referencji (pakietu, projektu, frameworka) – mocniejsze sprawdzenie przez `*.deps.json` lub csproj | B6 | otwarte |
 | 5 | B0 | Obraz tooling budowany na sztywno dla `linux-x64` – brak wsparcia arm64 / Apple Silicon | backlog | otwarte |
@@ -54,6 +54,9 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 7 | B0 | Procesy Ansible dziedziczą całe środowisko kontenera – ograniczyć je do jawnej listy dozwolonych zmiennych, gdy walidacja uruchamia dane użytkownika | B4 | otwarte |
 | 8 | B1 | Dodać redocly lint dla `openapi.yaml` do CI (job contract) i plik `redocly.yaml` wyciszający ostrzeżenia stylistyczne. Znane i zaakceptowane: 2 ostrzeżenia `no-invalid-media-type-examples` (`condition: null` i `review: null` w przykładzie `getVersion`) – skutek wzorca `type: object` + `allOf` + `nullable` w OpenAPI 3.0 | B6 | otwarte |
 | 9 | B1 | F0: sprawdzić, że ng-openapi-gen generuje typ `T \| null` dla `latestApprovedVersion`, `condition`, `review` i `actor` | F0 | otwarte |
+| 10 | B1 | Błędy triggerów bazy (SQLSTATE 23514) nie są jeszcze mapowane na HTTP 409 – zrobić razem z endpointami zapisu | B3 | otwarte |
+| 11 | B1 | Logi w formacie JSON (`AddJsonConsole`, AD-13) nie są włączone | B6 | otwarte |
+| 12 | B1 | Przy treści > 1 MB przeglądarka może zobaczyć zerwane połączenie zamiast 413 – obsłużyć błąd sieci w edytorze | F3c | otwarte |
 
 ## Dziennik
 

@@ -101,7 +101,7 @@ Configuration (`appsettings.json` → env overrides):
 }
 ```
 
-The base `appsettings.json` keeps `RequireHttpsMetadata = true`; the development compose file overrides it with `Auth__RequireHttpsMetadata=false` (docker.md §3).
+The base `appsettings.json` keeps `RequireHttpsMetadata = true`; `appsettings.Development.json` sets it to `false` (no secrets in that file), and the development compose file also sets `Auth__RequireHttpsMetadata=false` (docker.md §3). The `Auth` section is validated at startup, before migrations: `Issuer`, `Audience` and `MetadataAddress` are required; `RequireHttpsMetadata=true` with an `http://` `MetadataAddress` is rejected in every environment, and `RequireHttpsMetadata=false` outside Development. A failed validation logs a Critical entry and exits with code 1. A token without `iss` or `sub` is rejected (401); role claims come only from `realm_access.roles` – any other `role` claim in the token is removed.
 
 - The **issuer** is the public URL that browsers and phones use (`http://localhost:8080/...`). Inside Docker the API reaches Keycloak as `http://keycloak:8080`. Keycloak is started with `KC_HOSTNAME=http://localhost:8080` and `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`, so the metadata fetched via `keycloak:8080` still reports the public issuer while the JWKS URL points to the backchannel host. The API therefore sets `MetadataAddress` to the internal URL and `ValidIssuer` to the public one.
     

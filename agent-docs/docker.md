@@ -326,7 +326,7 @@ The API image must not include Ansible, Ansible Lint or CliWrap-based process ex
 
 Nothing to do in the normal flow: `docker compose up -d --build` starts the API, which applies pending migrations (AD-12) and then runs the idempotent development seeding (host groups; module import if the catalog is empty and the tooling service is reachable).
 
-Optional – applying or creating migrations from the host (needs the .NET 10 SDK and `dotnet-ef`). The container connection string uses `Host=postgres`, which the host cannot resolve, so pass a host connection string:
+Optional – applying or creating migrations from the host (needs the .NET 10 SDK; `dotnet-ef` is pinned in `backend/.config/dotnet-tools.json`, install it once with `dotnet tool restore` in `backend/`). The container connection string uses `Host=postgres`, which the host cannot resolve, so pass a host connection string:
 
 ```bash
 cd backend
