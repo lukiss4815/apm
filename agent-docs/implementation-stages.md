@@ -42,14 +42,20 @@ If documentation is contradictory or a criterion cannot be met, stop and describ
   5. `dotnet build` (0 warnings) and `dotnet test --solution Apm.slnx` succeed; every test project has at least one test (architecture.md §2.3).
 
 ### B1 – Persistence and identity
-- **Read:** database.md (all), authentication.md §3–4, §8, architecture.md §2.2, backend-architecture.md §8–11, api.md §3 and §6.
+- **Read:** database.md (all), authentication.md §3–4, §8, architecture.md §2.2 and §4 (AD-12), backend-architecture.md §8–11 and §20.3, api.md §1–3 and §6.
 - **Deliver:** domain entities; EF Core model; initial migration incl. functions, triggers and deferrable constraints; migrate-on-startup in Development (AD-12); system user seed; JWT bearer + claims transformation + provisioning middleware (`users` + `user_identities`); `GET /api/v1/me`; ProblemDetails with `code` and `traceId` for **every** error source (api.md §6.1); `TestAuthHandler` for integration tests.
 - **Acceptance:**
   1. Schema equivalence test (database.md §7) passes.
   2. All database behaviour scenarios (database.md §8) pass against the migrated database.
-  3. `GET /api/v1/me` without token → 401 ProblemDetails `code=unauthorized` with `traceId`; with a real token → 200, one `users` row with the token's roles and one `user_identities` row with the token's `iss` and `sub`; concurrent first requests create exactly one user; a role change in Keycloak appears after the next token.
+  3. `GET /api/v1/me` without token → 401 ProblemDetails `code=unauthorized` with `traceId` and a `WWW-Authenticate` header; with a valid token → 200, one `users` row with the token's roles and one `user_identities` row with the token's `iss` and `sub`; concurrent first requests create exactly one user. "Valid token" is proven twice:
+     - **automated:** integration tests through the real `JwtBearer` configuration with tokens signed by a locally generated RSA key exposed through test metadata – valid → 200; wrong issuer, wrong audience, expired, bad signature → 401 (backend-architecture.md §20.3);
+     - **manual:** the Keycloak smoke test (a token from `apm-dev-cli` against `/api/v1/me`, authentication.md §8), which also shows that a role change in Keycloak appears after the next token.
   4. Integration tests run with Testcontainers `postgres:18`.
-  5. Error-shape tests: malformed JSON → 400, an Admin-policy endpoint called as Author → 403, body over 1 MB → 413 (use a test-only controller registered in the integration test host, since B1 has no other endpoints) – each with `code` and `traceId`; model-binding error keys use the contract format (`tasks[0].name`, not `$.tasks[0].Name`).
+  5. Error-shape tests (use a test-only controller registered in the integration test host, since B1 has no other endpoints) – each with `code` and `traceId`:
+     - malformed JSON → 400; model-binding error keys use the contract format (`tasks[0].name`, not `$.tasks[0].Name` or `Tasks[0].Name`); an unparsable or empty body uses the key `""`; no entry keyed by the C# parameter name;
+     - an Admin-policy endpoint called as Author → 403 **and** called as Admin → 200;
+     - body over 1 MB → 413, run against a real Kestrel host (`WebApplicationFactory` with Kestrel, .NET 10 – the default test server does not apply Kestrel limits);
+     - unknown route → 404 `not_found`, wrong method → 405 `method_not_allowed`, wrong `Content-Type` → 415 `unsupported_media_type` (api.md §6.1).
 
 ### B2 – Host groups and module catalog
 - **Read:** ansible-integration.md §2–4.1, §7, api.md, workflow.md §4–5, reference/modules.json.
@@ -73,7 +79,7 @@ If documentation is contradictory or a criterion cannot be met, stop and describ
 
 ### B4 – Validation and submit
 - **Read:** ansible-integration.md §6–8, workflow.md §2 and §6, api.md §9.
-- **Deliver:** tooling `POST /v1/validate`; validation endpoint (sync), runs history, `ValidationState`, submit, rate limiting, error mapping for tooling failures/timeouts.
+- **Deliver:** tooling `POST /v1/validate`; validation endpoint (sync), runs history, `ValidationState`, submit, rate limiting (incl. the 429 `rate_limited` ProblemDetails wiring, api.md §6.1), error mapping for tooling failures/timeouts.
 - **Acceptance:**
   1. The golden playbook validates as `Passed`; changing one param makes it `Outdated`; validating again → `Passed`.
   2. A `command` task without `changedWhen`/`creates` → `Failed` with an issue `no-changed-when` mapped to that task's `taskPosition`.
