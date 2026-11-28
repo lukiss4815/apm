@@ -6,8 +6,18 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Npgsql" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Apm.Infrastructure.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Functions and triggers copied from agent-docs/reference/schema.sql, applied by the initial migration (database.md §7). -->
+    <EmbeddedResource Include="Migrations\Sql\*.sql" />
   </ItemGroup>
 </Project>

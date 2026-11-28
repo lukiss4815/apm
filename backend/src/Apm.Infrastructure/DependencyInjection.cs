@@ -1,4 +1,8 @@
+using Apm.Application.Interfaces;
 using Apm.Infrastructure.HealthChecks;
+using Apm.Infrastructure.Persistence;
+using Apm.Infrastructure.Persistence.Repositories;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -24,8 +28,18 @@ public static class DependencyInjection
             return NpgsqlDataSource.Create(connectionString);
         });
 
+        services.AddDbContext<AppDbContext>((sp, options) => ConfigureDbContext(options, sp.GetRequiredService<NpgsqlDataSource>()));
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IUserRepository, UserRepository>();
+
         services.AddSingleton<DatabaseHealthCheck>();
 
         return services;
     }
+
+    internal static void ConfigureDbContext(DbContextOptionsBuilder options, NpgsqlDataSource dataSource)
+        => options.UseNpgsql(dataSource).UseSnakeCaseNamingConvention();
+
+    internal static void ConfigureDbContext(DbContextOptionsBuilder options, string connectionString)
+        => options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention();
 }
