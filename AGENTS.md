@@ -176,7 +176,7 @@ If a task cannot be completed within its defined scope, explain why rather than 
 | Document | Read when you… |
 |---|---|
 | `agent-docs/project-overview.md` | need the product purpose, scope and non-goals |
-| `agent-docs/architecture.md` | create projects, add dependencies, decide where code belongs; key decisions AD-1…AD-15 |
+| `agent-docs/architecture.md` | create projects, add dependencies, decide where code belongs; key decisions (AD-n, §4) |
 | `agent-docs/backend-architecture.md` | write backend code: layering, repositories/unit of work, authorization, validation, logging, async, concurrency, testing conventions |
 | `agent-docs/database.md` + `reference/schema.sql` | touch entities, EF Core mappings, migrations, constraints |
 | `agent-docs/authentication.md` | touch login, tokens, roles, Keycloak |

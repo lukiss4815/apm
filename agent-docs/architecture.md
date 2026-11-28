@@ -140,6 +140,7 @@ All calls are synchronous request/response. There are no message queues, backgro
 | AD-13 | Built-in platform libraries only: `ILogger` with the JSON console formatter, hand-written request/level-1 validation, built-in DI, rate limiter, health checks, `TimeProvider`. | Fewer dependencies; level-1 rules are data-driven from module definitions, which a fluent validator does not fit. | Serilog, FluentValidation, MediatR, AutoMapper. |
 | AD-14 | External identities are stored in `user_identities (issuer, subject)`; `users` holds only the local profile and role snapshot. | Several identity providers without changing user references; email never links accounts. | `users.keycloak_sub`. |
 | AD-15 | The tooling service is **not** a readiness or startup dependency of the API. | Browsing, reviewing and downloading must work while validation is unavailable; tooling-dependent calls return 503. | API readiness includes tooling. |
+| AD-16 | The generated Angular API client (`web/src/app/api/generated/`, ng-openapi-gen from `reference/openapi.yaml`) is **committed** and never edited by hand. The CI `web` job regenerates it and fails on any difference. | Contract changes show up as a reviewable client diff in the same PR; the build needs no generation step and cannot drift from the contract unnoticed. | Generating at build time and ignoring the folder in git; generating from the running backend. |
 
 ## 5. Cross-cutting concerns
 

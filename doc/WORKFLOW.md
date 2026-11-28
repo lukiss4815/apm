@@ -146,7 +146,7 @@ criteria of the stage (not only the failed ones) and report the full PASS/FAIL l
 ```text
 You reported a contradiction between <doc A> and <doc B>. Do not implement anything yet.
 1. Quote both passages with file and line.
-2. Propose the resolution that best fits AGENTS.md §2 and the decisions AD-1…AD-15 in
+2. Propose the resolution that best fits AGENTS.md §2 and the key decisions (AD-n, §4) in
    agent-docs/architecture.md, and list every doc that must change.
 3. After I approve, edit only the documentation, then continue the stage.
 ```

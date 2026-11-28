@@ -5,7 +5,7 @@
 
 ## 1. Principles
 1. **The backend decides.** Show an action only if it is in `allowedActions`; use roles from `/me` only for navigation (e.g. the Admin menu). Never re-implement permission or state rules.
-2. **The contract is the client.** The API client is generated from `agent-docs/reference/openapi.yaml` with ng-openapi-gen into `src/app/api/generated/`. Never edit generated files; regenerate after contract changes (`npm run api:generate`).
+2. **The contract is the client.** The API client is generated from `agent-docs/reference/openapi.yaml` with ng-openapi-gen into `src/app/api/generated/`. Never edit generated files; regenerate after contract changes (`npm run api:generate`) and commit the result – CI fails if the committed client differs from the contract (architecture.md AD-16).
 3. **No YAML in the client.** The YAML preview always comes from the API (`POST /versions/{id}/preview`).
 4. **Literal values.** Forms send plain values. The UI must say that `{{ }}` is shown literally and is not a variable.
 
@@ -18,6 +18,7 @@
 | HTTP | `HttpClient` + generated client; one interceptor for errors |
 | Auth | `angular-auth-oidc-client` (code flow + PKCE, refresh tokens) |
 | Tests | Vitest (CLI default); Playwright e2e optional |
+| Tooling | Node version from `web/.nvmrc`, npm version from `packageManager` in `web/package.json` (CI uses both); npm install scripts stay blocked and are not approved – the prebuilt platform binaries are used |
 
 Do not add state-management libraries (NgRx etc.) in the MVP; services with signals are enough.
 

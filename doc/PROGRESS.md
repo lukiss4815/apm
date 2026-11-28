@@ -53,10 +53,11 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 6 | B0 | Przechodnie zależności Pythona dla Ansible nie są przypięte (tylko `ansible-core` i `ansible-lint`) | B6 | otwarte |
 | 7 | B0 | Procesy Ansible dziedziczą całe środowisko kontenera – ograniczyć je do jawnej listy dozwolonych zmiennych, gdy walidacja uruchamia dane użytkownika | B4 | otwarte |
 | 8 | B1 | Dodać redocly lint dla `openapi.yaml` do CI (job contract) i plik `redocly.yaml` wyciszający ostrzeżenia stylistyczne. Znane i zaakceptowane: 2 ostrzeżenia `no-invalid-media-type-examples` (`condition: null` i `review: null` w przykładzie `getVersion`) – skutek wzorca `type: object` + `allOf` + `nullable` w OpenAPI 3.0 | B6 | otwarte |
-| 9 | B1 | F0: sprawdzić, że ng-openapi-gen generuje typ `T \| null` dla `latestApprovedVersion`, `condition`, `review` i `actor` | F0 | otwarte |
+| 9 | B1 | ~~F0: sprawdzić, że ng-openapi-gen generuje typ `T \| null` dla `latestApprovedVersion`, `condition`, `review` i `actor`~~ | F0 | zamknięte (F0) – ng-openapi-gen 1.1.0 generuje `(T & {}) \| null` dla 4 referencji nullable i `T \| null` dla skalarów |
 | 10 | B1 | Błędy triggerów bazy (SQLSTATE 23514) nie są jeszcze mapowane na HTTP 409 – zrobić razem z endpointami zapisu | B3 | otwarte |
 | 11 | B1 | Logi w formacie JSON (`AddJsonConsole`, AD-13) nie są włączone | B6 | otwarte |
 | 12 | B1 | Przy treści > 1 MB przeglądarka może zobaczyć zerwane połączenie zamiast 413 – obsłużyć błąd sieci w edytorze | F3c | otwarte |
+| 13 | F0 | Google Fonts (Roboto, Material Symbols Outlined) ładowane z `fonts.googleapis.com` / `fonts.gstatic.com` w `web/src/index.html` (dodane przez `ng add @angular/material`) – przenieść na fonty hostowane lokalnie, aby PWA działała offline | F7 | otwarte |
 
 ## Dziennik
 

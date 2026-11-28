@@ -95,9 +95,9 @@ cd web; npx ng serve -c mock                                      # http://local
 
 ## Wynik (wypełnij przed scaleniem)
 
-- **Sesje:** 
+- **Sesje:** 1 (plan + implementacja F0, follow-upy, `/simplify`, G2), Opus 5.5 medium effort
 - **PR:** #
 - **Data scalenia:** 
-- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** 
+- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** AD-16 – wygenerowany klient API jest commitowany, job `web` w CI generuje go ponownie i failuje przy każdej różnicy (`git add -N` + `git diff --exit-code`); Node 26 LTS w `web/.nvmrc` (lokalnie v26.13.0 – wspierany przez Angular 22, wbrew zaleceniu „24 LTS” w sekcji „Przed”); wersja npm z `packageManager` w `web/package.json` (npm 12.2.2) – CI instaluje dokładnie tę wersję, bo Node 26.13 dostarcza npm 11.20; skrypty instalacyjne (`lmdb`, `msgpackr-extract`, `esbuild`, `@parcel/watcher`) zablokowane domyślnie przez npm 12 i niezatwierdzone – wystarczają gotowe binaria platformowe; `typescript-eslint` 8.74.0 zamiast 8.72.2 (GHSA-g3hv-75wg-m249, minimatch ReDoS, tylko lint; zgodne z angular-eslint 22.8.0) → `npm audit` 0; Google Fonts dodane przez `ng add @angular/material` zostawione → #13; po `/simplify`: konfiguracja `mock` = tylko `fileReplacements` na bazie `development` (`development,mock`), `.prettierignore` dla wygenerowanego klienta, zakres „AD-1…AD-15” zastąpiony odwołaniem „AD-n, §4” (AGENTS.md, backend-architecture.md, DECISIONS.md, WORKFLOW.md), pliki z CRLF po `ng new` przekonwertowane na LF
 - **Weryfikacja ręczna – co sprawdziłem i wynik:** 
-- **Otwarte sprawy (→ `PROGRESS.md`):**
+- **Otwarte sprawy (→ `PROGRESS.md`):** #9 zamknięta (`(T & {}) \| null` dla 4 referencji nullable, `T \| null` dla skalarów); nowa #13 (Google Fonts → fonty lokalne w F7); po scaleniu dodać `web` do wymaganych status checków `main`
