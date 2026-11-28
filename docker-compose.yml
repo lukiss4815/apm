@@ -107,9 +107,9 @@ services:
     networks: [backend, tooling]
 
   api-mock:
-    image: stoplight/prism:5
+    image: stoplight/prism:5.15.10   # pinned for reproducibility; 5.15.x crashes in multiprocess mode (TypeError isPrimary), hence --multiprocess=false
     profiles: [mock]
-    command: ["mock", "-h", "0.0.0.0", "-p", "4010", "/contract/openapi.yaml"]
+    command: ["mock", "-h", "0.0.0.0", "-p", "4010", "--multiprocess=false", "/contract/openapi.yaml"]
     volumes:
       - ./agent-docs/reference/openapi.yaml:/contract/openapi.yaml:ro
     ports:
