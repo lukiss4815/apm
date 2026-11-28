@@ -4,7 +4,7 @@
 (`WORKFLOW.md` §2): na starcie etapu (ten etap → ◐, poprzedni → ☑ z numerem PR i datą) oraz gdy
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
-> **Teraz:** P0 – Przygotowanie · **Następny:** B0
+> **Teraz:** B0 – Środowisko i szkielet · **Następny:** B1
 > **Ostatnia aktualizacja:** 2026-11-28
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
@@ -15,8 +15,8 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 
 | # | Etap | Plik | Wymaga | Gałąź | Status | PR | Scalono | Uwagi |
 |---|---|---|---|---|---|---|---|---|
-| 0 | P0 Przygotowanie | [00-P0](stages/00-P0-przygotowanie.md) | – | `main` | ☐ | – | | |
-| 1 | B0 Środowisko i szkielet | [01-B0](stages/01-B0-srodowisko.md) | P0 | `feat/b0-environment` | ☐ | | | |
+| 0 | P0 Przygotowanie | [00-P0](stages/00-P0-przygotowanie.md) | – | `main` | ☑ | – | 2026-11-28 | commit startowy, bez PR |
+| 1 | B0 Środowisko i szkielet | [01-B0](stages/01-B0-srodowisko.md) | P0 | `feat/b0-environment` | ◐ | | | |
 | 2 | B1 Persystencja i tożsamość | [02-B1](stages/02-B1-persystencja.md) | B0 | `feat/b1-persistence-identity` | ☐ | | | |
 | 3 | F0 Narzędzia web | [03-F0](stages/03-F0-web-narzedzia.md) | B0 | `feat/f0-web-tooling` | ☐ | | | |
 | 4 | B2 Grupy hostów i katalog modułów | [04-B2](stages/04-B2-grupy-moduly.md) | B1 | `feat/b2-host-groups-modules` | ☐ | | | |
@@ -45,11 +45,13 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 
 | # | Z etapu | Opis | Kiedy załatwić | Stan |
 |---|---|---|---|---|
-| | | | | |
+| 1 | P0 | Archiwizacja starego repo `ansible-playbook-manager` – kolega ma tam niescalone gałęzie F0/B1 | po rozmowie z kolegą | otwarte |
 
 ## Dziennik
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
 
+- 2026-11-28 – Start B0 (gałąź `feat/b0-environment`); w tym commicie także `.vscode/` i poprawiony plik etapu P0.
+- 2026-11-28 – P0 zakończone: repo `lukiss4815/apm`, tag `contract-v1`, ruleset `protect-main`, squash-only; VS Code + PowerShell 7.7 + Claude Code CLI; stary stack Dockera (projekt Compose `apm`) usunięty, porty wolne.
 - 2026-11-28 – Nowe repozytorium: dokumentacja v2 (bez Entra ID, D-01), start od P0 (D-02).
