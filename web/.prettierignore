@@ -1,0 +1,2 @@
+# ng-openapi-gen output – must stay byte-identical to the generator (CI check, AD-16)
+src/app/api/generated/
