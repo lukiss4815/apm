@@ -1,4 +1,6 @@
-# Weekly update PRs; minor and patch updates of one ecosystem are grouped into a single PR, majors stay separate.
+# Weekly update PRs; minor and patch updates of one ecosystem are grouped into a single PR.
+# Major updates are never proposed: they are planned changes made by hand (docker.md §1), so every ecosystem
+# ignores semver-major for all dependencies.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,6 +10,10 @@ updates:
     groups:
       github-actions-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # Major action versions can change inputs/behaviour – planned upgrade, not a Dependabot PR.
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   # Base images of backend/docker/api.Dockerfile and backend/docker/tooling.Dockerfile (patch-pinned, docker.md §6).
   # The SDK tag must match backend/global.json, the aspnet tag the 10.0.x packages – the CI pin check fails otherwise.
@@ -18,6 +24,13 @@ updates:
     groups:
       docker-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # No major image updates (e.g. .NET 11) – a planned upgrade of the stack (AGENTS.md §3).
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+      # Tooling base image stays on Python 3.13.x: ansible-core 2.22 support (ansible-integration.md). Patch only.
+      - dependency-name: "python"
+        update-types: [version-update:semver-major, version-update:semver-minor]
 
   # Images of docker-compose.yml (postgres, keycloak, prism). The postgres tag of the Testcontainers fixtures in
   # backend/tests must be changed in the same PR – the CI pin check fails until it is (docker.md §1).
@@ -28,6 +41,10 @@ updates:
     groups:
       compose-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # No major image updates (PostgreSQL 18, Keycloak 26 are stack requirements, AGENTS.md §3).
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: npm
     directory: /web
@@ -36,6 +53,13 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # No major package updates (e.g. Angular 23) – a planned upgrade of the stack (AGENTS.md §3).
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+      # Angular 22 supports TypeScript ~6.0 only, so typescript gets patch updates only.
+      - dependency-name: "typescript"
+        update-types: [version-update:semver-major, version-update:semver-minor]
 
   # backend/global.json (SDK). The SDK tag of both Dockerfiles must change in the same PR – the CI pin check
   # (.github/scripts/check-pins.mjs) fails until it does.
@@ -43,6 +67,10 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
+    ignore:
+      # Stay on the .NET 10 SDK – a new major is a planned upgrade (AGENTS.md §3).
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   # Central package management: versions live in backend/Directory.Packages.props. Microsoft.AspNetCore.* and
   # Microsoft.Extensions.* must match the aspnet image tag of api.Dockerfile (pin check).
@@ -53,3 +81,7 @@ updates:
     groups:
       nuget-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # No major package updates (e.g. EF Core / ASP.NET Core 11) – planned together with the .NET major.
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
