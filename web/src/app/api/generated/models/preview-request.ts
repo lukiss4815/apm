@@ -5,7 +5,7 @@ import { PlaybookTask } from '../models/playbook-task';
 
 /**
  * Same as VersionUpdate without `rowVersion`. `targetGroupIds` may be empty while the user is still
- * editing; level-1 validation reports it in the response `errors`.
+ * editing (the YAML then has `hosts: []`); level-1 validation reports it in the response `errors`.
  */
 export interface PreviewRequest {
   become: boolean;

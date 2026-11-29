@@ -33,11 +33,11 @@ stateDiagram-v2
 | Transition | Who | Preconditions | Effects | Audit |
 |---|---|---|---|---|
 | create playbook → v1 Draft | Author | target groups valid | playbook + version 1 | `playbook.created`, `version.draft_created` |
-| create draft → vN Draft | Author | playbook not archived; no Draft exists | copy of latest version (any status): settings, non-archived target groups, tasks; `parent_version_id` = source | `version.draft_created` |
-| save | version author | Draft; `rowVersion` matches; level 1 ok | replace settings, groups, tasks; `updated_at` = now | `version.draft_saved` (details: task count) |
-| validate | version author | Draft; level 1 ok; tooling available | 1–2 validation runs stored | `version.validated` |
+| create draft → vN Draft | Author | playbook not archived; no Draft exists | copy of latest version (any status): settings, non-archived target groups (positions renumbered `1..n`), tasks; `parent_version_id` = source; N = max(existing numbers) + 1, so a discarded Draft's number may be used again | `version.draft_created` |
+| save | version author (with Author role) | Draft; `rowVersion` matches; level 1 ok | replace settings, groups, tasks; `updated_at` = now | `version.draft_saved` (details: task count) |
+| validate | version author (with Author role) | Draft; level 1 ok (incl. ≥ 1 target group); tooling available | 1–2 validation runs stored | `version.validated` |
 | discard | version author or Admin | Draft; version number > 1; playbook not archived | version row and its children deleted | `version.draft_deleted` |
-| submit | version author | Draft; level 1 ok; `ValidationState = Passed` for the current YAML; ≥1 task; ≥1 target group; no archived target group; playbook not archived | status `InReview`, `generated_yaml` frozen, `submitted_at` | `version.submitted` (details: hash) |
+| submit | version author (with Author role) | Draft; level 1 ok; `ValidationState = Passed` for the current YAML; ≥1 task; ≥1 target group; no archived target group; playbook not archived | status `InReview`, `generated_yaml` frozen, `submitted_at` | `version.submitted` (details: hash) |
 | approve | Reviewer ≠ version author | InReview | review row; status `Approved` | `version.approved` |
 | reject | Reviewer ≠ version author | InReview; non-blank comment | review row; status `Rejected` | `version.rejected` (details: `reviewId`; the comment text is never copied into the audit log) |
 
@@ -94,6 +94,7 @@ Roles: **Author**, **Reviewer**, **Admin** – independent; a user can hold seve
 
 Notes:
 - A "–" in the Author/Reviewer column for Admin-only rows means the role alone does not grant it. A user who is both Admin and Author can do both columns' operations, but rules like *user ≠ version author* still apply.
+- Editing, validating and submitting a Draft need **both** the Author role and being the version author: a version author who lost the Author role in Keycloak can no longer change their Draft (an Admin can still discard it).
 - **Admin cannot** edit another user's Draft, review own versions, submit without validation, un-archive a playbook or change history.
 - `allowedActions` ([api.md §5](api.md#5-allowedactions)) is computed from exactly this table and the state machine.
 
@@ -118,7 +119,7 @@ Append-only; written in the same transaction as the change. `actor_id` = current
 | `action` | `entity_type` / `entity_id` | `details` |
 |---|---|---|
 | `playbook.created` | playbook / id | `{name}` |
-| `playbook.updated` | playbook / id | `{changed: ["name", "description"]}` |
+| `playbook.updated` | playbook / id | `{changed: ["name", "description"]}` – only the changed fields; an update that changes nothing writes no event |
 | `playbook.archived` | playbook / id | `{}` |
 | `version.draft_created` | version / id | `{versionNumber, parentVersionId}` |
 | `version.draft_saved` | version / id | `{taskCount}` |

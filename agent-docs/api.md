@@ -44,13 +44,13 @@ All endpoints require a bearer token ([authentication.md](authentication.md)). "
 | GET    | `/playbooks/{playbookId}/versions`  | listVersions         | any                    | Newest first                                                                        |
 | POST   | `/playbooks/{playbookId}/versions`  | createDraft          | Author                 | Copy of the latest version                                                          |
 | GET    | `/versions/{versionId}`             | getVersion           | any                    | With tasks, review, validation state                                                |
-| PUT    | `/versions/{versionId}`             | updateDraft          | version author         | Full replace of settings, groups, tasks; `rowVersion`                               |
+| PUT    | `/versions/{versionId}`             | updateDraft          | Author, version author | Full replace of settings, groups, tasks; `rowVersion`                               |
 | DELETE | `/versions/{versionId}`             | deleteDraft          | version author / Admin | Not version 1                                                                       |
 | POST   | `/versions/{versionId}/preview`     | previewVersionYaml   | any                    | Unsaved state → YAML + level-1 errors                                               |
 | GET    | `/versions/{versionId}/yaml`        | downloadVersionYaml  | any                    | File download                                                                       |
 | GET    | `/versions/{versionId}/validations` | listValidations      | any                    | History                                                                             |
-| POST   | `/versions/{versionId}/validations` | validateVersion      | version author         | Synchronous level 1–3                                                               |
-| POST   | `/versions/{versionId}/submit`      | submitVersion        | version author         | Draft → InReview                                                                    |
+| POST   | `/versions/{versionId}/validations` | validateVersion      | Author, version author | Synchronous level 1–3                                                               |
+| POST   | `/versions/{versionId}/submit`      | submitVersion        | Author, version author | Draft → InReview                                                                    |
 | POST   | `/versions/{versionId}/reviews`     | createReview         | Reviewer, not author   | Approve / reject                                                                    |
 | GET    | `/reviews/pending`                  | listPendingReviews   | Reviewer               | Oldest first, own versions excluded                                                 |
 | GET    | `/audit-events`                     | listAuditEvents      | any (filtered)         | Non-Admin must pass `playbookId`                                                    |
@@ -61,24 +61,27 @@ Implementation: ASP.NET Core Controllers. Use one controller class per resource 
 
 1. **401** – no/invalid token.
    1b. **403** `forbidden` – the role required by the endpoint's policy (`RequireAuthor`, `RequireReviewer`, `RequireAdmin`) is missing. Policies run in the authorization middleware before model binding, so this wins over every later step.
-2. **400** `validation_failed` – malformed request: unparsable JSON, missing required fields, wrong JSON types, values outside schema limits.
+2. **400** `validation_failed` – malformed request: unparsable JSON, missing required properties, wrong JSON types (model binding), and invalid query values. **Nothing else** in a request body is checked here: the length, pattern, enum and range limits of the request schemas (`minLength`, `maxLength`, `pattern`, `enum`, `minimum`, `minItems`, `maxItems`) are level-1 rules (step 6, [ansible-integration.md §4.3](ansible-integration.md#43-level-1-validation-backend-own-code--runs-on-save-preview-validate-and-submit)), so they lose to 404/403/409 and preview reports them in its 200 body. **Documented exception (B2, D-14):** the bodies of `createHostGroup`, `updateHostGroup` (`HostGroupsController`) and `updateModuleSettings` (`ModulesController`) keep their limits as model-binding attributes at this step. They carry no `rowVersion`, so the only observable difference is a body that breaks a limit **and** addresses a non-existent resource: 400 instead of 404.
 3. **404** `not_found` – the addressed resource does not exist.
 4. **403** `forbidden` / `self_review_forbidden` – resource-based: the user may not perform this action on this resource (ownership, version author, self-review). A non-Admin calling `GET /audit-events` without `playbookId` gets `forbidden`.
-5. **409** – the current state does not allow it (`version_not_draft`, `draft_already_exists`, `concurrency_conflict`, `playbook_archived`, …). A stale `rowVersion` is therefore rejected before level 1.
-6. **400** `validation_failed` – business validation of the content (level 1, …).
+5. **409** – the current state does not allow it (`version_not_draft`, `draft_already_exists`, `concurrency_conflict`, `playbook_archived`, …). A stale `rowVersion` is therefore rejected before level 1. When several state codes apply, the first one wins: `playbook_archived` > `version_not_draft` > `first_version_not_deletable` > `concurrency_conflict` (e.g. deleting version 1 of an archived playbook → `playbook_archived`; saving a submitted version with a stale `rowVersion` → `version_not_draft`).
+6. **400** `validation_failed` – business validation of the content (level 1, incl. the schema limits of step 2).
 7. **409** – conflicts that depend on the validated content: on submit, `validation_required` and `host_group_archived`.
 
-All authenticated users can read all playbooks in the MVP, so "not visible" never applies: 404 means "does not exist". A malformed path id (not a UUID, or an FQCN that does not match the pattern) is also 404 – the route does not match – not 400. Invalid **query** values (`pageSize=500`, unknown `sort`, bad date) are 400 (step 2).
+All authenticated users can read all playbooks in the MVP, so "not visible" never applies: 404 means "does not exist". A malformed path id (not a UUID, or an FQCN that does not match the pattern) is also 404 – the route does not match – not 400. Invalid **query** values (`pageSize=500`, unknown `sort`, bad date) are 400 (step 2) – unlike body limits, query limits stay in step 2.
 
 Step 1 applies to routes that exist: a path that matches no route is 404 `not_found` with or without a token (B1 decision – there is no global fallback authorization policy, so an unmatched request never reaches the 401 handler).
 
 ## 4. Request/response notes per area
 
-- **Create playbook:** body `{name, description, targetGroupIds}` → playbook + Draft v1 (`become=false`, `gatherFacts=true`, no tasks). `Location` points to the playbook; `draftVersionId` in the body points to the new Draft.
-- **Save draft (`PUT /versions/{id}`):** full replacement. Tasks are sent in order; `position` must equal array index + 1. Existing tasks keep their `id`; tasks without `id` are new; tasks not sent are deleted. `rowVersion` from the last GET is required. Response = the saved version (new `rowVersion`, recomputed `validation`).
-- **Preview:** same body shape as save without `rowVersion`; never writes; works for any version but is used for Drafts. Level-1 problems come back as 200 with `errors` (same keys as §6) plus best-effort YAML; only a malformed body is 400. `targetGroupIds` may be empty while the user is still editing.
-- **Validate:** no body. Level-1 errors → 400 (no runs stored). Otherwise 200 with `ValidationResult` even when tools report errors – tool findings are data, not HTTP errors.
-- **Submit:** no body. Level 1 → 400, plus the submit-only content rules: at least one task (key `tasks`) and at least one target group (key `targetGroupIds`); then 409 `validation_required` unless `validation.status = Passed`; 409 `host_group_archived` if a target group was archived meanwhile.
+- **Create playbook:** body `{name, description, targetGroupIds}` → playbook + Draft v1 (`become=false`, `gatherFacts=true`, no tasks). `Location` points to the playbook; `draftVersionId` in the body points to the new Draft. 409 only from a database guard (§6.2), e.g. a selected group archived concurrently → `host_group_archived`.
+- **Update playbook:** a request that changes neither name nor description changes nothing: no audit event, `updated_at` untouched; the response is the unchanged playbook.
+- **Create draft:** copy of the latest version (by number) as described in [workflow.md §2](workflow.md#2-version-state-machine); the target groups keep their order without the archived ones, renumbered `1..n`. Version number = max(existing numbers) + 1, so a discarded Draft's number may be used again (its audit events keep the old `versionId`).
+- **Save draft (`PUT /versions/{id}`):** full replacement. Tasks are sent in order; `position` must equal array index + 1. Existing tasks keep their `id`; tasks without `id` are new; tasks not sent are deleted; an `id` that is not a task of this Draft, or is repeated, is a level-1 error (`tasks[i].id`). Target groups are replaced the same way (kept groups keep their row with the new position, [database.md §6](database.md#6-ef-core-mapping-rules)). `rowVersion` from the last GET is required. The stored params are the normalized ones ([ansible-integration.md §4.2](ansible-integration.md#42-parameter-representation)). Response = the saved version (new `rowVersion`, recomputed `validation`).
+- **Preview:** same body shape as save without `rowVersion`; never writes; works for any version but is used for Drafts. Level-1 problems (incl. the schema limits, §3) come back as 200 with `errors` (same keys as §6); the YAML omits every element that has an error ([ansible-integration.md §5.2](ansible-integration.md#52-rules), *Preview*). Only a malformed body (§3 step 2) is 400. `targetGroupIds` may be empty while the user is still editing (`hosts: []`). The rate limit of §9 (429) is wired in B4; before that preview is not limited. The Prism mock still answers bodies that break a schema limit (e.g. an empty task name) with 400 (§6.1).
+- **Validate:** no body. Level-1 errors → 400 (no runs stored); for validate, level 1 also requires at least one target group (key `targetGroupIds`). Otherwise 200 with `ValidationResult` even when tools report errors – tool findings are data, not HTTP errors.
+- **Submit:** no body. Level 1 → 400, plus the content rules of validate and submit: at least one task (key `tasks`) and at least one target group (key `targetGroupIds`); then 409 `validation_required` unless `validation.status = Passed`; 409 `host_group_archived` if a target group was archived meanwhile.
+- **Delete draft:** 204; the state codes follow the precedence of §3 step 5.
 - **Review:** `{decision: Approved|Rejected, comment}`; comment required for `Rejected` (400). 201 with the review; the version is then `Approved`/`Rejected`.
 - **Download:** see §8.
 
@@ -88,7 +91,7 @@ Computed by the Application layer (`VersionPermissions`, `PlaybookPermissions`, 
 
 | Resource   | Action              | Present when                                                                              |
 | ---------- | ------------------- | ----------------------------------------------------------------------------------------- |
-| Version    | `Edit`, `Validate`  | Draft ∧ user is the version author ∧ playbook not archived                                |
+| Version    | `Edit`, `Validate`  | Draft ∧ user is the version author ∧ user has Author ∧ playbook not archived              |
 | Version    | `Submit`            | as `Edit` ∧ `validation.status = Passed` ∧ ≥ 1 task ∧ no archived target group            |
 | Version    | `Delete`            | Draft ∧ version number > 1 ∧ (user is the version author ∨ Admin) ∧ playbook not archived |
 | Version    | `Review`            | InReview ∧ user has Reviewer ∧ user is not the version author                             |
@@ -126,14 +129,14 @@ Every error response is RFC 7807 ProblemDetails with a mandatory `code` (and a `
 | `method_not_allowed`             | 405           | The route exists but not for this HTTP method                                                                                                               |
 | `unsupported_media_type`         | 415           | Request body with a `Content-Type` other than `application/json`                                                                                            |
 | `concurrency_conflict`           | 409           | `rowVersion` does not match (someone saved in between)                                                                                                      |
-| `draft_already_exists`           | 409           | Creating a Draft when one exists                                                                                                                            |
+| `draft_already_exists`           | 409           | Creating a Draft when one exists – also when a concurrent create loses the race (SQLSTATE `23505`, §6.2)                                                    |
 | `version_not_draft`              | 409           | Edit/validate/submit/delete of a non-Draft                                                                                                                  |
 | `version_not_in_review`          | 409           | Review of a version not InReview (incl. second review)                                                                                                      |
 | `validation_required`            | 409           | Submit without `validation.status = Passed`                                                                                                                 |
 | `first_version_not_deletable`    | 409           | Deleting version 1                                                                                                                                          |
 | `playbook_archived`              | 409           | Any write on an archived playbook                                                                                                                           |
 | `playbook_has_version_in_review` | 409           | Archiving while a version is InReview                                                                                                                       |
-| `host_group_archived`            | 409           | Submit while a target group is archived; updating or archiving an archived group                                                                            |
+| `host_group_archived`            | 409           | Submit while a target group is archived; updating or archiving an archived group; a selected group archived concurrently (database guard, §6.2)            |
 | `host_group_name_taken`          | 409           | Duplicate host group name (archived groups included) – also when a concurrent create loses the race (SQLSTATE `23505` on `host_groups_name_uq`)             |
 | `rate_limited`                   | 429           | Rate limit exceeded (`Retry-After` header)                                                                                                                  |
 | `payload_too_large`              | 413           | Body over the limit                                                                                                                                         |
@@ -145,7 +148,7 @@ Every error response is RFC 7807 ProblemDetails with a mandatory `code` (and a `
 Rules:
 - The contract lists `401` on every operation, `413` on every operation with a request body, `400` on every operation with a body or query parameters, and `405`, `415` and `500` only once in the info description (not per operation).
 - Use `AddProblemDetails()` + one exception/result mapper; never return plain strings or stack traces. `detail` is a human sentence safe to show; it never contains SQL, file paths, tokens or tool internals.
-- **Validation error keys** are camelCase JSON paths of the request body with 0-based indexes: `name`, `targetGroupIds`, `tasks[3].name`, `tasks[3].params.dest`, `tasks[3].condition`. An error of the body as a whole (unparsable or empty body) uses the key `""`. The web form maps them to controls ([frontend.md](frontend.md)).
+- **Validation error keys** are camelCase JSON paths of the request body with 0-based indexes: `name`, `targetGroupIds`, `tasks[3].id`, `tasks[3].name`, `tasks[3].params.dest`, `tasks[3].condition`; a nested key continues the path (`tasks[0].params.<opt>.<key>`, `tasks[0].params.<opt>[1].<key>`). An error of the body as a whole (unparsable or empty body) uses the key `""`. The web form maps them to controls ([frontend.md](frontend.md)).
 - Tool findings (syntax-check, ansible-lint) are **not** errors of the API – they are returned as `ValidationRun.issues` with `taskPosition` (1-based) and `field`. Note the deliberate difference: error keys use 0-based array indexes (`tasks[0]`), issues use 1-based positions (`taskPosition: 1` = the same task). Test the mapping.
 
 ### 6.1 Producing the error shape (implementation)
@@ -164,6 +167,40 @@ The contract requires `code` and `traceId` on **every** error. Several framework
 
 The Prism mock returns its own 401 when the `Authorization` header is missing; only the mock does that. Its body is an example generated from the `ProblemDetails` schema with placeholder values (observed with Prism 5.15.10: `"code": "validation_failed"`), so the frontend must not rely on `code` in mock 401 responses. Likewise, a request that violates the contract (wrong JSON type, missing required field, invalid query value) is answered by Prism itself: with the operation's documented **400**, but the body is a placeholder generated from the schema (observed with Prism 5.15.10: `"status": 0`, `"errors": {"property1": ["string"], …}`); an operation that documents no 400 gets Prism's own **422** instead. Only the real backend produces meaningful `errors` keys, so error-key mapping is tested against the backend or with unit-test fixtures, not against the mock.
 
+### 6.2 Database errors (implementation)
+
+Every rule is checked by the Application layer first ([database.md §4](database.md#4-invariants-where-each-one-is-enforced)); a database error reaching the API means a race or a bug. The unit of work translates PostgreSQL errors – from `SaveChangesAsync` **and** from the commit of an explicit transaction (deferred constraints are checked at `COMMIT`) – into application exceptions; the use case, which knows which statement it ran, maps them:
+
+| Database error | Response | Log |
+|---|---|---|
+| `DbUpdateConcurrencyException` (the `xmin` of the version changed since it was read) | 409 `concurrency_conflict` | – |
+| SQLSTATE `23505` on `host_groups_name_uq` | 409 `host_group_name_taken` | – |
+| SQLSTATE `23505` on `playbook_versions_one_draft_uq` or `playbook_versions_number_uq` (two concurrent create-draft requests) | 409 `draft_already_exists` | – |
+| SQLSTATE `23505` during a module import | 409 `module_import_failed` | – |
+| SQLSTATE `23505` on `user_identities_issuer_subject_uq` | reload the identity ([authentication.md §4.1](authentication.md#41-just-in-time-provisioning)) | – |
+| SQLSTATE `23514` raised by a **trigger** (no `ConstraintName`; the trigger function is named in `PostgresException.Where`), see the table below | 409 with the code below | warning |
+| SQLSTATE `23514` from a **`CHECK` constraint** (`ConstraintName` set) – level 1 should have rejected the value | 500 `internal_error` | error |
+| Any other database error, incl. a `23505` not listed above and a trigger case not listed below | 500 `internal_error` | error |
+
+Trigger errors (SQLSTATE `23514`) and their codes:
+
+| Trigger function | Case | Reachable from (race) | Code |
+|---|---|---|---|
+| `trg_pvtg_group_active` | a selected group is archived | `createPlaybook`, `createDraft`, `updateDraft` (group archived concurrently) | `host_group_archived` |
+| `trg_draft_children_guard` | tasks or groups of a non-Draft | `updateDraft` (version submitted concurrently) | `version_not_draft` |
+| `trg_playbook_versions_guard` | INSERT into an archived playbook | `createDraft` | `playbook_archived` |
+| `trg_playbook_versions_guard` | UPDATE of a version that is no longer a Draft | `updateDraft` | `version_not_draft` |
+| `trg_playbook_versions_guard` | DELETE of a non-Draft | `deleteDraft` | `version_not_draft` |
+| `trg_playbook_versions_guard` | DELETE of version 1 | `deleteDraft` | `first_version_not_deletable` |
+| `trg_playbook_versions_guard` | submit: playbook archived / no task or group / no successful validation of this YAML | `submitVersion` (B4) | `playbook_archived` / `validation_required` / `validation_required` |
+| `trg_playbooks_guard` | archive while a version is InReview | `archivePlaybook` | `playbook_has_version_in_review` |
+| `trg_validation_runs_check` | version no longer a Draft | `validateVersion` (B4) | `version_not_draft` |
+| `trg_reviews_check` | version no longer InReview | `createReview` (B5) | `version_not_in_review` |
+
+Not in the table (→ 500, error log): the role checks of `trg_playbook_versions_guard` and `trg_reviews_check` (provisioning refreshes `users.roles` from the token before every handler), restoring or deleting a playbook, and the append-only/immutable guards – no handler issues those statements.
+
+**Testing (B3, criterion 7):** a forced trigger violation must go through a real endpoint. Use a `DbCommandInterceptor` registered only in the integration-test host that, right before the `INSERT INTO playbook_version_target_groups` of `createPlaybook`, archives the selected group on a **separate** connection (so the application check has already passed) → 409 `host_group_archived` ProblemDetails, nothing stored, one warning logged. The `CHECK` → 500 mapping is tested at the unit-of-work level (saving an entity that breaks a `CHECK`, created without level 1).
+
 ## 7. Paging, filtering, sorting
 
 - Paged lists (`/playbooks`, `/audit-events`): query `page` (1-based, default 1), `pageSize` (default 20, max 100). Response `{items, page, pageSize, totalCount}`. Out-of-range page → empty `items`, not an error.
@@ -175,8 +212,8 @@ The Prism mock returns its own 401 when the `Authorization` header is missing; o
 
 `GET /versions/{versionId}/yaml`:
 - `200`, `Content-Type: application/yaml; charset=utf-8`, `Content-Disposition: attachment; filename="<slug>-v<n>.yml"`.
-- `slug` = playbook name lowercased, every run of characters outside `[a-z0-9]` replaced by `-`, trimmed of `-`, max 60 characters, fallback `playbook`. Example: "Install nginx" v3 → `install-nginx-v3.yml`.
-- Submitted versions return the frozen `generated_yaml`; Drafts return freshly generated YAML.
+- `slug` = the **current** playbook name (also for submitted versions, whose frozen YAML may carry an older name) lowercased (invariant culture), every run of characters outside `[a-z0-9]` replaced by `-`, trimmed of `-`, truncated to 60 characters, then trailing `-` trimmed again; fallback `playbook` when empty. Example: "Install nginx" v3 → `install-nginx-v3.yml`.
+- Submitted versions return the frozen `generated_yaml`; Drafts return freshly generated YAML of the stored content (generation never fails, also for a Draft with level-1 problems – [ansible-integration.md §5](ansible-integration.md#5-yaml-generation)).
 - Also add `X-Content-Sha256: <hex>` with the hash of the returned bytes (lets users verify an approved file). Both headers must be listed in the CORS exposed headers (authentication.md §3), otherwise the web app cannot read them.
 - Downloading an **Approved** version writes audit `version.downloaded`.
 

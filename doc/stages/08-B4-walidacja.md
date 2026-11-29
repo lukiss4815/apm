@@ -56,7 +56,8 @@ Pay special attention to:
   no archived target group, freeze generated_yaml + submitted_at, audit version.submitted. The
   database trigger re-checks the hash – the generator must be deterministic.
 - Rate limits from api.md §9 partitioned by user, 429 with code rate_limited and Retry-After.
-- allowedActions Submit per api.md §5.
+- allowedActions Validate and Submit per api.md §5 (B3 delivered Edit, Delete, Download, Update,
+  Archive, CreateDraft); level 1 of validate also requires ≥ 1 target group (D-14).
 
 Work like this: plan first, implement, verify every B4 acceptance criterion by running it (real
 tooling container, real golden playbook). Report PASS/FAIL per criterion with command and output.

@@ -1,5 +1,5 @@
 {
-  "$comment": "APM module catalog configuration. Read by POST /api/v1/modules/import. Option names are the canonical names from ansible-doc (aliases are not accepted). constraints = argument_spec rules copied from the module source of ansible-core 2.22 (not exposed by ansible-doc); enforced by level-1 validation. See agent-docs/ansible-integration.md.",
+  "$comment": "APM module catalog configuration. Read by POST /api/v1/modules/import. Option names are the canonical names from ansible-doc (aliases are not accepted). constraints = argument_spec rules copied from the module source of ansible-core 2.22, or the action plugin's checks where the module has none (copy) (not exposed by ansible-doc); enforced by level-1 validation. See agent-docs/ansible-integration.md.",
   "ansibleCore": "2.22.0",
   "modules": [
     {
@@ -229,7 +229,18 @@
             "daemon_reload",
             "daemon_reexec"
           ]
-        ]
+        ],
+        "requiredBy": {
+          "state": [
+            "name"
+          ],
+          "enabled": [
+            "name"
+          ],
+          "masked": [
+            "name"
+          ]
+        }
       }
     },
     {
