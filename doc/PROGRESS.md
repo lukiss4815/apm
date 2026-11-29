@@ -4,7 +4,7 @@
 (`WORKFLOW.md` §2): na starcie etapu (ten etap → ◐, poprzedni → ☑ z numerem PR i datą) oraz gdy
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
-> **Teraz:** B3 – Playbooki, szkice, YAML · **Następny:** F2;
+> **Teraz:** F1 – Web: logowanie i powłoka · **Następny:** B3
 > **Ostatnia aktualizacja:** 2026-11-29 (audyt, część 2)
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
@@ -20,7 +20,8 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 | 2 | B1 Persystencja i tożsamość | [02-B1](stages/02-B1-persystencja.md) | B0 | `feat/b1-persistence-identity` | ☑ | #3 | 2026-11-28 | poprzedzony #2 (D-11) |
 | 3 | F0 Narzędzia web | [03-F0](stages/03-F0-web-narzedzia.md) | B0 | `feat/f0-web-tooling` | ☑ | #5 | 2026-11-29 | poprzedzony #4 (poprawka mocka Prism) |
 | 4 | B2 Grupy hostów i katalog modułów | [04-B2](stages/04-B2-grupy-moduly.md) | B1 | `feat/b2-host-groups-modules` | ☑ | #7 | 2026-11-29 | poprzedzony #6 (D-12) |
-| 5 | F1 Web: logowanie i powłoka | [05-F1](stages/05-F1-web-auth.md) | F0, B1 | `feat/f1-web-auth-shell` | ☑ | #22 | 2026-11-29 | poprzedzony audytem (#8, #9) || 6 | B3 Playbooki, szkice, YAML | [06-B3](stages/06-B3-playbooki-yaml.md) | B2 | `feat/b3-playbooks-drafts-yaml` | ◐ | | | |
+| 5 | F1 Web: logowanie i powłoka | [05-F1](stages/05-F1-web-auth.md) | F0, B1 | `feat/f1-web-auth-shell` | ◐| | | |
+| 6 | B3 Playbooki, szkice, YAML | [06-B3](stages/06-B3-playbooki-yaml.md) | B2 | `feat/b3-playbooks-drafts-yaml` | ☐ | | | |
 | 7 | F2 Web: listy i widoki playbooków | [07-F2](stages/07-F2-web-playbooki.md) | F1, B3 | `feat/f2-web-playbooks` | ☐ | | | |
 | 8 | B4 Walidacja i wysłanie do recenzji | [08-B4](stages/08-B4-walidacja.md) | B3 | `feat/b4-validation-submit` | ☐ | | | |
 | 9 | F3a Edytor – struktura | [09-F3a](stages/09-F3a-edytor-struktura.md) | F2 | `feat/f3a-editor-structure` | ☐ | | | |
@@ -67,8 +68,6 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 21 | audyt | ~~CI nie buduje obrazów (oba Dockerfile) i nie uruchamia testów tooling wymagających Ansible (`APM_ANSIBLE_TESTS`) – job `tooling`: `docker build --target tests` + `docker run --network none`~~ | audyt, część 2 | zamknięte (audyt, część 2) – job CI `tooling` (testy w obrazie, higiena obrazu runtime, obraz API) i `config` |
 | 22 | audyt | `apm-mobile` ma nadal `offline_access` jako zakres opcjonalny (dostaje token offline, 30 dni) – zdecydować, czy mobile używa tokenów offline (bezpieczne przechowywanie, `authentication.md` §5), razem z #3; potem usunąć zakres albo wpisać wyjątek do `.github/scripts/check-realm.mjs` | M1 | otwarte |
 | 23 | F1 | Interceptor błędów przy każdym 404 z API przechodzi na stronę *Not found* (frontend.md §7) – także przy żądaniach pobocznych (np. podrzędna lista w widoku). Potrzebna rezygnacja per żądanie, np. `HttpContextToken` (`SKIP_NOT_FOUND_PAGE`) sprawdzany w `error.interceptor.ts`, + test; dopisać w frontend.md §7 | F2 | otwarte |
-| 24 | Dependabot (#23) | Podbicie Keycloaka (np. 26.8.2 → 26.9.0) wymaga ponownego eksportu wbudowanych zakresów do `realm-apm.json` w tym samym PR (`authentication.md` §2) – Dependabot tego nie zrobi; ograniczyć Keycloaka do patch albo uzupełniać jego PR ręcznie | B6 | otwarte |
-| 25 | Dependabot (#23) | Łatki .NET przychodzą jako osobne PR-y (obraz `aspnet`/`sdk`, NuGet, `global.json`) i każdy osobno nie przejdzie `check-pins` – łączyć ręcznie albo rozważyć grupowanie wielu ekosystemów | B6 | otwarte |
 
 ## Dziennik
 
