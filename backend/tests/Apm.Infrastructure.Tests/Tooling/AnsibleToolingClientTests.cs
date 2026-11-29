@@ -95,7 +95,7 @@ public sealed class AnsibleToolingClientTests
     [InlineData("http://ansible-tooling:8080", 0, false)]
     [InlineData("http://ansible-tooling:8080", 75, true)]
     public void Options_validation(string? baseUrl, int timeoutSeconds, bool valid)
-        => Assert.Equal(valid, new ToolingOptions { BaseUrl = baseUrl, TimeoutSeconds = timeoutSeconds }.Validate() is null);
+        => Assert.Equal(valid, new ToolingOptions { BaseUrl = baseUrl, TimeoutSeconds = timeoutSeconds }.Validate().Count == 0);
 
     [Fact]
     public void Default_client_timeout_is_75_seconds()

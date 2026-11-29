@@ -59,8 +59,8 @@ public static class DependencyInjection
                     options.TimeoutSeconds = int.TryParse(timeout, out var seconds) ? seconds : 0;
                 }
             })
-            .Validate(options => options.Validate() is null, "Invalid Tooling settings: Tooling:BaseUrl must be an absolute http(s) URL and Tooling:TimeoutSeconds a positive number.")
             .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<ToolingOptions>, ToolingOptionsValidator>();
 
         services.AddHttpClient<IAnsibleTooling, AnsibleToolingClient>(AnsibleToolingClient.HttpClientName, (sp, client) =>
         {
