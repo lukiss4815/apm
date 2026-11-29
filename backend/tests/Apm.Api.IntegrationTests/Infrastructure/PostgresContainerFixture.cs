@@ -5,10 +5,10 @@ using Testcontainers.PostgreSql;
 
 namespace Apm.Api.IntegrationTests.Infrastructure;
 
-/// <summary>One <c>postgres:18</c> container for the test assembly; every API host gets its own empty database and migrates it on startup.</summary>
+/// <summary>One <c>postgres:18.7</c> container (the compose tag) for the test assembly; every API host gets its own empty database and migrates it on startup.</summary>
 public sealed class PostgresContainerFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18").Build();
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18.7").Build();
 
     public ValueTask InitializeAsync() => new(_container.StartAsync());
 

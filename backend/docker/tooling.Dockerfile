@@ -1,17 +1,18 @@
 # Stages: build → tests-build → base → tests | runtime.
 # Compose builds `runtime` explicitly (target: runtime); `tests` runs Apm.AnsibleTooling.Tests inside the tooling image
 # (docker.md §6). Only the stages a target needs are built, so a runtime build never publishes the tests.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
 WORKDIR /src
 COPY . .
-RUN dotnet publish src/Apm.AnsibleTooling/Apm.AnsibleTooling.csproj -c Release \
+# NuGet Audit runs in CI and local builds, not here (see api.Dockerfile).
+RUN dotnet publish src/Apm.AnsibleTooling/Apm.AnsibleTooling.csproj -c Release -p:NuGetAudit=false \
     -r linux-x64 --self-contained true -p:InvariantGlobalization=true -o /app
 
 FROM build AS tests-build
-RUN dotnet publish tests/Apm.AnsibleTooling.Tests/Apm.AnsibleTooling.Tests.csproj -c Release \
+RUN dotnet publish tests/Apm.AnsibleTooling.Tests/Apm.AnsibleTooling.Tests.csproj -c Release -p:NuGetAudit=false \
     -r linux-x64 --self-contained true -p:InvariantGlobalization=true -o /tests
 
-FROM python:3.13-slim AS base
+FROM python:3.13.18-slim AS base
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 DOTNET_EnableDiagnostics=0
 RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && rm -rf /var/lib/apt/lists/*
 COPY src/Apm.AnsibleTooling/requirements.txt /tmp/requirements.txt

@@ -2,7 +2,7 @@ name: apm
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:18.7
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -79,12 +79,20 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 20s   # the startup version probe runs before the service listens
     networks: [tooling]
 
   api:
     build:
       context: ./backend
       dockerfile: docker/api.Dockerfile
+    # Non-root (USER APP_UID in the image), read-only root filesystem, no capabilities. .NET writes only to /tmp
+    # (diagnostics IPC socket, temp files); nothing else needs to be writable (docker.md §3).
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Database__ApplyMigrationsOnStartup: "true"   # honoured only in Development (AD-12)
@@ -102,6 +110,8 @@ services:
       postgres: { condition: service_healthy }
       keycloak: { condition: service_healthy }
     healthcheck:
+      # Liveness on purpose (docker.md §3): compose waits for postgres/keycloak itself; readiness would mark the API
+      # unhealthy while the database is briefly unavailable, although the process is fine.
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health/live"]
       interval: 10s
       timeout: 5s
