@@ -12,7 +12,7 @@ FROM build AS tests-build
 RUN dotnet publish tests/Apm.AnsibleTooling.Tests/Apm.AnsibleTooling.Tests.csproj -c Release -p:NuGetAudit=false \
     -r linux-x64 --self-contained true -p:InvariantGlobalization=true -o /tests
 
-FROM python:3.13.18-slim AS base
+FROM python:3.15.1-slim AS base
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 DOTNET_EnableDiagnostics=0
 RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && rm -rf /var/lib/apt/lists/*
 COPY src/Apm.AnsibleTooling/requirements.txt /tmp/requirements.txt
