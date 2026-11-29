@@ -9,7 +9,7 @@ export interface ModuleImportResult {
   ansibleCore: string;
 
   /**
-   * Number of modules imported or refreshed
+   * Number of modules in the configuration that were imported or refreshed (modules disabled because they are no longer configured are not counted)
    */
   imported: number;
 }

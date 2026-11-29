@@ -10,7 +10,7 @@ export interface ModuleDefinition {
    * Options shown at the top of the form
    */
   basicOptions: Array<string>;
-  constraints?: ModuleConstraints;
+  constraints: ModuleConstraints;
 
   /**
    * Options always rejected by the backend. They are NOT included in `options`.
@@ -21,5 +21,9 @@ export interface ModuleDefinition {
   options: {
 [key: string]: ModuleOption;
 };
+
+  /**
+   * May contain Ansible markup, e.g. I(dnf)
+   */
   shortDescription: string;
 }

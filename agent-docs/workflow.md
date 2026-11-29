@@ -39,7 +39,7 @@ stateDiagram-v2
 | discard | version author or Admin | Draft; version number > 1; playbook not archived | version row and its children deleted | `version.draft_deleted` |
 | submit | version author | Draft; level 1 ok; `ValidationState = Passed` for the current YAML; ≥1 task; ≥1 target group; no archived target group; playbook not archived | status `InReview`, `generated_yaml` frozen, `submitted_at` | `version.submitted` (details: hash) |
 | approve | Reviewer ≠ version author | InReview | review row; status `Approved` | `version.approved` |
-| reject | Reviewer ≠ version author | InReview; non-blank comment | review row; status `Rejected` | `version.rejected` (details: comment length, not text) |
+| reject | Reviewer ≠ version author | InReview; non-blank comment | review row; status `Rejected` | `version.rejected` (details: `reviewId`; the comment text is never copied into the audit log) |
 
 Not allowed (by design): editing or deleting any non-Draft version; changing a review; re-opening a Rejected version (create a new Draft instead); deleting version 1 (archive the playbook instead); a second review.
 
@@ -102,6 +102,7 @@ Notes:
 - Host groups are selected per version (1..10, union in `hosts:`). An Admin can archive a group: it can no longer be **added** to a Draft; versions that already use it keep it. A Draft that still targets an archived group cannot be submitted until the author removes it. Creating a Draft skips archived groups of the source version.
 - A disabled module cannot be used in Drafts (level-1 error); submitted versions that use it are unaffected.
 - Re-importing modules after an Ansible upgrade can make existing Drafts invalid (renamed/removed options) – authors fix them; frozen versions are unaffected.
+- A module removed from `modules.json` is not deleted: the next import disables it ([ansible-integration.md §3.3](ansible-integration.md#33-import-pipeline-post-apiv1modulesimport-admin)), with the same effect as disabling it by hand.
 
 ## 6. Validation in the workflow
 
@@ -127,9 +128,9 @@ Append-only; written in the same transaction as the change. `actor_id` = current
 | `version.approved` | version / id | `{reviewId}` |
 | `version.rejected` | version / id | `{reviewId}` |
 | `version.downloaded` | version / id | `{}` (Approved versions only) |
-| `host_group.created` / `updated` / `archived` | host_group / id | `{name}` (updating or archiving an archived group → 409 `host_group_archived`) |
-| `module.imported` | module / `*` | `{imported, ansibleCore}` (only on success – a failed import changes nothing and writes no event) |
-| `module.enabled` / `module.disabled` | module / fqcn | `{}` |
+| `host_group.created` / `updated` / `archived` | host_group / id | `{name}` (updating or archiving an archived group → 409 `host_group_archived`). Development seeding writes one `host_group.created` per group it inserts, with `actor_id = NULL` ([database.md §9](database.md#9-seed-data)). |
+| `module.imported` | module / `*` | `{imported, ansibleCore}` (only on success – a failed import changes nothing and writes no event). An import started by Development seeding has `actor_id = NULL`. |
+| `module.enabled` / `module.disabled` | module / fqcn | `{}`. Written by a PATCH that changes `isEnabled` (a PATCH with the current value writes nothing), and `module.disabled` also by an import for each enabled module that is no longer in `modules.json`. |
 
 `playbook_id` and `version_id` columns are filled whenever the event concerns a playbook/version, so the history of one playbook is a single indexed query.
 

@@ -3,6 +3,7 @@
 
 
 /**
+ * Always present in ModuleDefinition; `{}` when the module has none.
  * Rules between options, copied from the module's argument_spec (ansible-doc does not expose them).
  * Enforced by level-1 validation; the form may use them for hints. All lists use canonical option names.
  */

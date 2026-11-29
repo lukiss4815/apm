@@ -61,6 +61,7 @@ paths:
     get:
       tags: [Modules]
       summary: Module catalog (enabled modules; Admin may include disabled)
+      description: Sorted by `fqcn` ascending.
       operationId: listModules
       parameters:
         - name: search
@@ -98,6 +99,9 @@ paths:
     get:
       tags: [Modules]
       summary: Full module definition – the schema used to build the task form
+      description: |
+        Also returns a disabled module (200 with `isEnabled: false`) for every role, because Drafts and
+        submitted versions that use it must still render. 404 only when no module with this FQCN exists.
       operationId: getModule
       responses:
         '200':
@@ -144,6 +148,7 @@ paths:
     patch:
       tags: [Modules]
       summary: Enable or disable a module (Admin)
+      description: Sending the current value changes nothing and writes no audit event.
       operationId: updateModuleSettings
       requestBody:
         required: true
@@ -167,10 +172,13 @@ paths:
       tags: [Modules]
       summary: Import or refresh module definitions from ansible-doc (Admin)
       description: |
-        Synchronous and all-or-nothing. The module list, basicOptions, deniedOptions and constraints come
-        from backend configuration (backend/config/modules.json); the request body is empty.
-        409 `module_import_failed` when the configuration does not match the installed Ansible (a module
-        or option is missing); the catalog is then unchanged.
+        Synchronous and all-or-nothing; concurrent imports run one after the other. The module list,
+        basicOptions, deniedOptions and constraints come from backend configuration
+        (backend/config/modules.json); the request body is empty. Modules that are in the catalog but no
+        longer in the configuration are disabled, not deleted; `imported` counts the configured modules.
+        409 `module_import_failed` when the configuration is missing, empty, unparsable or invalid, or does
+        not match the installed Ansible (its `ansibleCore` differs from the tooling's version, or a module
+        or option is missing); the catalog is then unchanged. Details: agent-docs/ansible-integration.md §3.3.
       operationId: importModules
       responses:
         '200':
@@ -189,6 +197,7 @@ paths:
     get:
       tags: [HostGroups]
       summary: Host groups (names of Ansible inventory groups) available as playbook targets
+      description: Sorted by `name` ascending. This list is the only way to read host groups (there is no GET per group).
       operationId: listHostGroups
       parameters:
         - name: includeArchived
@@ -204,8 +213,8 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/HostGroup' }
               example:
-                - { id: 00000000-0000-0000-0000-0000000000f1, name: web, description: Web servers, isArchived: false, allowedActions: [] }
                 - { id: 00000000-0000-0000-0000-0000000000f2, name: database, description: Database servers, isArchived: false, allowedActions: [] }
+                - { id: 00000000-0000-0000-0000-0000000000f1, name: web, description: Web servers, isArchived: false, allowedActions: [] }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
@@ -791,7 +800,7 @@ components:
 
   headers:
     Location:
-      description: URL of the created resource; for a review, the URL of the reviewed version (reviews have no own GET endpoint)
+      description: URL of the created resource; for a review, the URL of the reviewed version (reviews have no own GET endpoint). For a host group, /api/v1/host-groups/{groupId}, which has no GET either (only PUT and DELETE) – read groups through listHostGroups.
       schema: { type: string }
 
   responses:
@@ -924,10 +933,10 @@ components:
 
     ModuleDefinition:
       type: object
-      required: [fqcn, shortDescription, ansibleVersion, isEnabled, basicOptions, deniedOptions, options]
+      required: [fqcn, shortDescription, ansibleVersion, isEnabled, basicOptions, deniedOptions, options, constraints]
       properties:
         fqcn: { type: string }
-        shortDescription: { type: string }
+        shortDescription: { type: string, description: 'May contain Ansible markup, e.g. I(dnf)' }
         ansibleVersion: { type: string }
         isEnabled: { type: boolean }
         basicOptions:
@@ -946,6 +955,7 @@ components:
     ModuleConstraints:
       type: object
       description: |
+        Always present in ModuleDefinition; `{}` when the module has none.
         Rules between options, copied from the module's argument_spec (ansible-doc does not expose them).
         Enforced by level-1 validation; the form may use them for hints. All lists use canonical option names.
       properties:
@@ -990,7 +1000,7 @@ components:
       type: object
       required: [imported, ansibleCore]
       properties:
-        imported: { type: integer, description: Number of modules imported or refreshed }
+        imported: { type: integer, description: Number of modules in the configuration that were imported or refreshed (modules disabled because they are no longer configured are not counted) }
         ansibleCore: { type: string, description: ansible-core version reported by the tooling service }
 
     # --- host groups
@@ -1023,6 +1033,7 @@ components:
 
     HostGroupUpdate:
       type: object
+      description: Only the description can change. Unknown properties (including `name`) are ignored.
       properties:
         description: { type: string, maxLength: 500, nullable: true }
 

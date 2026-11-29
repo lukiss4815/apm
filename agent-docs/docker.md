@@ -167,6 +167,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Database__ApplyMigrationsOnStartup: "true"   # honoured only in Development (AD-12)
+      Database__SeedDataOnStartup: "true"          # honoured only in Development (AD-12, database.md §9)
       ConnectionStrings__Apm: Host=postgres;Port=5432;Database=apm;Username=apm;Password=${APM_DB_PASSWORD:?}
       Auth__Issuer: http://localhost:8080/realms/apm
       Auth__MetadataAddress: http://keycloak:8080/realms/apm/.well-known/openid-configuration
@@ -251,7 +252,7 @@ KC_DEV_USERS_PASSWORD=dev
   (Tested: passwords containing quotes are handled; user `apm` can create tables in `apm`.) Changing this script has no effect on an existing volume – reset (§7).
 
 - **APM schema:** in this Development setup the API applies pending EF Core migrations on startup (`ASPNETCORE_ENVIRONMENT=Development` + `Database__ApplyMigrationsOnStartup=true`, AD-12), before it reports ready. Outside Development the flag is ignored and migrations are a deliberate deployment step (EF migration bundle, see `database.md` §7).
-- **APM initial data:** required seed data is initialized according to `database.md`. The initial module catalog is imported from `backend/config/modules.json` only when the catalog is empty. This is a one-time bootstrap operation, not an automatic overwrite mechanism.
+- **APM initial data:** with `Database__SeedDataOnStartup=true` (Development only, AD-12) the API seeds according to `database.md` §9: the host groups `web`, `database`, `monitoring` synchronously after migrations; then, in the background, the initial module catalog from `backend/config/modules.json` – only when the catalog is empty, retried up to 6 times 10 s apart while `ansible-tooling` is still starting. A failed import is logged and does not stop the API. This is a one-time bootstrap operation, not an automatic overwrite mechanism.
 - **Keycloak** imports `realm-apm.json` on the first start; an existing realm is skipped (changes made in the admin console persist in the `keycloak` database until a reset).
 - **Modules:** after the initial catalog import, an Admin uses *Import modules* for subsequent deliberate refreshes. The API must not overwrite the catalog on every startup.
 
@@ -324,7 +325,7 @@ The API image must not include Ansible, Ansible Lint or CliWrap-based process ex
 
 ### 7.1 Database migrations
 
-Nothing to do in the normal flow: `docker compose up -d --build` starts the API, which applies pending migrations (AD-12) and then runs the idempotent development seeding (host groups; module import if the catalog is empty and the tooling service is reachable).
+Nothing to do in the normal flow: `docker compose up -d --build` starts the API, which applies pending migrations (AD-12) and then runs the idempotent development seeding (host groups; then, in the background, the module import if the catalog is empty, with bounded retries while the tooling service starts – `database.md` §9).
 
 Optional – applying or creating migrations from the host (needs the .NET 10 SDK; `dotnet-ef` is pinned in `backend/.config/dotnet-tools.json`, install it once with `dotnet tool restore` in `backend/`). The container connection string uses `Host=postgres`, which the host cannot resolve, so pass a host connection string:
 

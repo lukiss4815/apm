@@ -58,8 +58,13 @@ If documentation is contradictory or a criterion cannot be met, stop and describ
      - unknown route → 404 `not_found`, wrong method → 405 `method_not_allowed`, wrong `Content-Type` → 415 `unsupported_media_type` (api.md §6.1).
 
 ### B2 – Host groups and module catalog
-- **Read:** ansible-integration.md §2–4.1, §7, api.md, workflow.md §4–5, reference/modules.json.
-- **Deliver:** host group endpoints; tooling `POST /v1/module-docs`; import endpoint with normalization; modules list/detail/settings; development seeding; audit events for these actions.
+- **Read:** ansible-integration.md §2–4.1, §7, api.md, workflow.md §4–5 and §7, database.md §3 and §9, docker.md §5–6, reference/modules.json, reference/openapi.yaml (paths `/host-groups`, `/modules` and the schemas they use).
+- **Deliver:** host group endpoints; tooling `POST /v1/module-docs`; import endpoint with normalization; modules list/detail/settings; development seeding behind `Database__SeedDataOnStartup` (AD-12); audit events for these actions.
+- **Verification approach:**
+  - A recorded fixture of the real `ansible-doc` 2.22.0 output for the 21 modules – the `doc` objects only, i.e. exactly the `docs` part of a `/v1/module-docs` response – is committed with the tests and regenerated from the tooling image when the pins change.
+  - `Apm.Api.IntegrationTests` replace the tooling client with a stub that serves the fixture (and can simulate `missing`, another `ansibleCore`, 500, 504 and an unreachable service). Acceptance criteria 1–4 run against it.
+  - `POST /v1/module-docs` is tested for real in `Apm.AnsibleTooling.Tests` (inside the tooling image): the 21 modules return their `doc` objects, an unknown module is reported in `missing`, an invalid FQCN → 400 before any process starts, the output is parsed untruncated.
+  - One manual compose check: `POST /api/v1/modules/import` as `admin` against the real tooling container returns `imported: 21`, `ansibleCore: "2.22.0"`.
 - **Acceptance:**
   1. Import returns `imported: 21`, `ansibleCore: "2.22.0"`; a second import keeps `is_enabled` values.
   2. `GET /modules/ansible.builtin.file` → option `state` has `choices` (list) and `choiceDescriptions`; `GET /modules/ansible.builtin.command` has no `free_form`; `GET /modules/ansible.builtin.copy` has `constraints`.
