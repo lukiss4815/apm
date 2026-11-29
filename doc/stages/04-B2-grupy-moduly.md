@@ -26,8 +26,8 @@ Wspólna lista: [WORKFLOW §3](../WORKFLOW.md#3-lista-przed-każdym-etapem). Dod
 Implement stage B2 – Host groups and module catalog of APM.
 
 Read first: AGENTS.md, agent-docs/implementation-stages.md (stage B2), and: ansible-integration.md
-§2, §3, §4.1 and §7, api.md (all), workflow.md §4, §5 and §7, reference/modules.json,
-reference/openapi.yaml (paths /host-groups and /modules), database.md §9.
+§2, §3, §4.1 and §7, api.md (all), workflow.md §4, §5 and §7, database.md §3 and §9, docker.md §5–6,
+reference/modules.json, reference/openapi.yaml (paths /host-groups and /modules and the schemas they use).
 
 Scope: only B2. Operations: listHostGroups, createHostGroup, updateHostGroup, archiveHostGroup,
 listModules, getModule, updateModuleSettings, importModules – exactly as in openapi.yaml.
@@ -43,8 +43,17 @@ Pay special attention to:
 - is_enabled survives re-import. The API reads modules.json from Modules:ConfigPath.
 - Host group names immutable; 'all', 'ungrouped', 'localhost' rejected; archived group update/archive
   → 409 host_group_archived; allowedActions on HostGroup.
-- Development seeding: groups web, database, monitoring; module import only if the catalog is empty
-  and tooling is reachable (failure logged, not fatal); seeding is idempotent.
+- Development seeding only when Development AND Database__SeedDataOnStartup=true (AD-12, database.md §9);
+  set Database__SeedDataOnStartup: "true" for the api service in docker-compose.yml as part of B2; the
+  integration-test host leaves it off. Host groups web ("Web servers"), database ("Database servers"),
+  monitoring ("Monitoring servers") synchronously after migrations, only missing names inserted,
+  host_group.created per inserted group with actor_id NULL. Module import in the background through
+  the same import use case, only if the catalog is empty, at most 6 attempts 10 s apart while tooling
+  starts; failure logged, not fatal; module.imported with actor_id NULL. Idempotent across restarts.
+- Verification (implementation-stages.md B2): a recorded ansible-doc 2.22.0 fixture (doc objects only)
+  committed with the tests; API integration tests use a stub tooling client serving it; the real
+  POST /v1/module-docs is tested in Apm.AnsibleTooling.Tests inside the tooling image; plus the manual
+  compose import below.
 
 Work like this: plan first, implement, then verify every B2 acceptance criterion by running it
 (the real import against the compose tooling container must return imported: 21). Report PASS/FAIL
@@ -100,7 +109,7 @@ Invoke-Apm admin  /api/v1/host-groups POST @{ name = 'all' }                  # 
 Invoke-Apm admin  /api/v1/host-groups POST @{ name = 'web' }                  # 409 host_group_name_taken
 docker compose restart api; Start-Sleep 15
 (Invoke-Apm admin /api/v1/host-groups).name                                   # web, database, monitoring – bez duplikatów
-docker compose exec postgres psql -U apm -d apm -c "select action, created_at from audit_events order by created_at desc limit 5"
+docker compose exec postgres psql -U apm -d apm -c "select action, occurred_at from audit_events order by occurred_at desc limit 5"
 ```
 
 ## Wynik (wypełnij przed scaleniem)
