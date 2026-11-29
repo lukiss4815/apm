@@ -1,10 +1,13 @@
 using Apm.Application.Interfaces;
 using Apm.Infrastructure.HealthChecks;
+using Apm.Infrastructure.Modules;
 using Apm.Infrastructure.Persistence;
 using Apm.Infrastructure.Persistence.Repositories;
+using Apm.Infrastructure.Tooling;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Apm.Infrastructure;
@@ -31,10 +34,40 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>((sp, options) => ConfigureDbContext(options, sp.GetRequiredService<NpgsqlDataSource>()));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IHostGroupRepository, HostGroupRepository>();
+        services.AddScoped<IModuleRepository, ModuleRepository>();
+        services.AddScoped<IAuditLog, AuditLog>();
+        services.AddScoped<IModuleCatalogConfigSource, ModuleCatalogConfigSource>();
+
+        AddTooling(services);
 
         services.AddSingleton<DatabaseHealthCheck>();
 
         return services;
+    }
+
+    private static void AddTooling(IServiceCollection services)
+    {
+        // Validated by the startup validator (Program.cs) before the database is touched.
+        services.AddOptions<ToolingOptions>()
+            .Configure<IConfiguration>((options, configuration) =>
+            {
+                var section = configuration.GetSection(ToolingOptions.SectionName);
+                options.BaseUrl = section["BaseUrl"];
+                if (section["TimeoutSeconds"] is { } timeout)
+                {
+                    options.TimeoutSeconds = int.TryParse(timeout, out var seconds) ? seconds : 0;
+                }
+            })
+            .Validate(options => options.Validate() is null, "Invalid Tooling settings: Tooling:BaseUrl must be an absolute http(s) URL and Tooling:TimeoutSeconds a positive number.")
+            .ValidateOnStart();
+
+        services.AddHttpClient<IAnsibleTooling, AnsibleToolingClient>(AnsibleToolingClient.HttpClientName, (sp, client) =>
+        {
+            var options = sp.GetRequiredService<IOptions<ToolingOptions>>().Value;
+            client.BaseAddress = new Uri(options.BaseUrl!.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+        });
     }
 
     internal static void ConfigureDbContext(DbContextOptionsBuilder options, NpgsqlDataSource dataSource)

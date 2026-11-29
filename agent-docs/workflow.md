@@ -128,7 +128,7 @@ Append-only; written in the same transaction as the change. `actor_id` = current
 | `version.approved` | version / id | `{reviewId}` |
 | `version.rejected` | version / id | `{reviewId}` |
 | `version.downloaded` | version / id | `{}` (Approved versions only) |
-| `host_group.created` / `updated` / `archived` | host_group / id | `{name}` (updating or archiving an archived group → 409 `host_group_archived`). Development seeding writes one `host_group.created` per group it inserts, with `actor_id = NULL` ([database.md §9](database.md#9-seed-data)). |
+| `host_group.created` / `updated` / `archived` | host_group / id | `{name}` (updating or archiving an archived group → 409 `host_group_archived`; an update with the current description writes nothing and no event). Development seeding writes one `host_group.created` per group it inserts, with `actor_id = NULL` ([database.md §9](database.md#9-seed-data)). |
 | `module.imported` | module / `*` | `{imported, ansibleCore}` (only on success – a failed import changes nothing and writes no event). An import started by Development seeding has `actor_id = NULL`. |
 | `module.enabled` / `module.disabled` | module / fqcn | `{}`. Written by a PATCH that changes `isEnabled` (a PATCH with the current value writes nothing), and `module.disabled` also by an import for each enabled module that is no longer in `modules.json`. |
 

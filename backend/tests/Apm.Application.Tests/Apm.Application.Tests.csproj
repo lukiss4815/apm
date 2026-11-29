@@ -2,4 +2,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Apm.Application\Apm.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Recorded ansible-doc 2.22.0 docs (backend/tests/Fixtures/README.md). -->
+    <None Include="..\Fixtures\ansible-doc-2.22.0.docs.json" Link="Fixtures\ansible-doc-2.22.0.docs.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

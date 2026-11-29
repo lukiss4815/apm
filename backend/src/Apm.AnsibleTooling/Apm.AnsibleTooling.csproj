@@ -9,4 +9,7 @@
   <ItemGroup>
     <PackageReference Include="CliWrap" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Apm.AnsibleTooling.Tests" />
+  </ItemGroup>
 </Project>

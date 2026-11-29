@@ -34,7 +34,7 @@ All endpoints require a bearer token ([authentication.md](authentication.md)). "
 | POST   | `/modules/import`                   | importModules        | Admin                  | Synchronous import from ansible-doc ([ansible-integration.md §3.3](ansible-integration.md#33-import-pipeline-post-apiv1modulesimport-admin)) |
 | GET    | `/host-groups`                      | listHostGroups       | any                    | `includeArchived`. Sorted by `name` ascending.                                      |
 | POST   | `/host-groups`                      | createHostGroup      | Admin                  | Name immutable afterwards                                                           |
-| PUT    | `/host-groups/{groupId}`            | updateHostGroup      | Admin                  | Description only                                                                    |
+| PUT    | `/host-groups/{groupId}`            | updateHostGroup      | Admin                  | Description only. Sending the current description changes nothing and writes no audit event. |
 | DELETE | `/host-groups/{groupId}`            | archiveHostGroup     | Admin                  | Archive                                                                             |
 | GET    | `/playbooks`                        | listPlaybooks        | any                    | Paged; `search`, `status`, `includeArchived`, `sort`                                |
 | POST   | `/playbooks`                        | createPlaybook       | Author                 | Creates the playbook **and** version 1 (Draft)                                      |
