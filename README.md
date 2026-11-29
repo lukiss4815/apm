@@ -26,7 +26,7 @@ Docker Compose, GitHub Actions.
 
 ```powershell
 Copy-Item .env.example .env   # uzupełnij hasła
-docker compose up -d --build
+docker compose up -d --build --force-recreate
 docker compose ps             # wszystko (healthy)
 ```
 

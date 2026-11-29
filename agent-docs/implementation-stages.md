@@ -72,8 +72,8 @@ If documentation is contradictory or a criterion cannot be met, stop and describ
   4. Non-Admin → 403 on create group / import / patch module; group named `all` → 400; duplicate → 409 `host_group_name_taken`.
 
 ### B3 – Playbooks, drafts, YAML
-- **Read:** workflow.md, ansible-integration.md §4–5, api.md, database.md §6, reference/examples/.
-- **Deliver:** playbook endpoints (create with v1, list with paging/filter/sort, get, update, archive); versions list; create Draft (copy rules); save Draft (level 1, full replace, `rowVersion`); preview; download; generator with line map; `allowedActions` for playbooks and versions (Edit/Delete/Download at this stage).
+- **Read:** workflow.md, ansible-integration.md §4–5, api.md, database.md §6, backend-architecture.md §17, reference/examples/.
+- **Deliver:** playbook endpoints (create with v1, list with paging/filter/sort, get, update, archive); versions list; create Draft (copy rules); save Draft (level 1, full replace, `rowVersion`); preview; download; generator with line map; `allowedActions` for playbooks and versions (Edit/Delete/Download at this stage). Also two items carried over from B1/B2 (`doc/PROGRESS.md` #10, #15): database trigger errors (SQLSTATE `23514`) raised by the new write endpoints are mapped to HTTP 409 with the closest code and logged at warning level (architecture.md §2.2); level-1 validation rejects denied options at every nesting level (`suboptions`), not only top-level options – the import removes `deniedOptions` only from top-level options.
 - **Acceptance:**
   1. Golden test: generator output equals `reference/examples/install-nginx.yml` byte by byte.
   2. Level-1 tests: each row of ansible-integration.md §4.3 has a test asserting the error key.
@@ -81,6 +81,7 @@ If documentation is contradictory or a criterion cannot be met, stop and describ
   4. Reordering tasks (swap positions) saves without constraint errors.
   5. Create Draft when one exists → 409 `draft_already_exists`; archived groups are not copied.
   6. Download: correct `Content-Disposition` filename and `X-Content-Sha256`.
+  7. A forced trigger violation (SQLSTATE `23514`) in a write endpoint returns 409 ProblemDetails, not 500 (test); a denied option inside `suboptions` gives a level-1 error with its full key (unit test with a synthetic definition).
 
 ### B4 – Validation and submit
 - **Read:** ansible-integration.md §6–8, workflow.md §2 and §6, api.md §9.

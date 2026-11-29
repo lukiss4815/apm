@@ -134,7 +134,7 @@ agent udowodnił kryterium 3 inną drogą z kontenera `api`; zapisz to w „Wyni
 ## Wynik (wypełnij przed scaleniem)
 
 - **Sesje:** 1 (Opus 5.5, high effort); prompty #3–#7 w dzienniku promptów sprawozdania
-- **PR:** numer w doc/PROGRESS.md
+- **PR:** #1
 - **Data scalenia:** 2026-11-28
 - **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** dodany backend/.dockerignore (opisany w docker.md); zakresy SAML celowo poza domyślnymi (authentication.md §2); po /code-review: healthcheck Postgresa przez TCP, healthcheck Keycloaka po statusie HTTP 200 (docker.md §3), /health/ready zwraca 503 przy błędnym connection stringu, walidacja Tooling:ProcessTimeoutSeconds > 0; bit wykonywalności 01-init.sh
 - **Weryfikacja ręczna – co sprawdziłem i wynik:** docker compose ps – 4× healthy; token author (iss, aud apm-api, rola Author); token reviewer tylko Reviewer; tooling /health 2.22.0 / 26.11.0 z kontenera api; brak internetu w tooling; /health/ready 200; dotnet build 0 ostrzeżeń + testy zielone; konsola Keycloak – 5 użytkowników

@@ -15,3 +15,4 @@ Rzeczy świadomie odłożone. Nie trafiają do etapów, dopóki nie zapadnie dec
 | 9 | Snapshot inventory | Gdyby APM miał dokumentować infrastrukturę: import inventory i zapis składu grup przy wysłaniu do recenzji. | D-09 |
 | 10 | Wiele playów, role, `include`/`import`, zmienne | Rozszerzenia edytora poza MVP. | `project-overview.md` |
 | 11 | Wdrożenie produkcyjne | TLS, `kc.sh start` ze stałym hostem, sekrety, paczka migracji, kopie zapasowe (`deployment.md`). | `docker.md` §9 |
+| 12 | Obraz tooling dla arm64 | Obraz tooling jest budowany na sztywno dla `linux-x64` (`-r linux-x64` w `tooling.Dockerfile`) – brak wsparcia arm64 / Apple Silicon. | `PROGRESS.md` #5 (B0), audyt 2026-11-29 |

@@ -55,7 +55,7 @@ All endpoints require a bearer token ([authentication.md](authentication.md)). "
 | GET    | `/reviews/pending`                  | listPendingReviews   | Reviewer               | Oldest first, own versions excluded                                                 |
 | GET    | `/audit-events`                     | listAuditEvents      | any (filtered)         | Non-Admin must pass `playbookId`                                                    |
 
-Implementation: ASP.NET Core Controllers. Use one controller class per resource (e.g. `PlaybooksController`, `VersionsController`) under the `/api/v1` route prefix. Apply `[ApiController]` and `[Authorize]` at the controller level, with authorization policies or role requirements applied where needed. Action methods use normal C# names (`GetVersion`); the contract's `operationId` is set as the **endpoint name**, which `Microsoft.AspNetCore.OpenApi` emits as `operationId`: `[HttpGet("{versionId:guid}", Name = "getVersion")]` (or `[EndpointName("getVersion")]`). The method name alone does not produce an `operationId`. Verify the result in `/openapi/v1.json`. Path ids use the `:guid` route constraint.
+Implementation: ASP.NET Core Controllers. Use one controller class per resource (e.g. `PlaybooksController`, `VersionsController`) under the `/api/v1` route prefix. Apply `[ApiController]` and `[Authorize]` at the controller level, with authorization policies or role requirements applied where needed. Action methods use normal C# names (`GetVersion`); the contract's `operationId` is set as the **endpoint name**, which `Microsoft.AspNetCore.OpenApi` emits as `operationId`: `[HttpGet("{versionId:guid}", Name = "getVersion")]` (or `[EndpointName("getVersion")]`). The method name alone does not produce an `operationId`. Until stage B6 the API has no generated document (`/openapi/v1.json`, §10); the endpoint names are checked from the endpoint metadata by `EndpointNameTests` in `Apm.Api.IntegrationTests` (one row per implemented operation – method, route, operationId – and all endpoint names unique); every stage that adds endpoints adds its rows. Path ids use the `:guid` route constraint.
 
 ## 3. Order of checks (determines which error wins)
 
@@ -69,6 +69,8 @@ Implementation: ASP.NET Core Controllers. Use one controller class per resource 
 7. **409** – conflicts that depend on the validated content: on submit, `validation_required` and `host_group_archived`.
 
 All authenticated users can read all playbooks in the MVP, so "not visible" never applies: 404 means "does not exist". A malformed path id (not a UUID, or an FQCN that does not match the pattern) is also 404 – the route does not match – not 400. Invalid **query** values (`pageSize=500`, unknown `sort`, bad date) are 400 (step 2).
+
+Step 1 applies to routes that exist: a path that matches no route is 404 `not_found` with or without a token (B1 decision – there is no global fallback authorization policy, so an unmatched request never reaches the 401 handler).
 
 ## 4. Request/response notes per area
 
@@ -135,9 +137,9 @@ Every error response is RFC 7807 ProblemDetails with a mandatory `code` (and a `
 | `host_group_name_taken`          | 409           | Duplicate host group name (archived groups included) – also when a concurrent create loses the race (SQLSTATE `23505` on `host_groups_name_uq`)             |
 | `rate_limited`                   | 429           | Rate limit exceeded (`Retry-After` header)                                                                                                                  |
 | `payload_too_large`              | 413           | Body over the limit                                                                                                                                         |
-| `module_import_failed`           | 409           | Module import rejected, nothing changed: `modules.json` is missing, empty, unparsable or invalid (bad or duplicate FQCN), or does not match the installed Ansible (`ansibleCore` differs, missing module or option), or a unique violation still occurred during the import ([ansible-integration.md §3.3](ansible-integration.md#33-import-pipeline-post-apiv1modulesimport-admin)) |
-| `ansible_service_unavailable`    | 503           | Tooling service down, overloaded or failed (`Retry-After` header)                                                                                           |
-| `ansible_service_timeout`        | 503           | Tooling did not finish in time                                                                                                                              |
+| `module_import_failed`           | 409           | Module import rejected, nothing changed: `modules.json` is missing, unreadable, empty, unparsable or invalid (any pre-check of [ansible-integration.md §3.3](ansible-integration.md#33-import-pipeline-post-apiv1modulesimport-admin) step 1: `ansibleCore` not set, `modules` empty or over 100 entries, bad or duplicate FQCN, blank or repeated option names, an option both basic and denied, malformed `constraints`), or does not match the installed Ansible (`ansibleCore` differs, missing module or option), or a unique violation still occurred during the import ([ansible-integration.md §3.3](ansible-integration.md#33-import-pipeline-post-apiv1modulesimport-admin)) |
+| `ansible_service_unavailable`    | 503           | Tooling service down, overloaded or failed (`Retry-After: 10`)                                                                                              |
+| `ansible_service_timeout`        | 503           | Tooling did not finish in time (`Retry-After: 10`)                                                                                                          |
 | `internal_error`                 | 500           | Unhandled exception (details only in logs)                                                                                                                  |
 
 Rules:
@@ -160,7 +162,7 @@ The contract requires `code` and `traceId` on **every** error. Several framework
 | Unhandled exception (500) | Developer page / empty | `UseExceptionHandler` + `AddProblemDetails` → `internal_error` |
 | Any of the above | – | `AddProblemDetails(o => o.CustomizeProblemDetails = …)` adds `traceId` (`Activity.Current?.Id ?? HttpContext.TraceIdentifier`) |
 
-The Prism mock returns its own 401 when the `Authorization` header is missing; only the mock does that. Its body is an example generated from the `ProblemDetails` schema with placeholder values (observed with Prism 5.15.10: `"code": "validation_failed"`), so the frontend must not rely on `code` in mock 401 responses.
+The Prism mock returns its own 401 when the `Authorization` header is missing; only the mock does that. Its body is an example generated from the `ProblemDetails` schema with placeholder values (observed with Prism 5.15.10: `"code": "validation_failed"`), so the frontend must not rely on `code` in mock 401 responses. Likewise, a request that violates the contract (wrong JSON type, missing required field, invalid query value) is answered by Prism itself: with the operation's documented **400**, but the body is a placeholder generated from the schema (observed with Prism 5.15.10: `"status": 0`, `"errors": {"property1": ["string"], …}`); an operation that documents no 400 gets Prism's own **422** instead. Only the real backend produces meaningful `errors` keys, so error-key mapping is tested against the backend or with unit-test fixtures, not against the mock.
 
 ## 7. Paging, filtering, sorting
 
@@ -188,20 +190,21 @@ The Prism mock returns its own 401 when the `Authorization` header is missing; o
 | Validation rate | 10 requests per minute per user (fixed window) → 429 |
 | Preview rate | 120 requests per minute per user (sliding window) → 429 |
 | Tooling timeouts | per process 30 s; API → tooling HTTP timeout 75 s |
+| `Retry-After` of the tooling errors | 10 s for both 503 codes (`ansible_service_unavailable`, `ansible_service_timeout`); the contract does not fix the value, the client shows it |
 
 Use the built-in ASP.NET Core rate limiter (`AddRateLimiter`, partitioned by the user's `sub`).
 
 ## 10. OpenAPI and contract checks
 
-- **Reference contract:** `agent-docs/reference/openapi.yaml`. Every API change starts by editing this file in the same PR. Keep examples valid against their schemas.
+- **Reference contract:** `agent-docs/reference/openapi.yaml`. Every API change starts by editing this file in a **separate documentation PR that is merged before the stage** (§11, `doc/WORKFLOW.md` G4); a stage PR never changes `agent-docs/reference/`. Keep examples valid against their schemas.
 - **Nullable references:** fields like `review`, `condition`, `latestApprovedVersion` use `type: object` + `allOf: [$ref]` + `nullable: true` (OpenAPI 3.0 ignores `nullable` without a sibling `type`). This is the common OpenAPI 3.0 convention; ng-openapi-gen generates `T | null` for it. Every nullable property of a response schema is listed in `required` (present, possibly `null`), matching §1.
-- **Generated document:** the API exposes `/openapi/v1.json` in Development via `Microsoft.AspNetCore.OpenApi`, configured with `options.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_0` (.NET 10 defaults to 3.1). Endpoint names, tags, status codes and schemas should match the reference.
-- **CI check:** generate the document at build time (`Microsoft.Extensions.ApiDescription.Server`) and run `oasdiff breaking agent-docs/reference/openapi.yaml <generated.json>`. Breaking differences (missing endpoint, removed required property, changed type) fail the build. If a finding is a false positive, document it next to the CI step.
+- **Generated document (stage B6 – not implemented before):** the API will expose `/openapi/v1.json` in Development via `Microsoft.AspNetCore.OpenApi`, configured with `options.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_0` (.NET 10 defaults to 3.1). Endpoint names, tags, status codes and schemas should match the reference. Until B6, operationIds are checked by `EndpointNameTests` (§2).
+- **CI check (B6):** generate the document at build time (`Microsoft.Extensions.ApiDescription.Server`) and run `oasdiff breaking agent-docs/reference/openapi.yaml <generated.json>`. Breaking differences (missing endpoint, removed required property, changed type) fail the build. If a finding is a false positive, document it next to the CI step.
 - **Frontend client:** `ng-openapi-gen` generates the Angular client from the reference file (never from the running backend).
 - **Mock:** `npx @stoplight/prism-cli@5.15.10 mock agent-docs/reference/openapi.yaml -p 4010 --multiprocess=false` (5.15.x crashes in multiprocess mode) serves the examples; it requires an `Authorization` header (any value) and returns 401 without it.
 
 ## 11. Changing the contract
-1. Edit `reference/openapi.yaml` (+ this file if a convention changes).
-2. Validate it (`openapi-spec-validator` or Spectral) and regenerate the Angular client.
-3. Implement backend changes; the contract check must pass.
-4. Mention the change in the PR description under "API changes".
+1. In a separate documentation branch and PR (`doc/WORKFLOW.md` G4): edit `reference/openapi.yaml` (+ this file if a convention changes).
+2. Validate it (`redocly lint`: 0 errors, no new warnings), regenerate the Angular client (`npm run api:generate`, committed in the same PR, AD-16) and describe the change under "API changes".
+3. Merge that PR **before** the stage that implements it starts; the stage PR never changes `agent-docs/reference/`.
+4. Implement the backend changes in the stage; the contract check (B6) must pass.

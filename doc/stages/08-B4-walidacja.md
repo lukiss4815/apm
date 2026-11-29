@@ -35,9 +35,18 @@ Work on the current branch feat/b4-validation-submit (check with `git branch --s
 
 Pay special attention to:
 - Tooling: per-request directory /work/<guid>/ with playbook.yml, inventory.ini (groups as empty
-  sections) and .ansible-lint; deleted in finally. CliWrap with argument lists only, timeout 30 s,
-  cancellation kills the whole process tree, environment exactly as in §7.2, output truncated to
-  256 KB and sanitized (no container paths), max 2 concurrent validations (10 s wait → 503).
+  sections) and .ansible-lint; deleted in finally. Reuse the existing ProcessRunner and
+  CappedOutputBuffer (Apm.AnsibleTooling/Processes, from B2) – do not write a second process runner.
+  CliWrap with argument lists only, timeout 30 s, cancellation kills the whole process tree, output
+  capped at 256 KB and sanitized (no container paths), max 2 concurrent validations (10 s wait → 503).
+- Open item #7 (doc/PROGRESS.md): the process environment is EXACTLY the variables of
+  ansible-integration.md §7.2 plus PATH; nothing inherited from the container (today ProcessRunner
+  only adds variables on top of the inherited environment – unset every other one). Test it.
+- Open item #16: a test that starts a long-running command WITH child processes, lets the timeout
+  fire and asserts that no process of the tree remains (also acceptance criterion 5).
+- Open item #17: request body limit of the tooling service ≤ 1 MB for POST /v1/validate (Kestrel
+  default is 30 MB) → 413 ProblemDetails. Defence in depth: the API never sends more (level 1
+  limits the generated YAML to 1 MB), so a tooling 413 is a bug and is handled like a tooling 400.
 - Exit codes: syntax-check 0 / 4, ansible-lint 0 / 2, anything else = tool failure. Parse SARIF, not
   the JSON severity. Map issues to taskPosition (1-based) and field via the line map.
 - Storage all-or-nothing per request (ansible-integration §6.3); tooling failure/timeout stores

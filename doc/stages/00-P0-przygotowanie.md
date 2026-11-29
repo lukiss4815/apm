@@ -88,9 +88,9 @@ fix. Do not install or change anything yourself.
 
 ## Wynik (wypełnij przed scaleniem)
 
-- **Sesje:** 
-- **PR:** #
-- **Data scalenia:** 
-- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** 
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
-- **Otwarte sprawy (→ `PROGRESS.md`):**
+- **Sesje:** kontrola środowiska promptem z tego pliku (liczba sesji nie została zapisana); uzupełnione z dziennika w audycie 2026-11-29
+- **PR:** – (commit startowy `1501c0c` bezpośrednio do `main`, jedyny taki)
+- **Data scalenia:** 2026-11-28
+- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** D-01, D-02 (nowe repo, dokumentacja v2 bez Entra ID); `.vscode/` i poprawiony plik etapu P0 trafiły do commitu startu B0
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** repo `lukiss4815/apm`, tag `contract-v1`, ruleset `protect-main`, tylko squash; VS Code + PowerShell 7.7 + Claude Code CLI; stary stack Dockera (projekt Compose `apm`) usunięty, porty wolne
+- **Otwarte sprawy (→ `PROGRESS.md`):** #1 (archiwizacja starego repo)
