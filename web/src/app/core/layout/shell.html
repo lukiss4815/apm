@@ -1,0 +1,30 @@
+<mat-toolbar class="toolbar">
+  <a class="brand" routerLink="/playbooks">APM</a>
+  <nav class="nav" aria-label="Main">
+    <a mat-button routerLink="/playbooks" routerLinkActive="active">Playbooks</a>
+    @if (currentUser.isReviewer()) {
+      <a mat-button routerLink="/reviews" routerLinkActive="active" data-testid="nav-reviews"
+        >Reviews</a
+      >
+    }
+    @if (currentUser.isAdmin()) {
+      <button mat-button [matMenuTriggerFor]="adminMenu" data-testid="nav-admin">Admin</button>
+      <mat-menu #adminMenu="matMenu">
+        <a mat-menu-item routerLink="/admin/host-groups">Host groups</a>
+        <a mat-menu-item routerLink="/admin/modules">Modules</a>
+        <a mat-menu-item routerLink="/admin/audit">Audit log</a>
+      </mat-menu>
+    }
+  </nav>
+  <span class="spacer"></span>
+  @if (currentUser.me(); as me) {
+    <span class="user" data-testid="user-name">{{ me.displayName }}</span>
+  }
+  <button mat-button (click)="logout()" data-testid="logout">
+    <mat-icon>logout</mat-icon>
+    Logout
+  </button>
+</mat-toolbar>
+<main class="content">
+  <router-outlet />
+</main>

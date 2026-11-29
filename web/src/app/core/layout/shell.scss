@@ -1,0 +1,30 @@
+.toolbar {
+  gap: 16px;
+}
+
+.brand {
+  color: inherit;
+  font: var(--mat-sys-title-large);
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  gap: 4px;
+}
+
+.active {
+  background-color: var(--mat-sys-secondary-container);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.user {
+  font: var(--mat-sys-body-large);
+}
+
+.content {
+  padding: 24px;
+}
