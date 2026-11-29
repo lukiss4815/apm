@@ -4,7 +4,7 @@
 (`WORKFLOW.md` §2): na starcie etapu (ten etap → ◐, poprzedni → ☑ z numerem PR i datą) oraz gdy
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
-> **Teraz:** audyt przed F1 · **Następny:** F1
+> **Teraz:** F1 – Web: logowanie i powłoka · **Następny:** B3
 > **Ostatnia aktualizacja:** 2026-11-29 (audyt, część 2)
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
@@ -20,7 +20,7 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 | 2 | B1 Persystencja i tożsamość | [02-B1](stages/02-B1-persystencja.md) | B0 | `feat/b1-persistence-identity` | ☑ | #3 | 2026-11-28 | poprzedzony #2 (D-11) |
 | 3 | F0 Narzędzia web | [03-F0](stages/03-F0-web-narzedzia.md) | B0 | `feat/f0-web-tooling` | ☑ | #5 | 2026-11-29 | poprzedzony #4 (poprawka mocka Prism) |
 | 4 | B2 Grupy hostów i katalog modułów | [04-B2](stages/04-B2-grupy-moduly.md) | B1 | `feat/b2-host-groups-modules` | ☑ | #7 | 2026-11-29 | poprzedzony #6 (D-12) |
-| 5 | F1 Web: logowanie i powłoka | [05-F1](stages/05-F1-web-auth.md) | F0, B1 | `feat/f1-web-auth-shell` | ☐ | | | |
+| 5 | F1 Web: logowanie i powłoka | [05-F1](stages/05-F1-web-auth.md) | F0, B1 | `feat/f1-web-auth-shell` | ◐| | | |
 | 6 | B3 Playbooki, szkice, YAML | [06-B3](stages/06-B3-playbooki-yaml.md) | B2 | `feat/b3-playbooks-drafts-yaml` | ☐ | | | |
 | 7 | F2 Web: listy i widoki playbooków | [07-F2](stages/07-F2-web-playbooki.md) | F1, B3 | `feat/f2-web-playbooks` | ☐ | | | |
 | 8 | B4 Walidacja i wysłanie do recenzji | [08-B4](stages/08-B4-walidacja.md) | B3 | `feat/b4-validation-submit` | ☐ | | | |
@@ -72,7 +72,7 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
-
+- 2026-11-29 – audyt po 4 etapach: PR #8 (D-13, contract-v1.3), PR #9 (CI: backend, web, tooling, config); start F1.
 - 2026-11-29 – Audyt, część 2 (gałąź `chore/audit-fixes-2`): CI – joby `tooling` (testy w obrazie, higiena, obraz API) i `config` (kopie, realm, compose), concurrency, timeouty, cache NuGet, SDK z `global.json`, lint `maxWarnings 0`, `npm audit`, NuGet Audit jawnie; Dependabot; obrazy przypięte do wersji patch (postgres 18.7, python 3.13.18, .NET 10.0.404/10.0.15); `api` read-only bez capabilities; realm: `offline_access` usunięty z `apm-web`, `apm-dev-cli` i domyślnych zakresów opcjonalnych realmu (`apm-mobile` → #22, M1); testy CORS, walidacji Tooling przy starcie, sondy wersji i `/health` tooling; sprawdzenie roli Admin w imporcie. Zamknięte #19, #20, #21. Po `/code-review`: URL w błędzie startu bez danych logowania i query, `TimeoutSeconds` 1–600, kontrola zgodności przypiętych wersji (`check-pins.mjs`) + Dependabot `dotnet-sdk`, `rollForward: latestFeature`, NuGet Audit od `moderate` (NU1900 ostrzeżeniem, w Dockerfile wyłączony), czytelniejsze błędy sondy wersji i kontroli realmu.
 - 2026-11-29 – PR #8 scalony (część 1 audytu), tag `contract-v1.3`.
 - 2026-11-29 – Audyt repozytorium po B2 (12 ważnych, 38 drobnych uwag). Część 1 – dokumentacja, kontrakt, PROGRESS (gałąź `docs/audit-fixes`, G4, D-13: nazwane przykłady `/me` dla mocka, ponowienie po 401 w aplikacji, bez `offline_access`, zmiany kontraktu tylko przez G4); otwarte sprawy #16–#21, #5 → BACKLOG #12. Część 2 (kod, CI, compose, realm) – osobna gałąź.
@@ -85,3 +85,4 @@ dokumentacji, decyzja (z numerem `D-nn`).
 - 2026-11-28 – Start B0 (gałąź `feat/b0-environment`); w tym commicie także `.vscode/` i poprawiony plik etapu P0.
 - 2026-11-28 – P0 zakończone: repo `lukiss4815/apm`, tag `contract-v1`, ruleset `protect-main`, squash-only; VS Code + PowerShell 7.7 + Claude Code CLI; stary stack Dockera (projekt Compose `apm`) usunięty, porty wolne.
 - 2026-11-28 – Nowe repozytorium: dokumentacja v2 (bez Entra ID, D-01), start od P0 (D-02).
+- 
