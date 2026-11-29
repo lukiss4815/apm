@@ -6,8 +6,15 @@ import {
 } from '@angular/common/http/testing';
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  provideRouter,
+  Router,
+} from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
+import { filter, firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { provideApiConfiguration } from '../../api/generated/api-configuration';
 import { routes } from '../../app.routes';
@@ -108,20 +115,38 @@ describe('login deep link (real angular-auth-oidc-client)', () => {
     let idToken = '';
     const answered: string[] = [];
 
-    /** Answers every pending request the way Keycloak / the API would, until nothing is left. */
-    async function serve(backend: HttpTestingController) {
-      for (let round = 0; round < 50; round++) {
-        await tick();
-        const pending = backend.match(() => true);
-        if (pending.length === 0 && round > 5) {
-          return;
+    /**
+     * Answers pending requests the way Keycloak / the API would until `done` settles – waits for
+     * the real event (initializer finished, navigation ended), not a number of ticks (CI timing).
+     */
+    async function serveUntil<T>(backend: HttpTestingController, done: Promise<T>): Promise<T> {
+      let settled = false;
+      const result = done.finally(() => (settled = true));
+      const deadline = Date.now() + 5000;
+      while (!settled) {
+        if (Date.now() > deadline) {
+          throw new Error(`timeout; answered so far: ${answered.join(', ')}`);
         }
-        for (const req of pending) {
+        for (const req of backend.match(() => true)) {
           answered.push(`${req.request.method} ${req.request.url}`);
           answer(req);
         }
+        await tick();
       }
+      return result;
     }
+
+    const navigationEnd = (router: Router) =>
+      firstValueFrom(
+        router.events.pipe(
+          filter(
+            (e) =>
+              e instanceof NavigationEnd ||
+              e instanceof NavigationCancel ||
+              e instanceof NavigationError,
+          ),
+        ),
+      );
 
     function answer(req: TestRequest) {
       const url = req.request.url;
@@ -143,20 +168,23 @@ describe('login deep link (real angular-auth-oidc-client)', () => {
     // ---- Page 1: no session, deep link -------------------------------------------------
     configure();
     let backend = TestBed.inject(HttpTestingController);
-    const serving1 = serve(backend);
-    await TestBed.inject(ApplicationInitStatus).donePromise;
-    await serving1;
+    await serveUntil(backend, TestBed.inject(ApplicationInitStatus).donePromise);
 
     const oidc1 = TestBed.inject(OidcSecurityService);
     const authorize = oidc1.authorize.bind(oidc1);
-    let authorizeUrl = '';
+    let redirectTo: (url: string) => void = () => undefined;
+    // authorize() builds the URL asynchronously (PKCE challenge via crypto.subtle).
+    const redirected = new Promise<string>((resolve) => (redirectTo = resolve));
     vi.spyOn(oidc1, 'authorize').mockImplementation((configId, options) =>
       // Real authorize() (state, nonce, PKCE verifier are stored) – only the redirect is captured.
-      authorize(configId, { ...options, urlHandler: (url) => (authorizeUrl = url) }),
+      authorize(configId, { ...options, urlHandler: (url) => redirectTo(url) }),
     );
 
-    const navigated = await TestBed.inject(Router).navigateByUrl('/admin/audit');
-    await serve(backend);
+    const navigated = await serveUntil(
+      backend,
+      TestBed.inject(Router).navigateByUrl('/admin/audit'),
+    );
+    const authorizeUrl = await serveUntil(backend, redirected);
 
     expect(navigated).toBe(false);
     expect(oidc1.authorize).toHaveBeenCalledTimes(1);
@@ -187,12 +215,13 @@ describe('login deep link (real angular-auth-oidc-client)', () => {
 
     configure();
     backend = TestBed.inject(HttpTestingController);
-    const serving2 = serve(backend);
-    await TestBed.inject(ApplicationInitStatus).donePromise;
-    await serving2;
+    await serveUntil(backend, TestBed.inject(ApplicationInitStatus).donePromise);
     const router = TestBed.inject(Router);
+    const ended = navigationEnd(router);
     router.initialNavigation();
-    await serve(backend);
+    const end = await serveUntil(backend, ended);
+
+    expect(end).toBeInstanceOf(NavigationEnd);
 
     expect(answered).toContain(`POST ${ENDPOINTS.token_endpoint}`);
     expect(TestBed.inject(OidcSecurityService).authenticated().isAuthenticated).toBe(true);
