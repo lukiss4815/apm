@@ -1,7 +1,7 @@
 # Stages: build → tests-build → base → tests | runtime.
 # Compose builds `runtime` explicitly (target: runtime); `tests` runs Apm.AnsibleTooling.Tests inside the tooling image
 # (docker.md §6). Only the stages a target needs are built, so a runtime build never publishes the tests.
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
 WORKDIR /src
 COPY . .
 # NuGet Audit runs in CI and local builds, not here (see api.Dockerfile).

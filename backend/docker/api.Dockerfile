@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
 WORKDIR /src
 COPY . .
 # NuGet Audit runs in CI and local builds, not here: a newly published advisory must not stop the environment from starting.
