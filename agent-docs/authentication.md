@@ -109,7 +109,7 @@ The base `appsettings.json` keeps `RequireHttpsMetadata = true`; `appsettings.De
     
 - `KeycloakRolesClaimsTransformation : IClaimsTransformation` reads the `realm_access` JSON claim and adds one `role` claim per entry that is one of `Author`, `Reviewer`, `Admin` (others ignored) to the authenticated identity. The transformation must operate on the already validated principal and must be **idempotent**: ASP.NET Core may run it more than once per request, so it never adds a role claim that is already present.
     
-- Every API controller requires an authenticated user by default. Anonymous access is explicitly limited to health endpoints and `/openapi` (Development only).
+- Every API controller requires an authenticated user by default. Anonymous access is explicitly limited to health endpoints and, from stage B6, `/openapi/v1.json` (Development only; it does not exist before B6, api.md §10).
     
 - Policies: `RequireAuthor`, `RequireReviewer`, `RequireAdmin` (role checks). Resource rules (ownership, version author, self-review) are checked in the Application layer, not with attributes.
     
@@ -198,10 +198,11 @@ The local identity mapping and profile model are defined in `database.md`.
 |Concern|Web (Angular)|Mobile (React Native)|
 |---|---|---|
 |Library|`angular-auth-oidc-client` (code flow + PKCE)|`react-native-app-auth` or `expo-auth-session` – see [mobile.md](mobile.md)|
+|Scope|`openid profile email` – **never `offline_access`** (library samples add it; it would issue offline tokens, BACKLOG #8). The `apm-api` audience comes from a default client scope and is not requested.|Same|
 |Storage|In memory / `sessionStorage` (library default); never `localStorage` for refresh tokens|Platform secure storage (Keychain / Keystore)|
-|Attaching tokens|Library interceptor, only for the API base URL (`secureRoutes`)|Single fetch wrapper that adds the header|
+|Attaching tokens|Library interceptor, only for the API base URL: `secureRoutes: ['<apiBaseUrl>/']` **with a trailing slash** (the library matches by prefix, so `http://localhost:5080` would also match `http://localhost:50800`)|Single fetch wrapper that adds the header|
 |Renewal|Refresh token grant before expiry (`useRefreshToken: true`, silent renew)|Refresh token grant on 401 / before expiry|
-|401 from API|Try one refresh; if it fails, start login again|Same|
+|401 from API|The library does **not** retry on 401 – the app does. The error interceptor, once per request and only for API URLs (never Keycloak URLs), calls `forceRefreshSession()` and retries the request once with the new token; if the refresh or the retried request fails with 401 → `authorize()` (login).|Refresh once and retry once; then login|
 |403 from API|Show "not allowed" – never retry with another token|Same|
 |Logout|RP-initiated logout (`end_session_endpoint` with `id_token_hint`)|Same + delete stored tokens|
 

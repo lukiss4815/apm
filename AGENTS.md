@@ -79,7 +79,7 @@ These rules protect the core of the product. Do not change them without an expli
 2. **Isolated Ansible tooling.** Ansible processes run only in the separate tooling service (no database access, no secrets, no internet), never in the API process.
 3. **Literal values.** Every user-provided string in generated YAML is tagged `!unsafe`. Conditions are structured (`fact`/`operator`/`value`); free-form Jinja is never accepted.
 4. **Backend is the source of truth.** Business rules and permissions live in the backend; clients render `allowedActions` returned by the API.
-5. **Contract first.** `agent-docs/reference/openapi.yaml` defines the API. Change it first, in the same pull request as the implementation.
+5. **Contract first.** `agent-docs/reference/openapi.yaml` defines the API (and `reference/schema.sql` the database). A change to either is made first, in a **separate documentation PR** (branch `docs/<short-name>`, `doc/WORKFLOW.md` G4) that is merged before the stage continues; a stage PR never changes `agent-docs/reference/`. If a stage needs such a change, stop and report it.
 6. **Immutable history.** Submitted versions, reviews, validation runs and audit events are never modified or deleted.
 7. **Separation of duties.** The reviewer of a version is never its author – this applies to Admin too.
 
@@ -157,7 +157,7 @@ These rules apply whenever working on the project:
 4. **Preserve existing work.** Avoid unnecessary rewrites, deletions or changes to unrelated components.
 5. **Explain important decisions.** When a technical decision is not explicitly covered by the documentation, use reasonable engineering judgment and document decisions that materially affect the architecture.
 6. **Verify changes.** Run the relevant builds, checks and tests available for the current stage. Do not claim that something works unless it has been verified.
-7. **Keep documentation synchronized.** Update relevant documentation when implementation changes introduce or modify technical decisions, configuration or usage instructions. Schema changes update `reference/schema.sql`; API changes update `reference/openapi.yaml`.
+7. **Keep documentation synchronized.** Update relevant documentation when implementation changes introduce or modify technical decisions, configuration or usage instructions. Schema changes update `reference/schema.sql` and API changes update `reference/openapi.yaml` – always in a separate documentation PR merged first (§2.6 rule 5), never in the stage PR.
 8. **Report completion clearly.** At the end of each task, summarize:
     - What was implemented.
     - Which files or components were created or modified.

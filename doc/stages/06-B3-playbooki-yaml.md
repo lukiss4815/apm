@@ -30,7 +30,8 @@ Wspólna lista: [WORKFLOW §3](../WORKFLOW.md#3-lista-przed-każdym-etapem). Dod
 Implement stage B3 – Playbooks, drafts, YAML of APM.
 
 Read first: AGENTS.md, agent-docs/implementation-stages.md (stage B3), and: workflow.md (all),
-ansible-integration.md §4 and §5, api.md (all), database.md §6, reference/examples/ (both files),
+ansible-integration.md §4 and §5, api.md (all), database.md §6, backend-architecture.md §17,
+reference/examples/ (both files),
 reference/openapi.yaml (paths /playbooks and /versions except validations, submit and reviews).
 
 Scope: only B3. Operations: listPlaybooks, createPlaybook, getPlaybook, updatePlaybook,
@@ -53,7 +54,14 @@ Pay special attention to:
   X-Content-Sha256, audit version.downloaded only for Approved.
 - allowedActions per api.md §5 (Edit, Validate, Delete, Download; Update, Archive, CreateDraft).
 - Audit events from workflow.md §7 for every operation in this stage, same transaction.
-- CORS exposes Content-Disposition, X-Content-Sha256, Location, Retry-After (authentication.md §3).
+- Keep the CORS exposed headers (Content-Disposition, X-Content-Sha256, Location, Retry-After – already
+  configured since B1, authentication.md §3); the web app reads them.
+- Open item #10 (doc/PROGRESS.md): database trigger errors (SQLSTATE 23514) from the new write
+  endpoints are mapped to 409 with the closest code and logged at warning level (architecture.md
+  §2.2) – never 500. Test it with a forced trigger violation.
+- Open item #15: the import removes deniedOptions only from top-level options; level-1 validation
+  must reject denied options at every nesting level (suboptions) too – unit test with a synthetic
+  module definition (none of the 21 MVP modules has suboptions).
 
 Work like this: plan first, implement, verify every B3 acceptance criterion by running it, and
 report PASS/FAIL per criterion with command and output.

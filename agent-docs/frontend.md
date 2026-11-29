@@ -16,7 +16,7 @@
 | UI | Angular Material + CDK (drag & drop for tasks) |
 | Forms | Typed Reactive Forms (`FormGroup`/`FormControl`) – stable and suited to dynamic forms. Do not use experimental form APIs. |
 | HTTP | `HttpClient` + generated client; one interceptor for errors |
-| Auth | `angular-auth-oidc-client` (code flow + PKCE, refresh tokens) |
+| Auth | `angular-auth-oidc-client` (code flow + PKCE, refresh tokens; scope `openid profile email`, never `offline_access`; `secureRoutes` = API base URL with a trailing slash – [authentication.md §5](authentication.md#5-token-handling-in-clients)) |
 | Tests | Vitest (CLI default); Playwright e2e optional |
 | Tooling | Node version from `web/.nvmrc`, npm version from `packageManager` in `web/package.json` (CI uses both); npm install scripts stay blocked and are not approved – the prebuilt platform binaries are used |
 
@@ -39,8 +39,10 @@ Lazy-load each feature via routes. Route guards check authentication (and the Ad
 ## 4. Environments
 | Name | API | Auth |
 |---|---|---|
-| `local` (default for `ng serve`) | `http://localhost:5080` | Keycloak `http://localhost:8080/realms/apm`, client `apm-web` |
-| `mock` (`ng serve -c mock`) | `http://localhost:4010` (Prism) | No Keycloak: a mock auth service returns a fixed user and sends `Authorization: Bearer mock` (Prism only checks that the header exists). Only via `fileReplacements` in the `mock` configuration; never in a production build. |
+| `local` = `src/environments/environment.ts`, used by the default `development` configuration (`ng serve`) and by `production` (`ng build`). There is **no** `local` configuration – do not use `-c local`. | `http://localhost:5080` | Keycloak `http://localhost:8080/realms/apm`, client `apm-web` |
+| `mock` (`ng serve -c mock` = `development,mock`) | `http://localhost:4010` (Prism) | No Keycloak (see below). Only via `fileReplacements` in the `mock` configuration; never in a production build. |
+
+**Mock mode.** The mock auth service supplies only the token (`Authorization: Bearer mock` – Prism only checks that the header exists) and a configurable mock user name (`author` by default, `admin`). An HTTP interceptor that exists only in the `mock` configuration adds `Prefer: example=<user>` to **`GET /api/v1/me` only**, so Prism returns that named example (`author`: Author; `admin`: Author, Reviewer, Admin – `openapi.yaml`). Never send the header to other operations: Prism answers 404 (`exampleKey … does not exist`) for an operation without that named example (verified with Prism 5.15.10). Roles still come **only** from `/me` – the mock auth service never supplies roles. Both the mock auth service and the mock interceptor are provided through `fileReplacements`; the production build contains neither.
 
 ## 5. Screens
 | Route | Content | API |
@@ -74,12 +76,12 @@ Layout (desktop): left – task list; center – selected task form; right – Y
 ## 7. Error handling (interceptor)
 | Status | Behaviour |
 |---|---|
-| 401 | Let the OIDC library refresh once; if still 401, start login |
+| 401 | The library does not retry on 401. Once per request and only for API URLs (never Keycloak): `forceRefreshSession()`, then retry the request once; if the refresh or the retry fails with 401 → `authorize()` ([authentication.md §5](authentication.md#5-token-handling-in-clients)) |
 | 403 | Snackbar "You are not allowed to do this" (+ `detail`); reload the resource (its `allowedActions` may have changed) |
 | 404 | Not-found page |
 | 409 | Show `detail`; for `concurrency_conflict` the editor dialog; reload the resource |
 | 429 | "Too many requests, try again in N s" (from `Retry-After`) |
-| 503 | "Validation service unavailable, try again later" |
+| 503 | "The Ansible service is unavailable, try again in N s" (N from `Retry-After`, 10 s – api.md §9). Generic text: 503 comes from validation **and** module import, with `ansible_service_unavailable` or `ansible_service_timeout` |
 | other | Generic error with `traceId` for bug reports |
 
 ## 8. Tests (minimum)
@@ -88,5 +90,5 @@ Layout (desktop): left – task list; center – selected task form; right – Y
 - Error-key mapper: `tasks[i].params.x`, `tasks[i].condition`, `targetGroupIds`, `name`.
 - Markup pipe: markup rendered, HTML in descriptions escaped, `javascript:` links dropped.
 
-## 9. Open decision
-UI language: English by default (matches the API messages). If the team wants Polish, use Angular i18n from the start rather than hard-coded Polish strings.
+## 9. UI language
+English (decided, `doc/DECISIONS.md` D-07): matches the API messages; no i18n in the MVP.

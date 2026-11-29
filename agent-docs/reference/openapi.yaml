@@ -49,11 +49,23 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
-              example:
-                id: 00000000-0000-0000-0000-00000000000a
-                email: author@apm.local
-                displayName: Anna Author
-                roles: [Author]
+              # Named examples = mock users (frontend.md §4): the first one is Prism's default; the web mock
+              # configuration selects another one with the request header `Prefer: example=admin`.
+              examples:
+                author:
+                  summary: Author (default mock user)
+                  value:
+                    id: 00000000-0000-0000-0000-00000000000a
+                    email: author@apm.local
+                    displayName: Anna Author
+                    roles: [Author]
+                admin:
+                  summary: Admin who is also Author and Reviewer (like the realm test user admin)
+                  value:
+                    id: 00000000-0000-0000-0000-0000000000ad
+                    email: admin@apm.local
+                    displayName: Adam Admin
+                    roles: [Author, Reviewer, Admin]
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ------------------------------------------------------------- Modules

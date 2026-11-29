@@ -345,18 +345,18 @@ The API image must not include Ansible, Ansible Lint or CliWrap-based process ex
 
 | Goal | Command |
 |---|---|
-| First start | `cp .env.example .env` → edit values → `docker compose up -d --build` (the API migrates the database on startup) |
+| First start | `cp .env.example .env` → edit values → `docker compose up -d --build --force-recreate` (the API migrates the database on startup) |
 | Status | `docker compose ps` |
 | Logs | `docker compose logs -f api` (or `keycloak`, `ansible-tooling`) |
-| Rebuild after backend changes | `docker compose up -d --build api ansible-tooling` |
+| Rebuild after backend changes | `docker compose up -d --build --force-recreate api ansible-tooling` (`--force-recreate`: a plain `--build` can leave a container on the old image) |
 | Stop (keep data) | `docker compose stop` / `docker compose down` |
-| **Reset everything** (DB, realm) | `docker compose down -v` then `docker compose up -d --build` |
+| **Reset everything** (DB, realm) | `docker compose down -v` then `docker compose up -d --build --force-recreate` |
 | Mock API for frontend work | `docker compose --profile mock up -d api-mock` → `http://localhost:4010` |
 | Smoke test | Get a token (authentication.md §2) → `curl -H "Authorization: Bearer $T" http://localhost:5080/api/v1/me` |
 
 ### 7.1 Database migrations
 
-Nothing to do in the normal flow: `docker compose up -d --build` starts the API, which applies pending migrations (AD-12) and then runs the idempotent development seeding (host groups; then, in the background, the module import if the catalog is empty, with bounded retries while the tooling service starts – `database.md` §9).
+Nothing to do in the normal flow: `docker compose up -d --build --force-recreate` starts the API, which applies pending migrations (AD-12) and then runs the idempotent development seeding (host groups; then, in the background, the module import if the catalog is empty, with bounded retries while the tooling service starts – `database.md` §9).
 
 Optional – applying or creating migrations from the host (needs the .NET 10 SDK; `dotnet-ef` is pinned in `backend/.config/dotnet-tools.json`, install it once with `dotnet tool restore` in `backend/`). The container connection string uses `Host=postgres`, which the host cannot resolve, so pass a host connection string:
 
@@ -393,12 +393,12 @@ docker compose restart api
 
 ```bash
 docker compose down -v
-docker compose up -d --build
+docker compose up -d --build --force-recreate
 ```
 
 This removes both databases, including all APM data and the Keycloak realm/users. It is destructive.
 
-Useful URLs: Keycloak admin `http://localhost:8080/admin` · API health `http://localhost:5080/health/ready` · API OpenAPI `http://localhost:5080/openapi/v1.json` · web `http://localhost:4200`.
+Useful URLs: Keycloak admin `http://localhost:8080/admin` · API health `http://localhost:5080/health/ready` · API OpenAPI `http://localhost:5080/openapi/v1.json` (from stage B6; until then there is no generated document – operationIds are checked by `EndpointNameTests`, api.md §2) · web `http://localhost:4200`.
 
 ## 8. Troubleshooting
 

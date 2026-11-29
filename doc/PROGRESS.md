@@ -4,8 +4,8 @@
 (`WORKFLOW.md` §2): na starcie etapu (ten etap → ◐, poprzedni → ☑ z numerem PR i datą) oraz gdy
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
-> **Teraz:** B2 – Grupy hostów i katalog modułów · **Następny:** F1;
-> **Ostatnia aktualizacja:** 2026-11-28
+> **Teraz:** audyt przed F1 · **Następny:** F1
+> **Ostatnia aktualizacja:** 2026-11-29
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
 
@@ -17,9 +17,9 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 |---|---|---|---|---|---|---|---|---|
 | 0 | P0 Przygotowanie | [00-P0](stages/00-P0-przygotowanie.md) | – | `main` | ☑ | – | 2026-11-28 | commit startowy, bez PR |
 | 1 | B0 Środowisko i szkielet | [01-B0](stages/01-B0-srodowisko.md) | P0 | `feat/b0-environment` | ☑ | #1 | 2026-11-28 | |
-| 2 | B1 Persystencja i tożsamość | [02-B1](stages/02-B1-persystencja.md) | B0 | `feat/b1-persistence-identity` | ☑ | #1 | 2026-11-28 | |
-| 3 | F0 Narzędzia web | [03-F0](stages/03-F0-web-narzedzia.md) | B0 | `feat/f0-web-tooling` ☑, #5, 2026-11-29;
-| 4 | B2 Grupy hostów i katalog modułów | [04-B2](stages/04-B2-grupy-moduly.md) | B1 | `feat/b2-host-groups-modules` | ◐ | | | |
+| 2 | B1 Persystencja i tożsamość | [02-B1](stages/02-B1-persystencja.md) | B0 | `feat/b1-persistence-identity` | ☑ | #3 | 2026-11-28 | poprzedzony #2 (D-11) |
+| 3 | F0 Narzędzia web | [03-F0](stages/03-F0-web-narzedzia.md) | B0 | `feat/f0-web-tooling` | ☑ | #5 | 2026-11-29 | poprzedzony #4 (poprawka mocka Prism) |
+| 4 | B2 Grupy hostów i katalog modułów | [04-B2](stages/04-B2-grupy-moduly.md) | B1 | `feat/b2-host-groups-modules` | ☑ | #7 | 2026-11-29 | poprzedzony #6 (D-12) |
 | 5 | F1 Web: logowanie i powłoka | [05-F1](stages/05-F1-web-auth.md) | F0, B1 | `feat/f1-web-auth-shell` | ☐ | | | |
 | 6 | B3 Playbooki, szkice, YAML | [06-B3](stages/06-B3-playbooki-yaml.md) | B2 | `feat/b3-playbooks-drafts-yaml` | ☐ | | | |
 | 7 | F2 Web: listy i widoki playbooków | [07-F2](stages/07-F2-web-playbooki.md) | F1, B3 | `feat/f2-web-playbooks` | ☐ | | | |
@@ -49,7 +49,7 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 2 | B0 | ~~Token z jednym odbiorcą ma `aud` jako napis, nie tablicę – walidacja JWT w B1 musi przyjąć oba kształty~~ | B1 | zamknięte w B1 – testy: lokalny token z aud jako napis i token Keycloak z aud jako tablica |
 | 3 | B0 | `apm-mobile` nie ma `post.logout.redirect.uris` – zdecydować w M1 | M1 | otwarte |
 | 4 | B0 | Testy reguł zależności nie wykrywają nieużywanej zabronionej referencji (pakietu, projektu, frameworka) – mocniejsze sprawdzenie przez `*.deps.json` lub csproj | B6 | otwarte |
-| 5 | B0 | Obraz tooling budowany na sztywno dla `linux-x64` – brak wsparcia arm64 / Apple Silicon | backlog | otwarte |
+| 5 | B0 | ~~Obraz tooling budowany na sztywno dla `linux-x64` – brak wsparcia arm64 / Apple Silicon~~ | backlog | przeniesione do `BACKLOG.md` #12 (audyt 2026-11-29) |
 | 6 | B0 | Przechodnie zależności Pythona dla Ansible nie są przypięte (tylko `ansible-core` i `ansible-lint`) | B6 | otwarte |
 | 7 | B0 | Procesy Ansible dziedziczą całe środowisko kontenera – ograniczyć je do jawnej listy dozwolonych zmiennych, gdy walidacja uruchamia dane użytkownika | B4 | otwarte |
 | 8 | B1 | Dodać redocly lint dla `openapi.yaml` do CI (job contract) i plik `redocly.yaml` wyciszający ostrzeżenia stylistyczne. Znane i zaakceptowane: 2 ostrzeżenia `no-invalid-media-type-examples` (`condition: null` i `review: null` w przykładzie `getVersion`) – skutek wzorca `type: object` + `allOf` + `nullable` w OpenAPI 3.0 | B6 | otwarte |
@@ -60,15 +60,25 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 13 | F0 | Google Fonts (Roboto, Material Symbols Outlined) ładowane z `fonts.googleapis.com` / `fonts.gstatic.com` w `web/src/index.html` (dodane przez `ng add @angular/material`) – przenieść na fonty hostowane lokalnie, aby PWA działała offline | F7 | otwarte |
 | 14 | B2 | Klucze `choiceDescriptions` tracą kolejność w `jsonb` (obiekt) – lista `choices` zachowuje kolejność z `ansible-doc`; formularz modułu musi brać kolejność opcji wyboru z `choices`, nie z `choiceDescriptions` | F3b | otwarte |
 | 15 | B2 | `deniedOptions` są usuwane tylko z opcji najwyższego poziomu, nie z `suboptions` (żaden z 21 modułów MVP ich nie ma) – walidacja poziomu 1 po stronie serwera musi obejmować także opcje zagnieżdżone | B3 | otwarte |
+| 16 | audyt | Brak testu, że timeout zabija **całe drzewo** procesów: `ProcessRunnerTests` uruchamia jeden proces bez potomków (`ansible-integration.md` §7.2 wymaga testu z procesami potomnymi) | B4 | otwarte |
+| 17 | audyt | Usługa tooling ma domyślny limit treści Kestrel 30 MB – dla `POST /v1/validate` ustawić ≤ 1 MB (kontrakt §7.1) | B4 | otwarte |
+| 18 | audyt | Brak dokumentu `/openapi/v1.json` (`Microsoft.AspNetCore.OpenApi`, OpenAPI 3.0) i kontroli `oasdiff breaking` w CI – do B6 operationId sprawdza `EndpointNameTests` (decyzja z B2, opisane w api.md §2/§10) | B6 | otwarte |
+| 19 | audyt | `apm-web` nie prosi o `offline_access` (scope `openid profile email`, D-13) – F1 pilnuje konfiguracji klienta; usunięcie `offline_access` z opcjonalnych zakresów `apm-web` w `realm-apm.json` – audyt, część 2 | F1 | otwarte |
+| 20 | audyt | Brak testów CORS: preflight z `http://localhost:4200` (nagłówek `Authorization`), nagłówki eksponowane, obcy origin bez `Access-Control-Allow-Origin`, nagłówki CORS także na odpowiedziach błędów (401, 4xx z handlera wyjątków) | audyt, część 2 | otwarte |
+| 21 | audyt | CI nie buduje obrazów (oba Dockerfile) i nie uruchamia testów tooling wymagających Ansible (`APM_ANSIBLE_TESTS`) – job `tooling`: `docker build --target tests` + `docker run --network none` | audyt, część 2 | otwarte |
 
 ## Dziennik
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
 
+- 2026-11-29 – Audyt repozytorium po B2 (12 ważnych, 38 drobnych uwag). Część 1 – dokumentacja, kontrakt, PROGRESS (gałąź `docs/audit-fixes`, G4, D-13: nazwane przykłady `/me` dla mocka, ponowienie po 401 w aplikacji, bez `offline_access`, zmiany kontraktu tylko przez G4); otwarte sprawy #16–#21, #5 → BACKLOG #12. Część 2 (kod, CI, compose, realm) – osobna gałąź.
+- 2026-11-29 – B2 scalony (PR #7, 9b1e317): import 21 / 2.22.0; nowe sprawy #14, #15.
+- 2026-11-29 – D-12: doprecyzowanie specyfikacji przed B2 po kontroli G9 (PR #6, tag `contract-v1.2`).
+- 2026-11-29 – F0 scalony (#5, poprzedzony #4: poprawka mocka Prism), start B2.
+- 2026-11-28 – B1 scalony (#3), start F0.
+- 2026-11-28 – D-11: 13 poprawek specyfikacji po G9 przed B1 (PR #2, tag `contract-v1.1`).
 - 2026-11-28 – B0 scalone (PR #1, 4e31d3e): 5/5 kryteriów, 10 testów, CI wymagane na main. Start B1.
 - 2026-11-28 – Start B0 (gałąź `feat/b0-environment`); w tym commicie także `.vscode/` i poprawiony plik etapu P0.
 - 2026-11-28 – P0 zakończone: repo `lukiss4815/apm`, tag `contract-v1`, ruleset `protect-main`, squash-only; VS Code + PowerShell 7.7 + Claude Code CLI; stary stack Dockera (projekt Compose `apm`) usunięty, porty wolne.
 - 2026-11-28 – Nowe repozytorium: dokumentacja v2 (bez Entra ID, D-01), start od P0 (D-02).
--   2026-11-28 – B1 scalony (#3), start F0  
-- 2026-11-29 – F0 scalony (#5, poprzedzony #4: poprawka mocka), start B2.
