@@ -25,7 +25,7 @@ All facts marked **(verified)** were tested with ansible-core 2.22.0 and ansible
 Versions are exact pins. The versions actually used are stored with each import (`module_definitions.ansible_version`) and each validation run (`validation_runs.tool_version`).
 
 ### Upgrade procedure
-1. Change the pins in one PR; rebuild the tooling image.
+1. Change the pins and `ansibleCore` in `modules.json` (both copies, docker.md §2) in one PR; rebuild the tooling image. Until both match, the import fails with 409 `module_import_failed` (§3.3).
 2. Run `Apm.AnsibleTooling.Tests` (inside the image) and the generator golden test (§5.7).
 3. Deploy, then an Admin runs *Import modules* (`POST /api/v1/modules/import`).
 4. Expect level-1 errors in existing **drafts** if options were removed or renamed; authors fix them. Submitted and approved versions are unaffected (their YAML is frozen).
@@ -48,6 +48,7 @@ Versions are exact pins. The versions actually used are stored with each import 
 Excluded on purpose: `template` and `unarchive` (need files next to the playbook), `uri` (secrets in headers/bodies are too likely), `include_*` / `import_*`, `set_fact`, `assert` and anything that only makes sense with variables.
 
 ### 3.2 `modules.json`
+Top level: `ansibleCore` (the ansible-core version the configuration was checked against, e.g. `"2.22.0"`) and `modules` (one entry per module). `ansibleCore` must equal the version reported by the tooling service, otherwise the import fails (§3.3). One module entry:
 ```json
 { "fqcn": "ansible.builtin.copy",
   "basicOptions": ["content", "src", "dest", "owner", "group", "mode"],
@@ -69,27 +70,32 @@ URL values (`get_url.url`, `git.repo`) must not contain credentials either – c
 - `constraints` – rules between options, copied from each module's `argument_spec` in the ansible-core 2.22 sources (**ansible-doc does not expose them**). Option names are the documented canonical names (e.g. apt's spec says `package`, the documented name is `name`).
 
 ### 3.3 Import pipeline (`POST /api/v1/modules/import`, Admin)
-1. API reads `modules.json`, calls tooling `POST /v1/module-docs` with the FQCN list.
-2. Tooling runs `ansible-doc -j -t module <fqcn…>` and returns the `doc` object per module. **(verified)** Unknown modules only produce a warning and exit code 0 – the tooling compares requested vs returned keys and reports `missing`.
-3. API normalizes each module (§3.4), removes denied options and upserts `module_definitions` (`fqcn`, `short_description`, `options_schema` = the normalized options without denied options, `constraints` = the module's `constraints` from `modules.json` or `{}`, `basic_options`, `denied_options`, `ansible_version`, `imported_at`). `is_enabled` is kept on re-import (new modules start enabled).
-4. The import is **all-or-nothing** (one transaction). It fails with 409 `module_import_failed` (ProblemDetails `detail` names the problem; nothing is changed) when the configuration does not match the installed Ansible: a module reported in `missing` by the tooling, or a basic/denied/constraint option that does not exist in the imported docs. Tooling down or timed out → 503 `ansible_service_unavailable` / `ansible_service_timeout`.
-5. Success returns `ModuleImportResult {imported, ansibleCore}` and writes one audit event `module.imported` (details: `{imported, ansibleCore}`).
+1. API reads `modules.json` (`Modules:ConfigPath`, docker.md §6) and checks it **before** calling the tooling: the file exists and parses, `ansibleCore` is set, `modules` is not empty, every FQCN matches `^[a-z0-9_]+\.[a-z0-9_]+\.[a-z0-9_]+$` (the `module_definitions_fqcn_format` regex of `schema.sql`), no FQCN appears twice, and no option is both basic and denied. A missing, empty, unparsable or invalid configuration → 409 `module_import_failed`; the tooling is not called.
+2. API calls tooling `POST /v1/module-docs` with the FQCN list. Tooling runs `ansible-doc -j -t module <fqcn…>` and returns only the `doc` object per module (§7.1). **(verified)** Unknown modules only produce a warning on stderr and exit code 0 – a module is `missing` when its key is absent from the output.
+3. API checks the tooling result against the configuration: the reported `ansibleCore` equals `modules.json` `ansibleCore`; no module is `missing`; every basic, denied and constraint option exists in the imported docs (canonical names only, aliases do not count). Any mismatch → 409 `module_import_failed`.
+4. API normalizes each module (§3.4), removes denied options and upserts `module_definitions` (`fqcn`, `short_description`, `options_schema` = the normalized options without denied options, `constraints` = the module's `constraints` from `modules.json` or `{}`, `basic_options`, `denied_options`, `ansible_version`, `imported_at`). `is_enabled` is kept on re-import (new modules start enabled). Modules that are in the database but no longer in `modules.json` are not deleted (tasks may reference them): each one that is still enabled is set `is_enabled = false` in the same transaction and gets one `module.disabled` audit event (one that is already disabled is left unchanged, without an event).
+5. The import is **all-or-nothing**: steps 4–6 run in one transaction, which first takes a transaction-scoped PostgreSQL advisory lock (`pg_advisory_xact_lock` with one constant key for the module import), so concurrent imports run one after the other. Every failure changes nothing. A unique violation (SQLSTATE `23505`) that still occurs during the import → 409 `module_import_failed`. ProblemDetails `detail` names the problem. Tooling down, overloaded or failed → 503 `ansible_service_unavailable`; timed out → 503 `ansible_service_timeout`.
+6. Success returns `ModuleImportResult {imported, ansibleCore}` – `imported` = number of modules in `modules.json` (modules disabled in step 4 are not counted) – and writes one audit event `module.imported` (details: `{imported, ansibleCore}`), plus the `module.disabled` events of step 4.
 
 ### 3.4 Normalization of `ansible-doc` metadata **(verified shapes)**
-| ansible-doc | Normalized `ModuleOption` |
+Normalization is a **whitelist**: each option keeps exactly the properties of the `ModuleOption` schema (`type`, `elements`, `required`, `default`, `choices`, `choiceDescriptions`, `aliases`, `description`, `suboptions`), normalized as below. Every other key is dropped, including keys a future ansible-core adds.
+
+From the module's `doc` object only `short_description` and `options` are used; every other `doc` key (`description`, `attributes`, `notes`, `requirements`, `seealso`, `author`, `has_action`, `version_added`, …) is ignored. `examples`, `metadata` and `return` are siblings of `doc` in the ansible-doc output and never leave the tooling service (§7.1).
+
+| Option key in ansible-doc | Normalized `ModuleOption` |
 |---|---|
-| `type` missing (e.g. `package.name`, `package.state`) | `type: "str"` |
+| `type` missing (e.g. `package.name`, `package.state`, `package.use`) | `type: "str"` |
 | `description`: list of paragraphs (always a list in 2.22, but accept a string) | list of strings |
 | `choices` as a **list** | `choices` unchanged |
 | `choices` as a **map** value → description (`file.state`, `dnf.use_backend`) | `choices` = keys (in order), `choiceDescriptions` = the map |
-| `default` (any JSON type, may be `null`) | unchanged |
+| `default` (any JSON type, may be `null`, e.g. `apt.policy_rc_d`) | unchanged; an explicit `null` stays present (absent ≠ `null`, api.md §1) |
 | `required`, `aliases`, `elements` | unchanged |
 | `suboptions` | normalized recursively (none of the 21 MVP modules has them) |
-| `version_added*`, `attributes`, `notes`, `examples` | dropped |
+| `version_added`, `version_added_collection` (the other option keys in 2.22), any unknown key | dropped (not in the whitelist) |
 
 Storage: the normalized option map (denied options removed) is stored in `module_definitions.options_schema` and served unchanged as `ModuleDefinition.options`. `constraints` do not come from ansible-doc and are not part of that map: they are stored in the separate column `module_definitions.constraints` (`{}` when the module has none) and served as `ModuleDefinition.constraints`.
 
-Types present in the 21 modules: `str`, `bool`, `int`, `float`, `path`, `raw`, `list` (elements `str` or `int`), `dict`. Option text may contain Ansible markup (`O(opt)`, `V(value)`, `C(code)`, `I()`, `B()`, `U()`, `L(text,url)`, `M(module)`); the API passes it through, the client renders it safely ([frontend.md](frontend.md)).
+Types present in the 21 modules **(verified)**: `str`, `bool`, `int`, `float`, `path`, `raw`, `list` (always with `elements: str`), `dict`. Option descriptions **and** `short_description` may contain Ansible markup (`O(opt)`, `V(value)`, `C(code)`, `I()`, `B()`, `U()`, `L(text,url)`, `M(module)`; e.g. dnf: `Manages packages with the I(dnf) package manager`); the API passes it through unchanged (also in `ModuleSummary.shortDescription`), the client renders it safely ([frontend.md](frontend.md)).
 
 ## 4. From module definition to form and back
 
@@ -278,10 +284,19 @@ Project `backend/src/Apm.AnsibleTooling` (ASP.NET Core minimal API, published se
 | Endpoint | Request | Response |
 |---|---|---|
 | `GET /health` | – | `200 {"status":"ok","ansibleCore":"2.22.0","ansibleLint":"26.11.0"}` (versions read once at startup) |
-| `POST /v1/module-docs` | `{"modules": ["ansible.builtin.copy", …]}` (≤ 100, FQCN regex) | `{"ansibleCore": "...", "docs": {"<fqcn>": {…doc…}}, "missing": ["…"]}` |
+| `POST /v1/module-docs` | `{"modules": ["ansible.builtin.copy", …]}` (1–100 distinct FQCNs, each matching `^[a-z0-9_]+\.[a-z0-9_]+\.[a-z0-9_]+$`) | `{"ansibleCore": "...", "docs": {"<fqcn>": {…doc…}}, "missing": ["…"]}` – `docs` holds only the `doc` object of each module (not `examples`, `metadata`, `return`); `missing` = requested FQCNs whose key is absent from the ansible-doc output |
 | `POST /v1/validate` | `{"yaml": "...", "groups": ["web", "database"]}` (≤ 1 MB, group regex) | `{"ansibleCore", "ansibleLint", "syntaxCheck": ToolResult, "lint": ToolResult \| null}` |
 
-`ToolResult = { success, exitCode, timedOut, durationMs, output, issues: [{ line, column, rule, message, level }] }`. Tool failures (unexpected exit code, crash) → HTTP 500 with ProblemDetails; timeouts → `timedOut: true` and HTTP 504. The API maps both to 503 `ansible_service_unavailable` / `ansible_service_timeout`.
+`ToolResult = { success, exitCode, timedOut, durationMs, output, issues: [{ line, column, rule, message, level }] }`.
+
+Errors of the tooling service (ProblemDetails):
+
+| Endpoint | Invalid request | Tool failure (unexpected exit code, crash, unparsable output, output cap exceeded) | Timeout | Overloaded |
+|---|---|---|---|---|
+| `POST /v1/validate` | 400 | 500 | 504 (body: the `ToolResult` with `timedOut: true`) | 503 (§7.2) |
+| `POST /v1/module-docs` | 400 | 500 | 504 | – (no concurrency limit) |
+
+The API maps 500 and 503 to 503 `ansible_service_unavailable`, 504 (and its own HTTP timeout, api.md §9) to 503 `ansible_service_timeout`. A tooling 400 means the API sent something it should have rejected itself (e.g. the import checks the configured FQCNs first, §3.3) – it is logged as an error and returned as 500 `internal_error`.
 
 **How `/health` gets the versions:**
 - At startup, before the host is built, the service runs one process through CliWrap, with the same rules as §7.2: argument list, timeout, the environment listed there.
@@ -300,8 +315,9 @@ The tooling service has no authentication of its own: it is reachable only on th
 - `ExecuteBufferedAsync` with a `CancellationTokenSource` timeout (default 30 s per process, `Tooling__ProcessTimeoutSeconds`). Cancellation must kill the process tree – add a test that cancels a long-running command and asserts no child process remains.
 - Environment: `HOME=/tmp/home`, `ANSIBLE_CONFIG=/etc/apm/ansible.cfg`, `ANSIBLE_NOCOLOR=1`, `ANSIBLE_FORCE_COLOR=0`, `PY_COLORS=0`, `LANG=C.UTF-8`. The container itself has no secrets in its environment.
 - Each request gets its own directory `/work/<guid>/` (tmpfs) with `playbook.yml`, `inventory.ini`, `.ansible-lint`; deleted in `finally`.
-- Output: stdout+stderr captured, truncated to 256 KB, and **sanitized** – absolute work paths replaced by `playbook.yml`, so container paths never reach users.
-- Concurrency: at most 2 validations at a time (`SemaphoreSlim`); wait up to 10 s, then HTTP 503 (API → 503 `ansible_service_unavailable` with `Retry-After`).
+- Output of **syntax-check and ansible-lint**: stdout+stderr captured together, truncated to 256 KB, and **sanitized** – absolute work paths replaced by `playbook.yml`, so container paths never reach users.
+- Output of **ansible-doc** (`/v1/module-docs`) is handled differently, because it is parsed as JSON: stdout only, **not truncated**, with a hard cap of 4 MB – exceeding it → 500 ProblemDetails (never a partial parse). stderr is ignored (it carries warnings such as `[WARNING]: … was not found`) and logged at Debug level. **(verified)** stdout for the 21 MVP modules is ≈ 322 KB; the `doc` objects alone ≈ 166 KB.
+- Concurrency: at most 2 **validations** at a time (`SemaphoreSlim`; `/v1/module-docs` is not limited); wait up to 10 s, then HTTP 503 (API → 503 `ansible_service_unavailable` with `Retry-After`).
 - Performance reference **(verified on a dev machine)**: `ansible-doc` for 2 modules ≈ 0.5 s, syntax-check ≈ 0.5 s, ansible-lint ≈ 2–3 s – a validation request takes a few seconds, so it is synchronous.
 
 ### 7.3 Container isolation (see [docker.md](docker.md))
