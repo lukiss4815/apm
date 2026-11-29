@@ -9,19 +9,35 @@ on:
 permissions:
   contents: read
 
+# A new push to a PR cancels the PR's previous run. Pushes to main get one group per commit, so they are never
+# cancelled or replaced by a later push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
 
+      # SDK version has a single source: backend/global.json (rollForward latestPatch).
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          global-json-file: backend/global.json
 
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/global.json', 'backend/Directory.Packages.props', 'backend/**/*.csproj', 'backend/.config/dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # NuGet Audit runs here (backend/Directory.Build.props): a known vulnerability in a direct or transitive package is
+      # an NU1901–NU1904 warning, which TreatWarningsAsErrors turns into a restore error.
       - name: Restore
         run: dotnet restore Apm.slnx
 
@@ -29,11 +45,73 @@ jobs:
         run: dotnet build Apm.slnx --no-restore --configuration Release
 
       # Microsoft.Testing.Platform (backend/global.json). Exit code 8 ("zero tests ran") is a failure.
+      # Tests that need Ansible are skipped here; they run in the `tooling` job.
       - name: Test
         run: dotnet test --solution Apm.slnx --no-build --configuration Release
 
+  tooling:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # Apm.AnsibleTooling.Tests against the real Ansible installation (APM_ANSIBLE_TESTS=1), run exactly as docker.md §6.
+      - name: Build tooling test image
+        run: docker build -f backend/docker/tooling.Dockerfile --target tests -t apm-tooling-tests backend
+
+      - name: Run tooling tests in the image
+        run: >-
+          docker run --rm --network none --user 10001:10001
+          --tmpfs /tmp --tmpfs /tmp/home:uid=10001,gid=10001
+          apm-tooling-tests
+
+      - name: Build tooling runtime image
+        run: docker build -f backend/docker/tooling.Dockerfile --target runtime -t apm-tooling backend
+
+      # The runtime image must not contain the test stage's output.
+      - name: Runtime image hygiene
+        run: |
+          docker run --rm --network none --entrypoint /bin/sh apm-tooling -c '
+            if [ -e /tests ]; then echo "::error::/tests exists in the runtime image"; exit 1; fi
+            found=$(find / -xdev -name "*Tests*.dll" -print 2>/dev/null)
+            if [ -n "$found" ]; then echo "::error::test assemblies in the runtime image: $found"; exit 1; fi
+            echo "runtime image is clean"'
+
+      # The API Dockerfile is built too, so a broken image cannot pass a PR.
+      - name: Build API image
+        run: docker build -f backend/docker/api.Dockerfile -t apm-api backend
+
+  config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # agent-docs/reference/ is the source of truth; the backend copies exist for the Docker build context (docker.md §2).
+      - name: Backend copies equal their agent-docs/reference sources
+        run: |
+          status=0
+          for pair in "modules.json:backend/config/modules.json" "ansible-lint.yml:backend/docker/tooling/ansible-lint.yml"; do
+            source="agent-docs/reference/${pair%%:*}"; copy="${pair#*:}"
+            if cmp -s "$source" "$copy"; then echo "OK $copy"; else echo "::error file=$copy::differs from $source – copy it in the same change"; status=1; fi
+          done
+          exit $status
+
+      # Pins that live in several files (postgres tag, .NET SDK, ASP.NET Core runtime) must agree (docker.md §1).
+      - name: Version pins agree
+        run: node .github/scripts/check-pins.mjs
+
+      # authentication.md §2: reviewer without Author, apm-api audience, PKCE, no literal secrets, no offline_access for apm-web.
+      - name: Keycloak realm check
+        run: node .github/scripts/check-realm.mjs docker/keycloak/realm-apm.json
+
+      # .env.example holds dummy development values, so the required-variable checks (${VAR:?}) pass.
+      - name: Compose file is valid
+        run: docker compose --env-file .env.example --profile mock config -q
+
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -60,6 +138,10 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
+      # Runtime dependencies only (what ships in the build); high and critical advisories fail the job.
+      - name: Audit
+        run: npm audit --omit=dev --audit-level=high
+
       # The committed client must match the contract (AD-16). `git add -N` makes newly
       # generated (untracked) files visible to git diff as well.
       - name: Check generated API client
@@ -71,6 +153,7 @@ jobs:
             exit 1
           }
 
+      # maxWarnings 0 in angular.json: a lint warning fails the job.
       - name: Lint
         run: npm run lint
 

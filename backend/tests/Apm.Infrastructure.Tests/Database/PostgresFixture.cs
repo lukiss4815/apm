@@ -18,7 +18,7 @@ public enum SchemaSource
 }
 
 /// <summary>
-/// One <c>postgres:18</c> container per test assembly with two template databases (migrated and reference).
+/// One <c>postgres:18.7</c> container (the compose tag) per test assembly with two template databases (migrated and reference).
 /// Every test gets its own clone (<c>CREATE DATABASE … TEMPLATE</c>), so tests are independent.
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
@@ -26,7 +26,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     private const string MigratedTemplate = "tpl_migrated";
     private const string ReferenceTemplate = "tpl_reference";
 
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18").Build();
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18.7").Build();
     private readonly SemaphoreSlim _createLock = new(1, 1);
 
     public async ValueTask InitializeAsync()

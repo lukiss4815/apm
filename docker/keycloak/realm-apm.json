@@ -765,7 +765,6 @@
     "apm-api"
   ],
   "defaultOptionalClientScopes": [
-    "offline_access",
     "address",
     "phone",
     "microprofile-jwt",
@@ -806,7 +805,6 @@
         "apm-api"
       ],
       "optionalClientScopes": [
-        "offline_access",
         "address",
         "phone",
         "microprofile-jwt",
@@ -878,7 +876,6 @@
         "apm-api"
       ],
       "optionalClientScopes": [
-        "offline_access",
         "address",
         "phone",
         "microprofile-jwt",

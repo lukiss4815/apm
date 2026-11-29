@@ -104,7 +104,7 @@ Guidelines:
   { "test": { "runner": "Microsoft.Testing.Platform" } }
   ```
   Do not add `Microsoft.NET.Test.Sdk` or `xunit.runner.visualstudio` (VSTest-only).
-- **Commands** (run in `backend/`): `dotnet build Apm.slnx` and `dotnet test --solution Apm.slnx`. In MTP mode, `dotnet test` takes `--solution` / `--project` instead of a positional path. CI runs the same commands (`.github/workflows/ci.yml`).
+- **Commands** (run in `backend/`): `dotnet build Apm.slnx` and `dotnet test --solution Apm.slnx`. In MTP mode, `dotnet test` takes `--solution` / `--project` instead of a positional path. CI runs the same commands (`.github/workflows/ci.yml`, job `backend`); the tests that need Ansible are skipped there and run in the job `tooling`, inside the tooling image (docker.md §6). The other jobs: `web` (F0) and `config` (copies of the reference files, version pins, realm check, compose file).
 - **Shared test settings** are in `backend/tests/Directory.Build.props`. It imports the parent props and sets `IsTestProject`, `OutputType=Exe`, the `xunit.v3` reference and `using Xunit`. Test `.csproj` files contain only their project reference and any extra packages.
 - **"Zero tests ran" is a failure** (MTP exit code 8). Do not suppress it with `--ignore-exit-code 8`. Every test project has at least one test; since B0 that is a smoke test (a dependency-rule check from §2.1 in each of the four other test projects – Domain, Application, Infrastructure, AnsibleTooling – and a `/health/live` test in `Apm.Api.IntegrationTests`).
 - Warnings are errors (`TreatWarningsAsErrors`), including the xUnit analyzers (e.g. pass `TestContext.Current.CancellationToken` to async calls).

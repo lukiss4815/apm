@@ -1,0 +1,55 @@
+# Weekly update PRs; minor and patch updates of one ecosystem are grouped into a single PR, majors stay separate.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions-minor-patch:
+        update-types: [minor, patch]
+
+  # Base images of backend/docker/api.Dockerfile and backend/docker/tooling.Dockerfile (patch-pinned, docker.md §6).
+  # The SDK tag must match backend/global.json, the aspnet tag the 10.0.x packages – the CI pin check fails otherwise.
+  - package-ecosystem: docker
+    directory: /backend/docker
+    schedule:
+      interval: weekly
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
+
+  # Images of docker-compose.yml (postgres, keycloak, prism). The postgres tag of the Testcontainers fixtures in
+  # backend/tests must be changed in the same PR – the CI pin check fails until it is (docker.md §1).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      compose-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  # backend/global.json (SDK). The SDK tag of both Dockerfiles must change in the same PR – the CI pin check
+  # (.github/scripts/check-pins.mjs) fails until it does.
+  - package-ecosystem: dotnet-sdk
+    directory: /backend
+    schedule:
+      interval: weekly
+
+  # Central package management: versions live in backend/Directory.Packages.props. Microsoft.AspNetCore.* and
+  # Microsoft.Extensions.* must match the aspnet image tag of api.Dockerfile (pin check).
+  - package-ecosystem: nuget
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      nuget-minor-patch:
+        update-types: [minor, patch]

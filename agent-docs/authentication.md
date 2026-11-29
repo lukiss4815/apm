@@ -51,7 +51,7 @@ Realm import file: `docker/keycloak/realm-apm.json`, imported with `start-dev --
 |Realm|`apm`|
 |Realm roles|`Author`, `Reviewer`, `Admin` (exact case)|
 |Default roles|`default-roles-apm` includes `Author` → every new Keycloak user receives `Author`|
-|Client `apm-web`|public; standard flow only; PKCE S256 (`pkce.code.challenge.method=S256`); redirect URIs `http://localhost:4200/*`; post-logout redirect URIs `+`; web origins `http://localhost:4200`|
+|Client `apm-web`|public; standard flow only; PKCE S256 (`pkce.code.challenge.method=S256`); redirect URIs `http://localhost:4200/*`; post-logout redirect URIs `+`; web origins `http://localhost:4200`; **no `offline_access`** among its client scopes (D-13): Keycloak **rejects** an authorization request that asks for it (`error=invalid_scope`, no login), so the client must request exactly `openid profile email` (§5); checked by the CI `config` job|
 |Client `apm-mobile`|public; standard flow only; PKCE S256; redirect URI `apm://auth/callback` (+ the Expo development redirect if used, see [mobile.md](mobile.md))|
 |Client `apm-dev-cli`|**development realm only.** Public, direct access grants enabled, used by scripts/tests to obtain tokens with `curl`. Never present in a non-development realm.|
 |Client scope `apm-api`|Audience mapper (`oidc-audience-mapper`, included custom audience `apm-api`, add to access token). Assigned as a **default** client scope to all three clients.|
@@ -72,9 +72,10 @@ The test users cover separation of duties: `lead` can review `author`'s version 
   2. Create an empty realm: `kcadm.sh create realms -s realm=probe -s enabled=true`.
   3. Export its scopes: `kcadm.sh get client-scopes -r probe`.
   4. Replace the built-in scopes in the file, keeping `apm-api`.
-  5. Compare the default and optional scope lists: `kcadm.sh get default-default-client-scopes -r probe` and `kcadm.sh get default-optional-client-scopes -r probe`.
+  5. Compare the default and optional scope lists (keep `offline_access` out of the optional lists, see below): `kcadm.sh get default-default-client-scopes -r probe` and `kcadm.sh get default-optional-client-scopes -r probe`.
   6. Reset the volume and re-run the B0 token checks.
 - **Default scopes:** `defaultDefaultClientScopes` and each client's `defaultClientScopes` are `web-origins`, `acr`, `profile`, `roles`, `basic`, `email` and `apm-api`. The SAML-only built-in scopes (`role_list`, `saml_organization`, `AuthnContextClassRef`) exist in the realm but are intentionally not default scopes, because APM has no SAML clients.
+- **Optional scopes:** `defaultOptionalClientScopes` and the optional scopes of `apm-web` and `apm-dev-cli` are `address`, `phone`, `microprofile-jwt` and `organization` – **without `offline_access`** (D-13), deliberately different from the Keycloak export, so no client gets offline tokens (a request for it fails with `error=invalid_scope`). Only `apm-mobile` still has `offline_access` as an optional scope until M1 decides (`doc/PROGRESS.md` #22). The CI `config` job enforces this (`.github/scripts/check-realm.mjs`).
 - **Test users need `firstName` and `lastName`** (plus a verified `email`). Keycloak's default declarative user profile requires them. Without them the password grant fails with "Account is not fully set up".
 
 ### Getting a token in development
@@ -198,7 +199,7 @@ The local identity mapping and profile model are defined in `database.md`.
 |Concern|Web (Angular)|Mobile (React Native)|
 |---|---|---|
 |Library|`angular-auth-oidc-client` (code flow + PKCE)|`react-native-app-auth` or `expo-auth-session` – see [mobile.md](mobile.md)|
-|Scope|`openid profile email` – **never `offline_access`** (library samples add it; it would issue offline tokens, BACKLOG #8). The `apm-api` audience comes from a default client scope and is not requested.|Same|
+|Scope|`openid profile email` – **never `offline_access`** (library samples add it). `apm-web` does not have that scope, so Keycloak answers such a request with `error=invalid_scope` and the login fails (verified with Keycloak 26.8.2). The `apm-api` audience comes from a default client scope and is not requested.|Same (the mobile client's scopes are decided in M1)|
 |Storage|In memory / `sessionStorage` (library default); never `localStorage` for refresh tokens|Platform secure storage (Keychain / Keystore)|
 |Attaching tokens|Library interceptor, only for the API base URL: `secureRoutes: ['<apiBaseUrl>/']` **with a trailing slash** (the library matches by prefix, so `http://localhost:5080` would also match `http://localhost:50800`)|Single fetch wrapper that adds the header|
 |Renewal|Refresh token grant before expiry (`useRefreshToken: true`, silent renew)|Refresh token grant on 401 / before expiry|

@@ -5,7 +5,7 @@
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
 > **Teraz:** audyt przed F1 · **Następny:** F1
-> **Ostatnia aktualizacja:** 2026-11-29
+> **Ostatnia aktualizacja:** 2026-11-29 (audyt, część 2)
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
 
@@ -47,7 +47,7 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 |---|---|---|---|---|
 | 1 | P0 | Archiwizacja starego repo `ansible-playbook-manager` – kolega ma tam niescalone gałęzie F0/B1 | po rozmowie z kolegą | otwarte |
 | 2 | B0 | ~~Token z jednym odbiorcą ma `aud` jako napis, nie tablicę – walidacja JWT w B1 musi przyjąć oba kształty~~ | B1 | zamknięte w B1 – testy: lokalny token z aud jako napis i token Keycloak z aud jako tablica |
-| 3 | B0 | `apm-mobile` nie ma `post.logout.redirect.uris` – zdecydować w M1 | M1 | otwarte |
+| 3 | B0 | `apm-mobile` nie ma `post.logout.redirect.uris` – zdecydować w M1 (razem z #22: tokeny offline na mobile) | M1 | otwarte |
 | 4 | B0 | Testy reguł zależności nie wykrywają nieużywanej zabronionej referencji (pakietu, projektu, frameworka) – mocniejsze sprawdzenie przez `*.deps.json` lub csproj | B6 | otwarte |
 | 5 | B0 | ~~Obraz tooling budowany na sztywno dla `linux-x64` – brak wsparcia arm64 / Apple Silicon~~ | backlog | przeniesione do `BACKLOG.md` #12 (audyt 2026-11-29) |
 | 6 | B0 | Przechodnie zależności Pythona dla Ansible nie są przypięte (tylko `ansible-core` i `ansible-lint`) | B6 | otwarte |
@@ -63,15 +63,18 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 16 | audyt | Brak testu, że timeout zabija **całe drzewo** procesów: `ProcessRunnerTests` uruchamia jeden proces bez potomków (`ansible-integration.md` §7.2 wymaga testu z procesami potomnymi) | B4 | otwarte |
 | 17 | audyt | Usługa tooling ma domyślny limit treści Kestrel 30 MB – dla `POST /v1/validate` ustawić ≤ 1 MB (kontrakt §7.1) | B4 | otwarte |
 | 18 | audyt | Brak dokumentu `/openapi/v1.json` (`Microsoft.AspNetCore.OpenApi`, OpenAPI 3.0) i kontroli `oasdiff breaking` w CI – do B6 operationId sprawdza `EndpointNameTests` (decyzja z B2, opisane w api.md §2/§10) | B6 | otwarte |
-| 19 | audyt | `apm-web` nie prosi o `offline_access` (scope `openid profile email`, D-13) – F1 pilnuje konfiguracji klienta; usunięcie `offline_access` z opcjonalnych zakresów `apm-web` w `realm-apm.json` – audyt, część 2 | F1 | otwarte |
-| 20 | audyt | Brak testów CORS: preflight z `http://localhost:4200` (nagłówek `Authorization`), nagłówki eksponowane, obcy origin bez `Access-Control-Allow-Origin`, nagłówki CORS także na odpowiedziach błędów (401, 4xx z handlera wyjątków) | audyt, część 2 | otwarte |
-| 21 | audyt | CI nie buduje obrazów (oba Dockerfile) i nie uruchamia testów tooling wymagających Ansible (`APM_ANSIBLE_TESTS`) – job `tooling`: `docker build --target tests` + `docker run --network none` | audyt, część 2 | otwarte |
+| 19 | audyt | ~~`apm-web` nie prosi o `offline_access` (scope `openid profile email`, D-13); usunięcie `offline_access` z opcjonalnych zakresów `apm-web` w `realm-apm.json`~~ | F1 | zamknięte (audyt, część 2): realm bez `offline_access` dla `apm-web` (pilnuje job CI `config`); po resecie Keycloak odrzuca żądanie `apm-web` z `scope=openid offline_access` (`error=invalid_scope`), a z `openid profile email` wydaje zwykły refresh token (`typ: Refresh`); scope klienta web jest w prompcie F1 i D-13 |
+| 20 | audyt | ~~Brak testów CORS: preflight z `http://localhost:4200` (nagłówek `Authorization`), nagłówki eksponowane, obcy origin bez `Access-Control-Allow-Origin`, nagłówki CORS także na odpowiedziach błędów (401, 4xx z handlera wyjątków)~~ | audyt, część 2 | zamknięte (audyt, część 2) – `CorsTests` (13 testów), `SetPreflightMaxAge` 10 min |
+| 21 | audyt | ~~CI nie buduje obrazów (oba Dockerfile) i nie uruchamia testów tooling wymagających Ansible (`APM_ANSIBLE_TESTS`) – job `tooling`: `docker build --target tests` + `docker run --network none`~~ | audyt, część 2 | zamknięte (audyt, część 2) – job CI `tooling` (testy w obrazie, higiena obrazu runtime, obraz API) i `config` |
+| 22 | audyt | `apm-mobile` ma nadal `offline_access` jako zakres opcjonalny (dostaje token offline, 30 dni) – zdecydować, czy mobile używa tokenów offline (bezpieczne przechowywanie, `authentication.md` §5), razem z #3; potem usunąć zakres albo wpisać wyjątek do `.github/scripts/check-realm.mjs` | M1 | otwarte |
 
 ## Dziennik
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
 
+- 2026-11-29 – Audyt, część 2 (gałąź `chore/audit-fixes-2`): CI – joby `tooling` (testy w obrazie, higiena, obraz API) i `config` (kopie, realm, compose), concurrency, timeouty, cache NuGet, SDK z `global.json`, lint `maxWarnings 0`, `npm audit`, NuGet Audit jawnie; Dependabot; obrazy przypięte do wersji patch (postgres 18.7, python 3.13.18, .NET 10.0.404/10.0.15); `api` read-only bez capabilities; realm: `offline_access` usunięty z `apm-web`, `apm-dev-cli` i domyślnych zakresów opcjonalnych realmu (`apm-mobile` → #22, M1); testy CORS, walidacji Tooling przy starcie, sondy wersji i `/health` tooling; sprawdzenie roli Admin w imporcie. Zamknięte #19, #20, #21. Po `/code-review`: URL w błędzie startu bez danych logowania i query, `TimeoutSeconds` 1–600, kontrola zgodności przypiętych wersji (`check-pins.mjs`) + Dependabot `dotnet-sdk`, `rollForward: latestFeature`, NuGet Audit od `moderate` (NU1900 ostrzeżeniem, w Dockerfile wyłączony), czytelniejsze błędy sondy wersji i kontroli realmu.
+- 2026-11-29 – PR #8 scalony (część 1 audytu), tag `contract-v1.3`.
 - 2026-11-29 – Audyt repozytorium po B2 (12 ważnych, 38 drobnych uwag). Część 1 – dokumentacja, kontrakt, PROGRESS (gałąź `docs/audit-fixes`, G4, D-13: nazwane przykłady `/me` dla mocka, ponowienie po 401 w aplikacji, bez `offline_access`, zmiany kontraktu tylko przez G4); otwarte sprawy #16–#21, #5 → BACKLOG #12. Część 2 (kod, CI, compose, realm) – osobna gałąź.
 - 2026-11-29 – B2 scalony (PR #7, 9b1e317): import 21 / 2.22.0; nowe sprawy #14, #15.
 - 2026-11-29 – D-12: doprecyzowanie specyfikacji przed B2 po kontroli G9 (PR #6, tag `contract-v1.2`).

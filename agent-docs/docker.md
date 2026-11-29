@@ -30,11 +30,13 @@ flowchart LR
 
 | Service | Image / build | Responsibility | Host port | Depends on (healthy) |
 |---|---|---|---|---|
-| `postgres` | `postgres:18` | Databases `apm` and `keycloak` | `127.0.0.1:5432` | – |
+| `postgres` | `postgres:18.7` | Databases `apm` and `keycloak` | `127.0.0.1:5432` | – |
 | `keycloak` | `quay.io/keycloak/keycloak:26.8.2` | Identity, realm `apm` imported on first start | `127.0.0.1:8080` | postgres |
 | `ansible-tooling` | build `backend/docker/tooling.Dockerfile` | Runs ansible-doc / syntax-check / ansible-lint | none | – |
 | `api` | build `backend/docker/api.Dockerfile` | APM backend; applies EF migrations on startup (Development only) | `127.0.0.1:5080` | postgres, keycloak (tooling is **not** a dependency, AD-15) |
 | `api-mock` (profile `mock`) | `stoplight/prism:5.15.10` (pinned, `--multiprocess=false`) | Mock API from the reference contract | `127.0.0.1:4010` | – |
+
+**Image versions are pinned to patch releases** – `postgres:18.7`, Keycloak `26.8.2`, Prism `5.15.10`, and in the Dockerfiles `mcr.microsoft.com/dotnet/sdk:10.0.404`, `mcr.microsoft.com/dotnet/aspnet:10.0.15` (= the 10.0.x framework packages of `Directory.Packages.props`) and `python:3.13.18-slim`. The SDK version is also in `backend/global.json` (`rollForward: latestFeature` – the minimum for local builds; CI and the images use exactly 10.0.404). The Testcontainers fixtures in `backend/tests` use the same `postgres:18.7` tag. Dependabot (`.github/dependabot.yml`) proposes updates weekly, one file per PR; pins that live in several files must change in the same PR – the postgres tag (compose + both fixtures), the SDK (`global.json` + both Dockerfiles), and the aspnet tag (= the `Microsoft.AspNetCore.*` / `Microsoft.Extensions.*` versions). The CI `config` job (`.github/scripts/check-pins.mjs`) fails until they agree, so such a Dependabot PR is completed by hand.
 
 The Angular app runs on the host with `ng serve` (fast reload). Ports are bound to `127.0.0.1` so nothing is exposed to the local network. Android emulators reach host ports through `adb reverse tcp:8080 tcp:8080` and `adb reverse tcp:5080 tcp:5080` (see [mobile.md](mobile.md)).
 
@@ -73,7 +75,7 @@ The API must remain operational when Ansible Tooling is unavailable. Tooling is 
 
 Shell scripts must have LF line endings. On Windows, Git may convert them to CRLF, and bash then fails with `$'\r': command not found` – hence `.gitattributes`.
 
-The files under `agent-docs/reference/` are the source of truth for `modules.json` and `ansible-lint.yml`. Their copies under `backend/` exist because Docker build contexts are restricted to `./backend`. When either source file changes, update its backend copy in the same change.
+The files under `agent-docs/reference/` are the source of truth for `modules.json` and `ansible-lint.yml`. Their copies under `backend/` exist because Docker build contexts are restricted to `./backend`. When either source file changes, update its backend copy in the same change; the CI `config` job fails otherwise.
 
 ## 3. `docker-compose.yml`
 
@@ -82,7 +84,7 @@ name: apm
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:18.7
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -159,12 +161,20 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 20s   # the startup version probe runs before the service listens
     networks: [tooling]
 
   api:
     build:
       context: ./backend
       dockerfile: docker/api.Dockerfile
+    # Non-root (USER APP_UID in the image), read-only root filesystem, no capabilities. .NET writes only to /tmp
+    # (diagnostics IPC socket, temp files); nothing else needs to be writable (docker.md §3).
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Database__ApplyMigrationsOnStartup: "true"   # honoured only in Development (AD-12)
@@ -182,6 +192,8 @@ services:
       postgres: { condition: service_healthy }
       keycloak: { condition: service_healthy }
     healthcheck:
+      # Liveness on purpose (docker.md §3): compose waits for postgres/keycloak itself; readiness would mark the API
+      # unhealthy while the database is briefly unavailable, although the process is fine.
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health/live"]
       interval: 10s
       timeout: 5s
@@ -206,7 +218,14 @@ volumes:
   pgdata: {}
 ```
 
-(`docker compose config` should parse this file without errors when the required `.env` values are present.)
+(`docker compose config` must parse this file without errors when the required `.env` values are present; the CI `config` job runs `docker compose --env-file .env.example --profile mock config -q`.)
+
+Service settings worth knowing:
+
+- **`api` hardening:** non-root (`USER $APP_UID` in the image), `read_only: true` with a `tmpfs` only for `/tmp` (the .NET runtime writes its diagnostics IPC socket and temporary files there; the API writes nothing else – no data-protection keys, no files), `cap_drop: [ALL]`, `no-new-privileges`. Expected at startup: three DataProtection warnings (`EphemeralXmlRepository[50]`, `XmlKeyManager[59]`, `XmlKeyManager[35]`) – ASP.NET Core loads a key ring although APM protects nothing (bearer tokens only, no cookies or antiforgery), and with no writable home directory it keeps the keys in memory. Harmless; they matter only if a feature that uses DataProtection is ever added.
+- **`api` healthcheck uses `/health/live` on purpose.** Compose already starts the API only after `postgres` and `keycloak` are healthy, and nothing depends on `api` being healthy. Readiness (`/health/ready`, database) would mark the container unhealthy whenever the database is briefly unavailable although the process is fine; `/health/ready` stays the endpoint for checking the database (§7.3).
+- **`ansible-tooling`** has `start_period: 20s`: the service reads the Ansible versions with a Python process before it listens (ansible-integration.md §7.1).
+- **Development-only choices** (not hardened on purpose, §9): the API image contains `curl` only for its healthcheck; `api-mock` (Prism) runs as the image's default user on the default network without hardening or healthcheck – it serves only the contract examples on `127.0.0.1:4010`.
 
 The `tooling` network is internal. Only the API and Ansible Tooling are attached to it. Do not attach Ansible Tooling to the `backend` network.
 
@@ -261,15 +280,17 @@ KC_DEV_USERS_PASSWORD=dev
 
 `backend/docker/api.Dockerfile`
 ```dockerfile
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
 WORKDIR /src
 COPY . .
-RUN dotnet publish src/Apm.Api/Apm.Api.csproj -c Release -o /app
+# NuGet Audit runs in CI and local builds, not here: a newly published advisory must not stop the environment from starting.
+RUN dotnet publish src/Apm.Api/Apm.Api.csproj -c Release -p:NuGetAudit=false -o /app
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.15
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
+# modules.json is read at runtime from Modules:ConfigPath (default config/modules.json); publish does not include it.
 COPY --from=build /src/config/modules.json /app/config/modules.json
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Apm.Api.dll"]
@@ -280,17 +301,18 @@ ENTRYPOINT ["dotnet", "Apm.Api.dll"]
 # Stages: build → tests-build → base → tests | runtime.
 # Compose builds `runtime` explicitly (target: runtime); `tests` runs Apm.AnsibleTooling.Tests inside the tooling image
 # (docker.md §6). Only the stages a target needs are built, so a runtime build never publishes the tests.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
 WORKDIR /src
 COPY . .
-RUN dotnet publish src/Apm.AnsibleTooling/Apm.AnsibleTooling.csproj -c Release \
+# NuGet Audit runs in CI and local builds, not here (see api.Dockerfile).
+RUN dotnet publish src/Apm.AnsibleTooling/Apm.AnsibleTooling.csproj -c Release -p:NuGetAudit=false \
     -r linux-x64 --self-contained true -p:InvariantGlobalization=true -o /app
 
 FROM build AS tests-build
-RUN dotnet publish tests/Apm.AnsibleTooling.Tests/Apm.AnsibleTooling.Tests.csproj -c Release \
+RUN dotnet publish tests/Apm.AnsibleTooling.Tests/Apm.AnsibleTooling.Tests.csproj -c Release -p:NuGetAudit=false \
     -r linux-x64 --self-contained true -p:InvariantGlobalization=true -o /tests
 
-FROM python:3.13-slim AS base
+FROM python:3.13.18-slim AS base
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 DOTNET_EnableDiagnostics=0
 RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && rm -rf /var/lib/apt/lists/*
 COPY src/Apm.AnsibleTooling/requirements.txt /tmp/requirements.txt
@@ -317,7 +339,7 @@ WORKDIR /app
 ENTRYPOINT ["/app/Apm.AnsibleTooling"]
 ```
 
-Running the tooling tests inside the image (B2; CI in B6). The `tests` stage is built only on request; compose builds `runtime` (`target: runtime`), which contains no test binaries. Run from the repository root in Git Bash (`MSYS_NO_PATHCONV=1` keeps Git Bash from rewriting the container paths):
+Running the tooling tests inside the image (since B2; the CI `tooling` job does exactly this on every PR, plus a runtime-image hygiene check: no `/tests`, no `*Tests*.dll`). The `tests` stage is built only on request; compose builds `runtime` (`target: runtime`), which contains no test binaries. Run from the repository root in Git Bash (`MSYS_NO_PATHCONV=1` keeps Git Bash from rewriting the container paths):
 
 ```bash
 docker build -f backend/docker/tooling.Dockerfile --target tests -t apm-tooling-tests backend
@@ -325,7 +347,7 @@ MSYS_NO_PATHCONV=1 docker run --rm --network none --user 10001:10001 \
   --tmpfs /tmp --tmpfs /tmp/home:uid=10001,gid=10001 apm-tooling-tests
 ```
 
-On the host (and in the CI backend job) the tests that need Ansible are skipped; they run only where `APM_ANSIBLE_TESTS=1` (set by the `tests` stage).
+On the host (and in the CI `backend` job) the tests that need Ansible are skipped; they run only where `APM_ANSIBLE_TESTS=1` (set by the `tests` stage) – locally with the commands above, in CI in the `tooling` job.
 
 Notes:
 
@@ -334,9 +356,10 @@ Notes:
 - `HOME=/tmp/home` is set explicitly in Compose.
 - `ansible.cfg` sets `local_tmp = /tmp/ansible-local` and nothing else that matters for static checks.
 - `ansible-lint.yml` must remain synchronized with `agent-docs/reference/ansible-lint.yml`.
-- `modules.json` must remain synchronized with `agent-docs/reference/modules.json`. The API reads it at runtime from `Modules:ConfigPath` (default `config/modules.json`, relative to the app directory), so the API image copies it to `/app/config/` – `dotnet publish` alone would not include it. CI (B6) fails when either backend copy differs from its `agent-docs/reference/` source.
+- `modules.json` must remain synchronized with `agent-docs/reference/modules.json`. The API reads it at runtime from `Modules:ConfigPath` (default `config/modules.json`, relative to the app directory), so the API image copies it to `/app/config/` – `dotnet publish` alone would not include it. The CI `config` job fails when either backend copy differs from its `agent-docs/reference/` source.
+- `dotnet publish` runs with `-p:NuGetAudit=false` in both Dockerfiles: the audit runs in CI and in local `dotnet build` (backend-architecture.md §18.3), and a newly published advisory must not stop the environment from starting.
 - For faster builds, copy `*.csproj` files and run `dotnet restore` before `COPY . .` – optional optimization.
-- The Python image ships Python 3.13 as required by `ansible-core` 2.22.
+- The Python image (`python:3.13.18-slim`) ships Python 3.13 as required by `ansible-core` 2.22.
 - `requirements.txt` pins `ansible-core==2.22.0` and `ansible-lint==26.11.0`.
 
 The API image must not include Ansible, Ansible Lint or CliWrap-based process execution. Only `Apm.AnsibleTooling` runs Ansible command-line processes.

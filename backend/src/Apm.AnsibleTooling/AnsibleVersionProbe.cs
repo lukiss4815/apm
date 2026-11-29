@@ -20,7 +20,15 @@ public static class AnsibleVersionProbe
 
     private const int MaxDiagnosticLength = 1024;
 
-    public static async Task<AnsibleVersions> ReadAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+    public static Task<AnsibleVersions> ReadAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+        => ReadAsync("python3", ["-I", "-c", Script], timeout, cancellationToken);
+
+    /// <summary>The probe with any command (tests use it to prove the fail-fast paths).</summary>
+    internal static async Task<AnsibleVersions> ReadAsync(
+        string executable,
+        IReadOnlyList<string> arguments,
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(timeout);
@@ -28,8 +36,8 @@ public static class AnsibleVersionProbe
         BufferedCommandResult result;
         try
         {
-            result = await Cli.Wrap("python3")
-                .WithArguments(["-I", "-c", Script])
+            result = await Cli.Wrap(executable)
+                .WithArguments(arguments)
                 .WithEnvironmentVariables(ToolProcessEnvironment.Variables)
                 .WithValidation(CommandResultValidation.None)
                 .ExecuteBufferedAsync(cts.Token);
@@ -37,6 +45,11 @@ public static class AnsibleVersionProbe
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new InvalidOperationException($"Ansible version probe timed out after {timeout.TotalSeconds:0} s.");
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            // The executable does not exist or cannot be started.
+            throw new InvalidOperationException($"Ansible version probe could not start '{executable}': {ex.Message}", ex);
         }
 
         if (result.ExitCode != 0)
@@ -48,24 +61,41 @@ public static class AnsibleVersionProbe
         return Parse(result.StandardOutput);
     }
 
+    /// <summary>
+    /// Parses <c>{"core": "…", "lint": "…"}</c>. Any other shape – not JSON, not an object, a missing, non-string or
+    /// blank version – throws, and the message always contains the (truncated) output, so an operator sees what Python printed.
+    /// </summary>
     internal static AnsibleVersions Parse(string output)
     {
         try
         {
             using var document = JsonDocument.Parse(output);
-            var core = document.RootElement.GetProperty("core").GetString();
-            var lint = document.RootElement.GetProperty("lint").GetString();
-            if (string.IsNullOrWhiteSpace(core) || string.IsNullOrWhiteSpace(lint))
+            var root = document.RootElement;
+            if (root.ValueKind == JsonValueKind.Object
+                && TryGetVersion(root, "core", out var core)
+                && TryGetVersion(root, "lint", out var lint))
             {
-                throw new InvalidOperationException("Ansible version probe returned an empty version.");
+                return new AnsibleVersions(core, lint);
             }
-
-            return new AnsibleVersions(core, lint);
         }
-        catch (Exception ex) when (ex is JsonException or KeyNotFoundException)
+        catch (JsonException)
         {
-            throw new InvalidOperationException($"Ansible version probe returned invalid output: {Truncate(output)}", ex);
+            // Not JSON: reported below like every other unexpected output.
         }
+
+        throw new InvalidOperationException($"Ansible version probe returned invalid output: {Truncate(output)}");
+    }
+
+    private static bool TryGetVersion(JsonElement root, string name, out string version)
+    {
+        version = string.Empty;
+        if (!root.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        version = value.GetString()!;
+        return !string.IsNullOrWhiteSpace(version);
     }
 
     private static string Truncate(string text) =>

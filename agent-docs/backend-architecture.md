@@ -54,7 +54,7 @@ The backend API must remain client-agnostic. It must not depend on a particular 
 |Logging|Built-in `ILogger` with the JSON console formatter (AD-13)|
 |Dependency Injection|Built-in ASP.NET Core DI|
 |Unit testing|xUnit|
-|Integration testing|`WebApplicationFactory` + Testcontainers (`postgres:18`)|
+|Integration testing|`WebApplicationFactory` + Testcontainers (`postgres:18.7`, the compose tag)|
 |Ansible tooling|Separate ASP.NET Core service with ansible-core / ansible-lint, processes via CliWrap ([ansible-integration.md §7](ansible-integration.md#7-ansible-tooling-service))|
 
 Additional technologies may be introduced when justified by actual project requirements.
@@ -854,6 +854,17 @@ Initial principles:
 Exact thresholds should be configurable and adjusted based on application requirements and deployment conditions.
 
 Rate limiting must not interfere with legitimate application workflows.
+
+### 18.3 Dependency Vulnerabilities
+
+NuGet Audit (`backend/Directory.Build.props`) checks every restore – direct and transitive packages (`NuGetAuditMode=all`):
+
+- An advisory of severity **moderate or higher** (NU1902–NU1904) is an error through `TreatWarningsAsErrors`, so `dotnet restore` / `dotnet build` fail – locally and in the CI `backend` job. Fix it by updating the package (a Dependabot PR usually exists), not by suppressing the warning.
+- **Low** advisories are not reported by the build (`NuGetAuditLevel=moderate`); Dependabot (`.github/dependabot.yml`) proposes those updates.
+- **NU1900** (the vulnerability data could not be downloaded) stays a warning (`WarningsNotAsErrors`), so an unreachable feed never blocks a build.
+- The Dockerfiles publish with `-p:NuGetAudit=false`: CI has already audited the same code, and a newly published advisory must not stop `docker compose up` (docker.md §6).
+
+The web app uses the same rule for its runtime dependencies: the CI `web` job runs `npm audit --omit=dev --audit-level=high`.
 
 ## 19. Configuration and Secrets
 

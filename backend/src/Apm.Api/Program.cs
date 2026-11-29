@@ -38,7 +38,9 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(corsOrigins)
     .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
     .WithHeaders("Authorization", "Content-Type")
-    .WithExposedHeaders("Content-Disposition", "X-Content-Sha256", "Location", "Retry-After")));
+    .WithExposedHeaders("Content-Disposition", "X-Content-Sha256", "Location", "Retry-After")
+    // Browsers cache the preflight result, so the web app does not send an OPTIONS request before every API call.
+    .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));
 
 // Liveness has no checks (process only); readiness checks the database only.
 // The Ansible tooling service is deliberately not a readiness dependency (AD-15).

@@ -56,5 +56,5 @@ public sealed class ModulesController : ControllerBase
         [FromServices] ImportModulesHandler handler,
         [FromServices] ICurrentUser currentUser,
         CancellationToken cancellationToken)
-        => handler.HandleAsync(currentUser.Id, cancellationToken);
+        => handler.HandleAsync(currentUser, cancellationToken);
 }

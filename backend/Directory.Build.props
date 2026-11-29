@@ -5,5 +5,14 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- NuGet Audit on restore (direct and transitive packages): a known vulnerability of severity moderate or higher
+         (NU1902–NU1904) becomes an error through TreatWarningsAsErrors and fails dotnet restore locally and in CI. Low
+         advisories are not reported here (Dependabot reports them). NU1900 (vulnerability data could not be fetched)
+         stays a warning, so an unreachable feed never blocks a build. The Dockerfiles publish with NuGetAudit=false:
+         CI has audited the same code, and a new advisory must not stop docker compose up (backend-architecture.md §18.3). -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>moderate</NuGetAuditLevel>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900</WarningsNotAsErrors>
   </PropertyGroup>
 </Project>

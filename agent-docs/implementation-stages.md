@@ -106,7 +106,7 @@ If documentation is contradictory or a criterion cannot be met, stop and describ
 
 ### B6 – Hardening and CI
 - **Read:** api.md §10, architecture.md §5, AGENTS.md §2.5.
-- **Deliver:** GitHub Actions workflow: build + tests (backend), tooling image build + tooling tests, contract check (`oasdiff breaking`), copy check (`backend/config/modules.json` and `backend/docker/tooling/ansible-lint.yml` equal their `agent-docs/reference/` sources); the web job already exists since F0; structured logging review; `.env`/secrets review.
+- **Deliver:** contract check (`oasdiff breaking`, with the generated `/openapi/v1.json` – `doc/PROGRESS.md` #18); structured logging review; `.env`/secrets review. Already in CI before B6 (audit, part 2): build + tests (`backend`), tooling image build + in-image tooling tests + runtime-image hygiene + API image build (`tooling`), copy check of `backend/config/modules.json` and `backend/docker/tooling/ansible-lint.yml` against `agent-docs/reference/`, version-pin check, realm check and `docker compose config` (`config`), and the `web` job (F0); B6 reviews them.
 - **Acceptance:**
   1. CI is green on a PR; a deliberately removed required property in an API response makes the contract check fail.
   2. Logs of a full scenario contain no access tokens and no `Authorization` headers.

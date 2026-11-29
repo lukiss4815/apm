@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Apm.Application.Common;
 using Apm.Application.Common.Errors;
 using Apm.Application.Common.Exceptions;
 using Apm.Application.Interfaces;
@@ -20,9 +21,19 @@ public sealed class ImportModulesHandler(
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
-    /// <summary>The Admin import (<c>POST /modules/import</c>).</summary>
-    public async Task<ModuleImportResultDto> HandleAsync(Guid actorId, CancellationToken cancellationToken)
-        => (await ImportAsync(actorId, onlyIfEmpty: false, cancellationToken))!;
+    /// <summary>
+    /// The Admin import (<c>POST /modules/import</c>). The role is checked here as well as by the endpoint policy
+    /// (defence in depth, like the other Admin use cases), before the configuration is read or the tooling is called.
+    /// </summary>
+    public async Task<ModuleImportResultDto> HandleAsync(ICurrentUser currentUser, CancellationToken cancellationToken)
+    {
+        if (!currentUser.HasRole(AppRoles.Admin))
+        {
+            throw new AppException(ErrorCodes.Forbidden, "Only an Admin can import modules.");
+        }
+
+        return (await ImportAsync(currentUser.Id, onlyIfEmpty: false, cancellationToken))!;
+    }
 
     /// <summary>
     /// System import of the development seeding (<c>actor_id NULL</c>): runs only while the catalog is empty. Emptiness is
