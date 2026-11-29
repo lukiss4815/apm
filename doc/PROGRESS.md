@@ -20,7 +20,8 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 | 2 | B1 Persystencja i tożsamość | [02-B1](stages/02-B1-persystencja.md) | B0 | `feat/b1-persistence-identity` | ☑ | #3 | 2026-11-28 | poprzedzony #2 (D-11) |
 | 3 | F0 Narzędzia web | [03-F0](stages/03-F0-web-narzedzia.md) | B0 | `feat/f0-web-tooling` | ☑ | #5 | 2026-11-29 | poprzedzony #4 (poprawka mocka Prism) |
 | 4 | B2 Grupy hostów i katalog modułów | [04-B2](stages/04-B2-grupy-moduly.md) | B1 | `feat/b2-host-groups-modules` | ☑ | #7 | 2026-11-29 | poprzedzony #6 (D-12) |
-| 5 | F1 Web: logowanie i powłoka | [05-F1](stages/05-F1-web-auth.md) | F0, B1 | `feat/f1-web-auth-shell` | ☑ | #22 | 2026-11-29 | poprzedzony audytem (#8, #9) || 6 | B3 Playbooki, szkice, YAML | [06-B3](stages/06-B3-playbooki-yaml.md) | B2 | `feat/b3-playbooks-drafts-yaml` | ◐ | | | |
+| 5 | F1 Web: logowanie i powłoka | [05-F1](stages/05-F1-web-auth.md) | F0, B1 | `feat/f1-web-auth-shell` | ☑ | #22 | 2026-11-29 | poprzedzony audytem (#8, #9) |
+| 6 | B3 Playbooki, szkice, YAML | [06-B3](stages/06-B3-playbooki-yaml.md) | B2 | `feat/b3-playbooks-drafts-yaml` | ◐ | | | |
 | 7 | F2 Web: listy i widoki playbooków | [07-F2](stages/07-F2-web-playbooki.md) | F1, B3 | `feat/f2-web-playbooks` | ☐ | | | |
 | 8 | B4 Walidacja i wysłanie do recenzji | [08-B4](stages/08-B4-walidacja.md) | B3 | `feat/b4-validation-submit` | ☐ | | | |
 | 9 | F3a Edytor – struktura | [09-F3a](stages/09-F3a-edytor-struktura.md) | F2 | `feat/f3a-editor-structure` | ☐ | | | |
