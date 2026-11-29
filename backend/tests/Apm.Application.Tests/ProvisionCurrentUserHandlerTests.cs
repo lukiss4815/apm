@@ -124,6 +124,9 @@ public class ProvisionCurrentUserHandlerTests
             Clears++;
             Added.Clear();
         }
+
+        // Provisioning uses single SaveChangesAsync transactions only.
+        public Task<IUnitOfWorkTransaction> BeginTransactionAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class FixedTime : TimeProvider

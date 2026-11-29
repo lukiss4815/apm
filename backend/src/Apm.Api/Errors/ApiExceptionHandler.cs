@@ -20,7 +20,18 @@ public sealed partial class ApiExceptionHandler(ProblemWriter problemWriter, ILo
                 await problemWriter.WriteAsync(httpContext, badRequest.StatusCode, code);
                 return true;
 
+            case RequestValidationException validation:
+                await problemWriter.WriteAsync(
+                    httpContext, StatusCodes.Status400BadRequest, ErrorCodes.ValidationFailed, validation.Message, validation.Errors);
+                return true;
+
             case AppException app when ErrorCatalog.IsKnown(app.Code):
+                if (app.Code is ErrorCodes.AnsibleServiceUnavailable or ErrorCodes.AnsibleServiceTimeout)
+                {
+                    // Contract response ServiceUnavailable carries Retry-After (openapi.yaml, ansible-integration.md §7.2).
+                    httpContext.Response.Headers.RetryAfter = ErrorCatalog.ToolingRetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
+
                 await problemWriter.WriteAsync(httpContext, ErrorCatalog.StatusOf(app.Code), app.Code, app.Message);
                 return true;
 

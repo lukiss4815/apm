@@ -1,4 +1,5 @@
 using Apm.Api.IntegrationTests.TestApi;
+using Apm.Infrastructure.Tooling;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
@@ -21,7 +22,10 @@ public enum AuthMode
 /// <summary>
 /// The real API host on a fresh Testcontainers database. The host runs in Development with
 /// <c>Database:ApplyMigrationsOnStartup=true</c> unless stated otherwise, so it migrates its database itself (AD-12).
-/// Test-only controllers (<see cref="TestEndpointsController"/>) are added as an application part.
+/// Development seeding stays off (<c>Database:SeedDataOnStartup=false</c>) unless a test sets it, so tests start with no
+/// host groups and an empty module catalog (database.md §9). The tooling service is always the
+/// <see cref="StubToolingHandler"/> behind the real tooling client; modules.json is the committed backend/config copy
+/// unless <c>Modules:ConfigPath</c> is overridden. Test-only controllers are added as an application part.
 /// </summary>
 public sealed class ApiFactory(
     string connectionString,
@@ -29,12 +33,20 @@ public sealed class ApiFactory(
     FakeIdentityProvider? identityProvider = null,
     string environment = "Development",
     bool applyMigrations = true,
-    IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<Program>
+    IReadOnlyDictionary<string, string>? settings = null,
+    StubToolingHandler? tooling = null,
+    Action<IServiceCollection>? configureServices = null) : WebApplicationFactory<Program>
 {
     public string ConnectionString { get; } = connectionString;
 
+    /// <summary>The stub behind the tooling client of this host.</summary>
+    public StubToolingHandler Tooling { get; } = tooling ?? new StubToolingHandler();
+
     /// <summary>Log entries written by the host (in addition to the regular providers).</summary>
     public CapturingLoggerProvider Logs { get; } = new();
+
+    /// <summary>backend/config/modules.json (the runtime copy of agent-docs/reference/modules.json).</summary>
+    public static string CommittedModulesConfig { get; } = FindCommittedModulesConfig();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -42,6 +54,8 @@ public sealed class ApiFactory(
         builder.UseEnvironment(environment);
         builder.UseSetting("ConnectionStrings:Apm", ConnectionString);
         builder.UseSetting("Database:ApplyMigrationsOnStartup", applyMigrations ? "true" : "false");
+        builder.UseSetting("Database:SeedDataOnStartup", "false");
+        builder.UseSetting("Modules:ConfigPath", CommittedModulesConfig);
 
         if (authMode == AuthMode.Jwt)
         {
@@ -59,6 +73,9 @@ public sealed class ApiFactory(
         builder.ConfigureTestServices(services =>
         {
             services.AddMvcCore().AddApplicationPart(typeof(TestEndpointsController).Assembly);
+
+            // Never call a real tooling service from the tests.
+            services.AddHttpClient(AnsibleToolingClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Tooling);
 
             if (authMode == AuthMode.TestHandler)
             {
@@ -78,6 +95,8 @@ public sealed class ApiFactory(
                 // Configure (not PostConfigure) so JwtBearer builds its configuration manager with this backchannel.
                 services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o => o.BackchannelHttpHandler = idp.Handler);
             }
+
+            configureServices?.Invoke(services);
         });
     }
 
@@ -87,5 +106,19 @@ public sealed class ApiFactory(
         var client = CreateClient();
         client.DefaultRequestHeaders.Add(TestAuthHandler.UserHeader, user);
         return client;
+    }
+
+    private static string FindCommittedModulesConfig()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var path = Path.Combine(dir.FullName, "backend", "config", "modules.json");
+            if (File.Exists(path))
+            {
+                return path;
+            }
+        }
+
+        throw new InvalidOperationException("backend/config/modules.json not found above " + AppContext.BaseDirectory);
     }
 }

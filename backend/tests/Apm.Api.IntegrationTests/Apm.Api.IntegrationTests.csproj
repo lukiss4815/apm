@@ -6,4 +6,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Recorded ansible-doc 2.22.0 docs served by StubToolingHandler (backend/tests/Fixtures/README.md). -->
+    <None Include="..\Fixtures\ansible-doc-2.22.0.docs.json" Link="Fixtures\ansible-doc-2.22.0.docs.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -1,6 +1,8 @@
 using System.Reflection;
 using Apm.Api.Auth;
 using Apm.Api.Errors;
+using Apm.Api.Routing;
+using Apm.Api.Seeding;
 using Apm.Api.Users;
 using Apm.Application;
 using Apm.Application.Interfaces;
@@ -23,7 +25,13 @@ builder.Services.AddApmProblemDetails();
 builder.Services.AddApmAuthentication(builder.Configuration);
 builder.Services.AddScoped<CurrentUserContext>();
 builder.Services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUserContext>());
+// {fqcn:fqcn}: a malformed FQCN does not match the route (404, api.md §3).
+builder.Services.Configure<RouteOptions>(options => options.SetParameterPolicy<FqcnRouteConstraint>(FqcnRouteConstraint.Name));
 builder.Services.AddControllers().AddApmModelValidation();
+
+// Development seeding, part 2 (background module import). The service checks AD-12 itself and otherwise does nothing.
+builder.Services.AddOptions<ModuleCatalogSeedingOptions>();
+builder.Services.AddHostedService<ModuleCatalogSeedingService>();
 
 var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
@@ -75,6 +83,13 @@ try
         app.Logger.LogInformation("Applying database migrations (Development, Database:ApplyMigrationsOnStartup=true).");
         await DatabaseMigrator.ApplyMigrationsAsync(app.Services, CancellationToken.None);
         app.Logger.LogInformation("Database migrations applied.");
+    }
+
+    // AD-12 / database.md §9: development seeding only in Development and only when explicitly enabled (compose sets it).
+    // Host groups are seeded here, synchronously, before the API accepts requests; the module import runs in the background.
+    if (DevelopmentSeeding.IsEnabled(app.Environment, app.Configuration))
+    {
+        await DevelopmentSeeding.SeedHostGroupsAsync(app.Services, app.Logger, CancellationToken.None);
     }
 
     await app.StartAsync();

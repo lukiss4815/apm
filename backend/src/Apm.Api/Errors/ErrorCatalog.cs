@@ -7,6 +7,9 @@ public static class ErrorCatalog
 {
     public const string TypeBaseUri = "https://apm.local/errors/";
 
+    /// <summary><c>Retry-After</c> of the 503 tooling errors (the contract does not fix a value; 10 s = the seeding retry interval).</summary>
+    public const int ToolingRetryAfterSeconds = 10;
+
     private static readonly Dictionary<string, (int Status, string Title)> Codes = new(StringComparer.Ordinal)
     {
         [ErrorCodes.ValidationFailed] = (400, "One or more fields are invalid."),
