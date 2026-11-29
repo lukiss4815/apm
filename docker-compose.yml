@@ -56,6 +56,7 @@ services:
     build:
       context: ./backend
       dockerfile: docker/tooling.Dockerfile
+      target: runtime   # explicit: the Dockerfile also has a tests stage (docker.md §6)
     user: "10001:10001"
     read_only: true
     tmpfs:
@@ -71,7 +72,7 @@ services:
       ASPNETCORE_HTTP_PORTS: "8080"
       HOME: /tmp/home
       Tooling__WorkRoot: /work
-      Tooling__ProcessTimeoutSeconds: "30"
+      Tooling__ProcessTimeoutSeconds: "30"          # must stay below the API's Tooling__TimeoutSeconds (75 s, api.md §9)
       Tooling__MaxConcurrentValidations: "2"
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
@@ -87,6 +88,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Database__ApplyMigrationsOnStartup: "true"   # honoured only in Development (AD-12)
+      Database__SeedDataOnStartup: "true"          # honoured only in Development (AD-12, database.md §9)
       ConnectionStrings__Apm: Host=postgres;Port=5432;Database=apm;Username=apm;Password=${APM_DB_PASSWORD:?}
       Auth__Issuer: http://localhost:8080/realms/apm
       Auth__MetadataAddress: http://keycloak:8080/realms/apm/.well-known/openid-configuration

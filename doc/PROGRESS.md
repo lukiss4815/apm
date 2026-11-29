@@ -58,6 +58,8 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 11 | B1 | Logi w formacie JSON (`AddJsonConsole`, AD-13) nie są włączone | B6 | otwarte |
 | 12 | B1 | Przy treści > 1 MB przeglądarka może zobaczyć zerwane połączenie zamiast 413 – obsłużyć błąd sieci w edytorze | F3c | otwarte |
 | 13 | F0 | Google Fonts (Roboto, Material Symbols Outlined) ładowane z `fonts.googleapis.com` / `fonts.gstatic.com` w `web/src/index.html` (dodane przez `ng add @angular/material`) – przenieść na fonty hostowane lokalnie, aby PWA działała offline | F7 | otwarte |
+| 14 | B2 | Klucze `choiceDescriptions` tracą kolejność w `jsonb` (obiekt) – lista `choices` zachowuje kolejność z `ansible-doc`; formularz modułu musi brać kolejność opcji wyboru z `choices`, nie z `choiceDescriptions` | F3b | otwarte |
+| 15 | B2 | `deniedOptions` są usuwane tylko z opcji najwyższego poziomu, nie z `suboptions` (żaden z 21 modułów MVP ich nie ma) – walidacja poziomu 1 po stronie serwera musi obejmować także opcje zagnieżdżone | B3 | otwarte |
 
 ## Dziennik
 

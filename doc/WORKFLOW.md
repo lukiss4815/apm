@@ -55,7 +55,7 @@ Każdy etap = **jedna sesja = jedna gałąź = jeden PR**. Jeśli etap wymaga wi
 **Środowisko**
 - [ ] Docker Desktop działa (`docker version` pokazuje Server).
 - [ ] `.env` istnieje i ma wartości (od B0).
-- [ ] Etapy backendu od B1: `docker compose up -d --build` → `docker compose ps` wszystko *healthy*
+- [ ] Etapy backendu od B1: `docker compose up -d --build --force-recreate` → `docker compose ps` wszystko *healthy*
       **przed** startem – żeby błąd po etapie był winą etapu, nie środowiska.
 - [ ] Etapy web od F1: `npm ci` w `./web`; działa mock albo backend – co etap potrzebuje.
 
@@ -74,7 +74,7 @@ Każdy etap = **jedna sesja = jedna gałąź = jeden PR**. Jeśli etap wymaga wi
 - [ ] Po każdej poprawce uruchomione **wszystkie** kryteria (G2), nie tylko poprawione.
 - [ ] Backend: `cd backend; dotnet build; dotnet test --solution Apm.slnx` – zielone, 0 ostrzeżeń.
 - [ ] Web: `cd web; npm run lint; npm test; npm run build` – zielone.
-- [ ] Backend: `docker compose up -d --build` nadal kończy się wszystkim *healthy*.
+- [ ] Backend: `docker compose up -d --build --force-recreate` nadal kończy się wszystkim *healthy*.
 
 **Mój przegląd**
 - [ ] `/code-review` (i `/security-review`, jeśli etap wymaga) – uwagi rozwiązane albo wpisane do „Otwarte sprawy”.
@@ -263,6 +263,7 @@ Najczęstsze sprawdzenia:
 | Agent nie otwiera PR | Brak `gh` albo brak logowania | `winget install GitHub.cli` → `gh auth login` |
 | GitHub Desktop/przeglądarka: niezaufany certyfikat | Sieć/DNS podmienia ruch | **Nigdy** nie akceptuj certyfikatu; Anuluj, sprawdź inną sieć (hotspot) |
 | Docker: `500 Internal Server Error … _ping` | Silnik Dockera nie działa | Zamknij Docker Desktop, `wsl --shutdown`, uruchom ponownie |
+| Po `docker compose up -d --build` nadal działa stary kod (zaobserwowane przed B2) | Zwykłe `up -d --build` zbudowało nowe obrazy, ale nie odtworzyło działających kontenerów | `docker compose up -d --build --force-recreate <usługi>`; sprawdź nowy `IMAGE ID` i `CREATED` w `docker compose images` |
 
 ## 9. Git – ściąga
 

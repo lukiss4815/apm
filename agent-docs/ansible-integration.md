@@ -26,7 +26,7 @@ Versions are exact pins. The versions actually used are stored with each import 
 
 ### Upgrade procedure
 1. Change the pins and `ansibleCore` in `modules.json` (both copies, docker.md §2) in one PR; rebuild the tooling image. Until both match, the import fails with 409 `module_import_failed` (§3.3).
-2. Run `Apm.AnsibleTooling.Tests` (inside the image) and the generator golden test (§5.7).
+2. Run `Apm.AnsibleTooling.Tests` (inside the image, docker.md §6) and the generator golden test (§5.7). Regenerate the recorded ansible-doc fixture of the API tests (`backend/tests/Fixtures/README.md`); the in-image test fails while it differs from the live output.
 3. Deploy, then an Admin runs *Import modules* (`POST /api/v1/modules/import`).
 4. Expect level-1 errors in existing **drafts** if options were removed or renamed; authors fix them. Submitted and approved versions are unaffected (their YAML is frozen).
 5. Re-check `reference/modules.json` constraints against the new module sources (§3.3).

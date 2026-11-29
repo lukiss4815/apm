@@ -114,9 +114,9 @@ docker compose exec postgres psql -U apm -d apm -c "select action, occurred_at f
 
 ## Wynik (wypełnij przed scaleniem)
 
-- **Sesje:** 
+- **Sesje:** 1 (plan + implementacja B2, follow-upy, `/code-review`, `/security-review`, poprawki po przeglądzie, G2), Opus 5.5
 - **PR:** #
 - **Data scalenia:** 
-- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** 
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
-- **Otwarte sprawy (→ `PROGRESS.md`):**
+- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** `operationId` sprawdzane testem metadanych endpointów (`EndpointDataSource`), bez `Microsoft.AspNetCore.OpenApi` – dokument `/openapi/v1.json` zostaje w B6; `Retry-After: 10` dla obu kodów 503 tooling (kontrakt nie podaje wartości); listy sortowane w porządku bajtowym (`COLLATE "C"`); PUT grupy z bieżącym opisem → bez zapisu, bez zmiany `updated_at`, bez audytu (jak PATCH modułu, D-12) – dopisane w `api.md` §2 i `workflow.md` §7; `modules.json` z więcej niż 100 modułami → 409 `module_import_failed` przed wywołaniem tooling (limit `/v1/module-docs`); po `/code-review`: update/archiwizacja grupy i PATCH modułu blokują wiersz (`SELECT … FOR UPDATE` w jawnej transakcji), import z seedingu sprawdza pusty katalog ponownie wewnątrz blokady importu (`onlyIfEmpty`); `FqcnRouteConstraint` z `IParameterLiteralNodeMatchingPolicy`, żeby `GET`/`PATCH /modules/import` dawały 405, nie 404; `tooling.Dockerfile` z etapami `build` → `tests-build` → `base` → `tests` \| `runtime`, compose buduje jawnie `target: runtime`, testy `Apm.AnsibleTooling.Tests` z Ansible uruchamiane w obrazie (`APM_ANSIBLE_TESTS=1`), na hoście i w CI pomijane; test FQCN vs `schema.sql` w tooling pomijany w obrazie (brak repozytorium w kontekście); fixture `backend/tests/Fixtures/ansible-doc-2.22.0.docs.json` + `README.md` z regeneracją, krok w `ansible-integration.md` §2; nowe pakiety `Microsoft.Extensions.Http` i `Microsoft.Extensions.Logging.Abstractions` 10.0.15 (Infrastructure); tooling `ThrowOnBadRequest = false` (nieczytelny JSON → 400, nie 500); timeouty: proces tooling 30 s < klient API 75 s (api.md §9)
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** import 21 / 2.22.0 (2×); file.state: choices + choiceDescriptions (6); command bez free_form; copy: requiredOneOf + mutuallyExclusive; debug wyłączony → import → nadal wyłączony → włączony; author → 403; 'all' → 400 (errors.name); 'web' → 409 host_group_name_taken; restart API → 3 grupy bez duplikatów; audyt: dane startowe z actor_id NULL.
+- **Otwarte sprawy (→ `PROGRESS.md`):** nowe #14 (kolejność `choiceDescriptions` w `jsonb` → formularz bierze kolejność z `choices`, F3b) i #15 (`deniedOptions` tylko na najwyższym poziomie → walidacja poziomu 1 opcji zagnieżdżonych, B3)
