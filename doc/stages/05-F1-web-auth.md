@@ -96,11 +96,33 @@ npm run build
 Get-ChildItem -Recurse dist | Select-String -Pattern "MockAuth" -List     # pusto (nazwę klasy weź z kodu)
 ```
 
+**Wymuszony 401** (zalogowany, DevTools → *Network* otwarte, kod w konsoli). Biblioteka trzyma stan
+w `sessionStorage` pod kluczem `0-apm-web`: access token w `authzData`, ID/refresh token w
+`authnResult` (szczegóły: `web/README.md` → *Tokens*).
+
+1. Zepsuty access token → jedno odświeżenie i jedno ponowienie, bez logowania:
+   ```js
+   const k = '0-apm-web', s = JSON.parse(sessionStorage[k]);
+   s.authzData = 'broken';
+   sessionStorage[k] = JSON.stringify(s);
+   ```
+   Oczekiwane: `GET /api/v1/me` **401** → `POST …/openid-connect/token` (`grant_type=refresh_token`)
+   **200** → `GET /api/v1/me` **200**.
+2. Zepsuty access token i refresh token → odświeżenie się nie udaje → logowanie:
+   ```js
+   const k = '0-apm-web', s = JSON.parse(sessionStorage[k]);
+   s.authzData = 'broken';
+   s.authnResult.refresh_token = 'broken';
+   sessionStorage[k] = JSON.stringify(s);
+   ```
+   Oczekiwane: `GET /api/v1/me` **401** → `POST …/token` **400** → przekierowanie do logowania
+   Keycloak → po zalogowaniu `POST …/token` (`authorization_code`) **200** → `GET /api/v1/me` **200**.
+
 ## Wynik (wypełnij przed scaleniem)
 
-- **Sesje:** 
+- **Sesje:** 1 (plan + implementacja F1, follow-upy, `/code-review`, `/security-review`, poprawki po przeglądzie, G2), Opus 5.5
 - **PR:** #
 - **Data scalenia:** 
-- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** 
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
-- **Otwarte sprawy (→ `PROGRESS.md`):**
+- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** `angular-auth-oidc-client` przypięty dokładnie (`22.0.3`, `npm install -E`); jedna abstrakcja `AuthService` (guardy, interceptor, powłoka) – Keycloak w `OidcAuthService`, mock w `auth.providers.mock.ts`, podmieniany przez `fileReplacements` (`auth.providers.ts` → `auth.providers.mock.ts`), oba pliki eksportują `provideAppAuth()` i `authHttpInterceptors`; użytkownik mock wybierany `?mockUser=admin` (`sessionStorage`, inne wartości → `author`); stan biblioteki w `sessionStorage` (`0-apm-web`: access token w `authzData`, ID/refresh token w `authnResult`), `ignoreNonceAfterRefresh` i `disableRefreshTokenOfflineAccessScopeWarning` (Keycloak, refresh token bez `offline_access`); interceptor: 400 `validation_failed` bez komunikatu (mapowanie pól, F3), 403/409 – komunikat i błąd przekazany dalej, przeładowanie zasobu robi wywołujący (F2+), 409 `concurrency_conflict` bez komunikatu (dialog F3), 429 bez `Retry-After` → 60 s (własna wartość, api.md jej nie podaje); link *Reviews* tylko z rolą `Reviewer`; po `/code-review`: błędy ponowionego żądania inne niż 401 obsługiwane jak pierwsze, `authorize()` najwyżej raz na stronę (nowy `state`/PKCE nadpisywałby poprzedni), `adminGuard` (`canMatch` działa przed `canActivate` rodzica) najpierw sprawdza sesję, błąd `/me` → zostaje na bieżącym adresie zamiast *Not allowed*; powrót do żądanego adresu po logowaniu – własny inicjalizator zamiast `withAppInitializerAuthCheck()` (`checkAuth`, potem `Location.replaceState`) i `triggerAuthorizationResultEvent: true` (bez tego biblioteka po wymianie kodu sama wywołuje `router.navigateByUrl(postLoginRoute = '/')` i nadpisuje przywrócony adres – błąd znaleziony w przeglądarce, odtworzony testem `login-deep-link.spec.ts` z prawdziwą biblioteką: własny klucz RSA, JWKS, token endpoint), tylko względna ścieżka aplikacji (`/…`, bez `//`, `/\`, schematu, znaków sterujących, maks. 2000 znaków, ten sam origin), inaczej `/playbooks`; budżet initial: ostrzeżenie 700 kB, błąd 1 MB (uzasadnienie w `frontend.md` §2; F0 ≈220 kB → F1 ≈580 kB, z czego biblioteka OIDC ≈140 kB i Material/CDK powłoki ≈165 kB); komponenty Material importowane jako samodzielne dyrektywy; `src/main.ts` sformatowany prettierem
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** authorize: scope openid profile email, S256, state, nonce, bez offline_access; author: tylko Playbooks, /admin → Not allowed; reviewer: + Reviews; admin: + menu Admin; logout z id_token_hint i powrotem na localhost:4200; wymuszone 401 (authzData): me 401 → token 200 → me 200; z popsutym refresh token: token 400 → logowanie; mock: Anna Author / ?mockUser=admin → Adam Admin, Bearer mock.
+- **Otwarte sprawy (→ `PROGRESS.md`):** nowa #23 (rezygnacja per żądanie z globalnego przejścia na *Not found* przy 404, np. `HttpContextToken` – F2)

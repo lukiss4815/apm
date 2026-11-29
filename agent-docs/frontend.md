@@ -22,6 +22,8 @@
 
 Do not add state-management libraries (NgRx etc.) in the MVP; services with signals are enough.
 
+**Bundle budget** (`angular.json`, `production`): initial **warning 700 kB**, error 1 MB (raw size). Reason: `angular-auth-oidc-client` (≈140 kB) and the Material shell (toolbar, button, menu, snack-bar + CDK overlay, ≈165 kB) must be eager; F1 is ≈580 kB (F0: ≈220 kB). The remaining ≈120 kB are headroom, not room for features: every feature stays lazy (§3), and a warning means something eager was added that should not be. Import Material components as standalone directives (`MatButton`, `MatMenu`, …), not whole NgModules.
+
 ## 3. Structure
 ```
 web/src/app/

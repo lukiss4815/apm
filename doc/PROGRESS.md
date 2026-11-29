@@ -67,6 +67,7 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 20 | audyt | ~~Brak testów CORS: preflight z `http://localhost:4200` (nagłówek `Authorization`), nagłówki eksponowane, obcy origin bez `Access-Control-Allow-Origin`, nagłówki CORS także na odpowiedziach błędów (401, 4xx z handlera wyjątków)~~ | audyt, część 2 | zamknięte (audyt, część 2) – `CorsTests` (13 testów), `SetPreflightMaxAge` 10 min |
 | 21 | audyt | ~~CI nie buduje obrazów (oba Dockerfile) i nie uruchamia testów tooling wymagających Ansible (`APM_ANSIBLE_TESTS`) – job `tooling`: `docker build --target tests` + `docker run --network none`~~ | audyt, część 2 | zamknięte (audyt, część 2) – job CI `tooling` (testy w obrazie, higiena obrazu runtime, obraz API) i `config` |
 | 22 | audyt | `apm-mobile` ma nadal `offline_access` jako zakres opcjonalny (dostaje token offline, 30 dni) – zdecydować, czy mobile używa tokenów offline (bezpieczne przechowywanie, `authentication.md` §5), razem z #3; potem usunąć zakres albo wpisać wyjątek do `.github/scripts/check-realm.mjs` | M1 | otwarte |
+| 23 | F1 | Interceptor błędów przy każdym 404 z API przechodzi na stronę *Not found* (frontend.md §7) – także przy żądaniach pobocznych (np. podrzędna lista w widoku). Potrzebna rezygnacja per żądanie, np. `HttpContextToken` (`SKIP_NOT_FOUND_PAGE`) sprawdzany w `error.interceptor.ts`, + test; dopisać w frontend.md §7 | F2 | otwarte |
 
 ## Dziennik
 
