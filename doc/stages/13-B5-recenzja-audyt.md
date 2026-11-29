@@ -28,7 +28,7 @@ Read first: AGENTS.md, agent-docs/implementation-stages.md (stage B5), and: work
 api.md §3–7, database.md §6 (review insert rule), reference/openapi.yaml (reviews and audit paths).
 
 Scope: only B5. Operations: createReview, listPendingReviews, listAuditEvents. Complete allowedActions
-(Submit, Review, Archive, CreateDraft) for all resources.
+with Review (the other actions exist since B3/B4) and check all of them for all resources.
 Work on the current branch feat/b5-review-audit (check with `git branch --show-current`; stop if it differs).
 
 Pay special attention to:

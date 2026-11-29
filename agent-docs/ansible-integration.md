@@ -67,7 +67,7 @@ Top level: `ansibleCore` (the ansible-core version the configuration was checked
 
 URL values (`get_url.url`, `git.repo`) must not contain credentials either – checked by level 1 (§4.3).
 
-- `constraints` – rules between options, copied from each module's `argument_spec` in the ansible-core 2.22 sources (**ansible-doc does not expose them**). Option names are the documented canonical names (e.g. apt's spec says `package`, the documented name is `name`).
+- `constraints` – rules between options, copied from each module's `argument_spec` in the ansible-core 2.22 sources (**ansible-doc does not expose them**). Option names are the documented canonical names (e.g. apt's spec says `package`, the documented name is `name`). Exception: `copy` has no such rules in its `argument_spec`; its `mutuallyExclusive`/`requiredOneOf` for `content`/`src` come from the checks of the `copy` action plugin (`src and content are mutually exclusive`, `src (or content) is required`). **(verified)** against the 2.22.0 sources: every rule of `modules.json` matches, including `systemd_service` `requiredBy` (`state`, `enabled`, `masked` each require `name`). A change to `constraints` takes effect only after the next *Import modules* (`POST /api/v1/modules/import`), because the catalog stores them per module.
 
 ### 3.3 Import pipeline (`POST /api/v1/modules/import`, Admin)
 1. API reads `modules.json` (`Modules:ConfigPath`, docker.md §6) and checks it **before** calling the tooling: the file exists and parses, `ansibleCore` is set, `modules` is not empty, every FQCN matches `^[a-z0-9_]+\.[a-z0-9_]+\.[a-z0-9_]+$` (the `module_definitions_fqcn_format` regex of `schema.sql`), no FQCN appears twice, and no option is both basic and denied. The complete list of pre-checks (`ModuleCatalogConfigValidator` and the config reader), each → 409 `module_import_failed` with a `detail` naming the problem (never the file path):
@@ -102,7 +102,7 @@ From the module's `doc` object only `short_description` and `options` are used; 
 
 Storage: the normalized option map (denied options removed) is stored in `module_definitions.options_schema` and served unchanged as `ModuleDefinition.options`. `constraints` do not come from ansible-doc and are not part of that map: they are stored in the separate column `module_definitions.constraints` (`{}` when the module has none) and served as `ModuleDefinition.constraints`.
 
-Types present in the 21 modules **(verified)**: `str`, `bool`, `int`, `float`, `path`, `raw`, `list` (always with `elements: str`), `dict`. Option descriptions **and** `short_description` may contain Ansible markup (`O(opt)`, `V(value)`, `C(code)`, `I()`, `B()`, `U()`, `L(text,url)`, `M(module)`; e.g. dnf: `Manages packages with the I(dnf) package manager`); the API passes it through unchanged (also in `ModuleSummary.shortDescription`), the client renders it safely ([frontend.md](frontend.md)).
+Types present in the imported catalog of the 21 modules **(verified in the database after the import)**: `str`, `bool`, `int`, `float` (only `user.expires`), `path`, `raw` (`mode`, `directory_mode`, `git.umask`), `list` (always with `elements: str`). The only `dict` option of the 21 modules is `get_url.headers`, which is denied and therefore removed, so no imported option has type `dict` and none has `suboptions`; level-1 rules for `dict` values and `suboptions` are tested with synthetic module definitions. Option descriptions **and** `short_description` may contain Ansible markup (`O(opt)`, `V(value)`, `C(code)`, `I()`, `B()`, `U()`, `L(text,url)`, `M(module)`; e.g. dnf: `Manages packages with the I(dnf) package manager`); the API passes it through unchanged (also in `ModuleSummary.shortDescription`), the client renders it safely ([frontend.md](frontend.md)).
 
 ## 4. From module definition to form and back
 
@@ -115,42 +115,54 @@ Types present in the 21 modules **(verified)**: `str`, `bool`, `int`, `float`, `
 | `path` | text input, monospace | string |
 | `int` / `float` | number input (integer-only for `int`) | JSON number |
 | `raw` | text input (hint for `mode`: write `0644`, quoted) | string |
-| `list` (`elements: str`/`int`) | chip/tag input | JSON array |
+| `list` (`elements: str`; every list of the 21 modules) | chip/tag input | JSON array of values of the `elements` type |
 | `dict` | key/value rows | JSON object with string values |
-| anything else / `suboptions` | not rendered; shown as "not supported in APM" | – |
+| anything else / an option with `suboptions` | not rendered; shown as "not supported in APM" | – (level 1 rejects any value, §4.3) |
 
 Common rules: `required` → required marker + client-side required validator; `default` → shown as placeholder/hint, **not pre-filled** (an unset option means "module default" and is not emitted); `basicOptions` first, the rest under *Advanced options* (alphabetical); `deniedOptions` never appear; `constraints` are shown as hints near the involved fields.
 
 ### 4.2 Parameter representation
 `playbook_tasks.params` is a JSON object: keys = canonical option names, values = literal JSON values. Nothing else (no Jinja, no aliases). Example: `{"name": ["nginx"], "state": "present", "update_cache": true}`.
 
+**What a save stores** is the request's `params` after the two normalizations of level 1 (§4.3), not the raw request: empty values (`null`, `""`, `[]`, `{}`) are removed, and `\r\n` is replaced by `\n` in every string (option values, list elements, dict values). Task and playbook names are stored as sent (they are rejected, not normalized, when invalid). `getVersion` therefore returns the normalized params, and the YAML hash of a Draft is always computed from them.
+
 ### 4.3 Level-1 validation (backend, own code) – runs on save, preview, validate and submit
 Errors use keys relative to the request body; **task indexes are 0-based array indexes** (`tasks[2]` = third task). Messages are short English sentences.
 
+**Level 1 owns every content rule**, including the length, pattern, enum and range limits written in the request schemas of `openapi.yaml` (`minLength`, `maxLength`, `pattern`, `enum`, `minimum`, `minItems`, `maxItems`). Model binding (api.md §3 step 2) checks only JSON syntax, JSON types and required properties – so a stale `rowVersion` (409) wins over every rule below, and preview reports all of them in its 200 body. Save, validate and submit return level-1 errors as 400 `validation_failed`; preview returns them in `errors` (api.md §4). Level 1 must catch everything a database `CHECK` constraint would reject: a `CHECK` violation reaching the API is a bug and becomes 500 (api.md §6.2).
+
 | Check | Error key example |
 |---|---|
-| Playbook name 1–200 chars, no control characters (create/update playbook only – the save and preview bodies carry no name) | `name` |
-| 1–10 distinct target groups, existing; archived groups only if already in this Draft | `targetGroupIds` |
+| Playbook name 1–200 chars, not blank after trimming spaces (the database checks `length(trim(name)) > 0`), no control characters; description ≤ 2000 chars (create/update playbook only – the save and preview bodies carry no name) | `name`, `description` |
+| Target groups distinct and existing; archived groups only if already in this Draft. Count: create playbook and save 1–10; preview 0–10 (0 is reported as an error with the same key, the YAML gets `hosts: []`); validate and submit ≥ 1 | `targetGroupIds` |
 | ≤ 200 tasks; `tasks[i].position == i + 1` | `tasks`, `tasks[3].position` |
-| Task name 1–200 chars, single line | `tasks[0].name` |
+| Task `id` (save only; preview ignores ids): absent for a new task, otherwise the id of a task of **this** Draft, used at most once in the request. An unknown id, an id of another version or a repeated id is an error. | `tasks[2].id` |
+| Task name 1–200 chars, not blank after trimming spaces, single line (no `\n`) | `tasks[0].name` |
 | Module exists and is enabled | `tasks[1].moduleFqcn` |
 | Option name exists (canonical name; an alias gives "use `<name>`") | `tasks[1].params.pkg` |
-| Option not denied | `tasks[4].params.free_form` |
-| Value matches the type table in §4.1; `choices` respected; list elements typed | `tasks[0].params.state` |
+| Option not denied – checked **recursively**: a `deniedOptions` name is also rejected as a key at any nesting level of a value (inside objects and inside objects in lists), with its full key | `tasks[4].params.free_form`, `tasks[0].params.<opt>.<denied>`, `tasks[0].params.<opt>[1].<denied>` |
+| Option with `suboptions` (not supported in APM, §4.1): any value is rejected as a whole | `tasks[3].params.<opt>` |
+| Value matches the type table in §4.1 (`int`: a JSON integer within 64 bits; `float`: any JSON number; `str`/`path`/`raw`: a JSON string; `list`: an array whose elements match `elements`); `choices` respected (for a list: every element) | `tasks[0].params.state` |
 | Empty values (`null`, `""`, `[]`, `{}`) are removed before checks; then `required` options present | `tasks[2].params.dest` |
 | `constraints` (mutuallyExclusive, requiredOneOf, requiredTogether, requiredIf, requiredBy) | `tasks[2].params.content` |
-| Strings: no NUL/control chars except `\n` and `\t` (`\r\n` → `\n`), ≤ 100 000 chars | `tasks[2].params.content` |
+| Strings: `\r\n` → `\n` first; then no NUL/control chars except `\n` and `\t` (a lone `\r` is a control character), ≤ 100 000 chars | `tasks[2].params.content` |
 | `dict` keys match `^[A-Za-z0-9_.-]{1,128}$` (prevents templating in keys) | `tasks[5].params.<dict option>` |
 | URL options (`get_url.url`, `git.repo`) contain no credentials: no userinfo (`user:pass@`) in `http(s)`/`ssh`/`git` URLs | `tasks[1].params.url` |
 | Condition: `fact` ∈ {`os_family`, `distribution`, `distribution_major_version`}, `operator` ∈ {`==`, `!=`}, `value` matches `^[A-Za-z0-9._-]{1,64}$`; requires `gatherFacts = true` | `tasks[0].condition` |
 | Generated YAML ≤ 1 MB | `tasks` |
-| **Submit only:** at least one task and at least one target group (a Draft may be saved and validated without them) | `tasks`, `targetGroupIds` |
+| **Submit only:** at least one task (the ≥ 1 target group rule of validate and submit is in the target-group row) | `tasks` |
+
+The two normalizations (empty values removed, `\r\n` → `\n`) also define what a save stores (§4.2).
+
+Testing the table (B3a): every row has a unit test of the validator that asserts its error key. Rows that only apply to an operation B3 does not expose (validate, submit) are tested through the validator's operation parameter; the `dict` and `suboptions` rows use a synthetic module definition (§3.4: no imported option has them).
 
 Why level 1 is needed although ansible-lint exists **(verified)**: ansible-lint does **not** check arguments of modules that have an action plugin (`has_action: true` in ansible-doc: `command`, `copy`, `debug`, `dnf`, `package`, `reboot`, `service`, `shell`), and it does **not** enforce `mutually_exclusive` even for regular modules (e.g. `lineinfile` `regexp` + `search_string` passed). Level 1 is the only place where these rules are checked with field-level messages.
 
 ## 5. YAML generation
 
-`IPlaybookYamlGenerator` in `Apm.Infrastructure`, implemented with YamlDotNet. Input: playbook id, version number, playbook name, ordered target group names, play settings, ordered tasks. Output: `GeneratedPlaybook { string Yaml; string Sha256; IReadOnlyList<TaskLines> Tasks }`.
+`IPlaybookYamlGenerator` is an Application port ([architecture.md §2.1](architecture.md#21-dependency-rules-enforced-by-project-references)); `YamlPlaybookGenerator` in `Apm.Infrastructure` implements it with YamlDotNet. Input: playbook id, version number, playbook name, ordered target group names, play settings, ordered tasks; **each task carries the `basicOptions` of its module** (they decide the params order, §5.2). Output: `GeneratedPlaybook { string Yaml; string Sha256; IReadOnlyList<TaskLines> Tasks }` (`TaskLines`: §5.6).
+
+**Generation from stored data never throws.** getVersion (for `validation`), the save response, download, validate and submit generate from the database. Stored values passed level 1 when they were saved, and the schema guarantees the parts emitted without `!unsafe` (condition `CHECK`s, FQCN foreign key and format, group-name format), so a Draft that became invalid later – its module was disabled, a re-import removed an option – still generates its stored content unchanged; level 1 reports the problem on the next save or validate. Unvalidated request data never reaches the generator: preview runs level 1 first and passes only the elements without errors (§5.2, *Preview*).
 
 The play `name` is the **playbook name** (read when the YAML is generated). Renaming a playbook therefore changes the YAML of its Draft and makes its validation `Outdated` (detected by hash, §6.5); the author validates again. Submitted versions are unaffected – their YAML is frozen with the name at submission time.
 
@@ -200,16 +212,23 @@ Input [examples/install-nginx.input.json](reference/examples/install-nginx.input
 | Header | Two comment lines exactly as above (playbook id + version number). No user text, no timestamps, no status. |
 | Document | `---` then a sequence with exactly one play. LF line endings, UTF-8 without BOM, ends with a newline. |
 | Play keys (order) | `name`, `hosts`, `become`, `gather_facts`, `tasks` – always all five. |
-| `hosts` | Target group names in `position` order joined with `:` (union). Names are validated identifiers, emitted plain. |
-| Task keys (order) | `name`, `when` (if condition), `become` (if not null), `changed_when` (if not null), then the module FQCN key with params. |
-| Params order | Options from `basicOptions` in their order, then the remaining set options alphabetically. |
-| Strings (user data) | Tag `!unsafe`. Single-line → double-quoted. Contains `\n` → literal block (`|`, `|-` or `|+` chosen by trailing newlines). If a literal block cannot represent the text (e.g. first line starts with a space), use double-quoted with escapes. |
-| Booleans / numbers | Plain `true`/`false`; numbers in invariant culture. |
+| `hosts` | Target group names in `position` order joined with `:` (union). Names are validated identifiers, emitted plain. **Zero groups → `hosts: []`** (empty flow sequence). **(verified)** `ansible-playbook --syntax-check` rejects it (`Hosts list cannot be empty`), which is why validate and submit require ≥ 1 group (§4.3); preview and a Draft without groups still generate. |
+| Task keys (order) | `name`, `when` (if condition), `become` (if not null), `changed_when` (if not null), then the module FQCN key with params. `when` is a plain scalar **without** a tag – it is an expression built only from allow-listed parts (§5.4). |
+| Params order | Options from the task's `basicOptions` in their order, then the remaining set options alphabetically (ordinal). |
+| Strings (user data) | Tag `!unsafe`. **Double-quoted** when the text has no `\n`, and also for multi-line text that a plain literal block would change or need an indentation indicator for: it starts with a space, a tab or a line break; a line ends with a space or a tab; or a line consists only of spaces/tabs. Every other multi-line text → **literal block**, chomping by trailing newlines: none `\|-`, exactly one `\|`, two or more `\|+`. Non-ASCII characters are written as UTF-8, not escaped (YamlDotNet escapes only characters outside the BMP, as `\UXXXXXXXX`). |
+| Booleans / numbers | Plain `true`/`false`. `int` values as decimal integers; `float` values that are integral as decimal integers, others with `double.ToString("R", CultureInfo.InvariantCulture)`. Values are read from the stored JSON, so the text is the same for every generation of the same Draft. |
 | Lists | Block sequences, **indented under their key** (`name:` then `  - item`). **(verified)** Non-indented sequences fail ansible-lint `yaml[indentation]`. |
 | Dicts | Block mappings; keys plain (validated identifiers), values per the string rule. |
 | Empty task list | `tasks: []` (allowed in a Draft preview; submit requires ≥ 1 task). |
+| Preview | Built from the unsaved request after level 1; every element with a level-1 error is **omitted**: a task whose `moduleFqcn` is invalid, unknown or disabled (the whole task); an invalid task name (the `name` key); an unknown or denied option, an option with `suboptions`, a value of the wrong type or outside `choices`, or a string that breaks the string rule (that param); an invalid `dict` entry (that entry); an invalid condition, incl. one without `gatherFacts` (the `when` key); an unknown target group or an archived one not already in the Draft (that group; duplicates once). Errors that belong to no single element (`position`, task count, missing `required` options, `constraints`, YAML size) omit nothing. Tasks keep their array order. |
 
-YamlDotNet notes: use the low-level `Emitter` (`YamlDotNet.Core`) with events (`Scalar` with tag `!unsafe` and `ScalarStyle.DoubleQuoted` / `ScalarStyle.Literal`), and enable indented sequences in the emitter settings. Write the two header lines to the `TextWriter` before emitting. Verify the exact API names in the YamlDotNet version you install; if the emitter output differs from the golden file only in formatting that ansible-lint accepts, update the golden file in the same PR and explain why.
+YamlDotNet notes – use the low-level `Emitter` (`YamlDotNet.Core`) with events and check these settings against the version you install (they were read from the YamlDotNet sources):
+- `Scalar` events with tag `!unsafe` (and `isPlainImplicit`/`isQuotedImplicit` false, so the tag is written) and `ScalarStyle.DoubleQuoted` / `ScalarStyle.Literal`; `hosts: []` and `tasks: []` as flow sequences.
+- `EmitterSettings`: indented sequences (`WithIndentedSequences()`); **`WithNewLine("\n")`** – the default is `Environment.NewLine`, i.e. CRLF on Windows, where the golden test also runs; **`WithBestWidth(int.MaxValue)`** – double-quoted scalars are folded at the best width (current versions default to `int.MaxValue`, older ones to 80).
+- Write the two header lines to the `TextWriter` with explicit `"\n"` (not `WriteLine`, which uses `Environment.NewLine`) before emitting. The document start is explicit (`---`), the document end implicit (no `...`).
+- Apply the string rule above yourself: YamlDotNet would emit a literal block with an indentation indicator (`|2`) for text that starts with a space or a line break – **(verified)** Ansible accepts `!unsafe |2-`, but APM uses double quotes there for readable, predictable output – and switches to double-quoted on its own only for trailing spaces and whitespace-only lines.
+
+If the emitter output differs from the golden file only in formatting that ansible-lint accepts, update the golden file in the same PR and explain why.
 
 ### 5.3 Determinism and hashing
 - Same input → byte-identical output (no dictionary iteration order dependence, no culture-dependent formatting).
@@ -226,8 +245,10 @@ Structured only: `{fact, operator, value}` → `ansible_facts['<fact>'] <operato
 ### 5.6 Line map
 After emitting, parse the YAML with YamlDotNet's parser and record for each task item of `tasks` its start and end line (1-based) and the line of each param key. Used to map tool issues to tasks/fields (§6.4).
 
+`TaskLines { int Position; int StartLine; int EndLine; IReadOnlyDictionary<string, int> ParamLines }` – `Position` = the task's 1-based position, `StartLine` = the line of its `- name:`, `EndLine` = its last line (for a literal block, its last content line), `ParamLines` = option name → line of its key.
+
 ### 5.7 Golden test (required)
-`Apm.Infrastructure.Tests` loads `examples/install-nginx.input.json`, runs the generator and compares with `examples/install-nginx.yml` byte by byte. `Apm.AnsibleTooling.Tests` runs syntax-check and lint on the same file inside the tooling image (must pass with zero issues).
+`Apm.Infrastructure.Tests` loads `examples/install-nginx.input.json`, takes each task's `basicOptions` from `reference/modules.json` (the input file has none), runs the generator and compares with `examples/install-nginx.yml` byte by byte. `Apm.AnsibleTooling.Tests` runs syntax-check and lint on the same file inside the tooling image (must pass with zero issues).
 
 ## 6. Validation pipeline
 

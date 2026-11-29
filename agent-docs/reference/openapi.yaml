@@ -339,6 +339,10 @@ paths:
     post:
       tags: [Playbooks]
       summary: Create a playbook together with version 1 (Draft) (Author)
+      description: |
+        409 only when a database guard rejects the insert although the request passed level-1 validation,
+        e.g. a selected host group was archived concurrently (`host_group_archived`). Mapping:
+        agent-docs/api.md §6.2.
       operationId: createPlaybook
       requestBody:
         required: true
@@ -356,6 +360,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
 
   /api/v1/playbooks/{playbookId}:
@@ -539,9 +544,11 @@ paths:
       summary: Live YAML preview of an unsaved editor state of a version (saves nothing)
       description: |
         Clients call it with ~300 ms debounce while editing a Draft. Returns 200 whenever the body is
-        well-formed: level-1 problems come back in `errors` (same keys as ProblemDetails.errors) together
-        with the best-effort YAML of the valid parts. Playbook name, id and version number come from the
-        stored version, so the header and play name match what will be validated.
+        well-formed (JSON syntax, JSON types, required properties). Level-1 problems, including the length,
+        pattern, enum and range limits of the request schema, come back in `errors` (same keys as
+        ProblemDetails.errors), and the YAML omits every element that has a level-1 error
+        (agent-docs/ansible-integration.md §5.2). Playbook name, id and version number come from the stored
+        version, so the header and play name match what will be validated.
       operationId: previewVersionYaml
       requestBody:
         required: true
@@ -613,7 +620,8 @@ paths:
       summary: Validate the saved Draft (author) – level 1, then syntax-check and ansible-lint
       description: |
         Synchronous (typically a few seconds, hard timeout configured in the backend).
-        Level-1 errors → 400 without running the tools. Tool failures are NOT HTTP errors: they are
+        Level-1 errors → 400 without running the tools; for validate, level 1 also requires at least one
+        target group (key `targetGroupIds`). Tool failures are NOT HTTP errors: they are
         returned as runs with `success: false` and `issues`.
       operationId: validateVersion
       responses:
@@ -1249,7 +1257,7 @@ components:
       type: object
       description: |
         Same as VersionUpdate without `rowVersion`. `targetGroupIds` may be empty while the user is still
-        editing; level-1 validation reports it in the response `errors`.
+        editing (the YAML then has `hosts: []`); level-1 validation reports it in the response `errors`.
       required: [targetGroupIds, become, gatherFacts, tasks]
       properties:
         targetGroupIds:

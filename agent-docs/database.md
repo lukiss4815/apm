@@ -219,7 +219,7 @@ If external identity providers are added later (deferred, D-01), they are config
 |Invariant|Application|Database|
 |---|---|---|
 |At most one Draft per playbook|409 `draft_already_exists`|partial unique index `playbook_versions_one_draft_uq`|
-|Version numbers unique and positive per playbook|next number = max + 1 inside the transaction|unique index `playbook_versions_number_uq`|
+|Version numbers unique and positive per playbook|next number = max(existing numbers) + 1 inside the transaction – a discarded Draft's number may be used again (its audit events keep the old `version_id`); a concurrent create that loses the race (`23505`) → 409 `draft_already_exists`|unique index `playbook_versions_number_uq`|
 |Draft has no frozen YAML; submitted versions have YAML + `submitted_at`|handler sets both on submit|`playbook_versions_submitted_consistent`|
 |Only Draft content can change (tasks, groups, settings)|409 `version_not_draft`|triggers `playbook_versions_guard`, `playbook_tasks_guard`, `pvtg_guard`|
 |Submit requires ≥1 task, ≥1 target group and successful syntax-check **and** ansible-lint on the exact YAML|409 `validation_required`|`playbook_versions_guard` compares `apm_sha256_hex(generated_yaml)` with the latest run per tool|
@@ -289,15 +289,19 @@ Do not add indexes without a query that needs them. Text search in the MVP uses 
     
 - `user_identities` maps the external identity pair `(issuer, subject)` to a local user. Configure the unique index `user_identities_issuer_subject_uq` on this pair and the FK to `users`.
     
-- `jsonb` columns: map `params` to `System.Text.Json.Nodes.JsonObject` (or `string`) with a value converter **and** a value comparer, so that changes are detected. Values are stored exactly as received after level-1 validation and type normalization. The same applies to `options_schema`, `constraints`, `issues` and `details`.
+- `jsonb` columns: map `params` to `System.Text.Json.Nodes.JsonObject` (or `string`) with a value converter **and** a value comparer, so that changes are detected. `params` stores the request's values after the level-1 normalizations (empty values removed, `\r\n` → `\n`, `ansible-integration.md` §4.2) – nothing else is changed. The same applies to `options_schema`, `constraints`, `issues` and `details`.
     
 - `xmin`: `builder.Property(v => v.RowVersion).HasColumnName("xmin").IsRowVersion();` with `public uint RowVersion { get; set; }`. The explicit column name is required because the snake_case convention would otherwise name it `row_version`; the migration must not create a column for it (`xmin` is a system column). The API exposes it as `rowVersion`; a mismatch raises `DbUpdateConcurrencyException` → 409 `concurrency_conflict`.
     
-- **Saving a Draft always sets** `**playbook_versions.updated_at**`**.** Changing only tasks or groups would otherwise leave the version row untouched and `xmin` unchanged, breaking optimistic concurrency.
+- **Saving a Draft always sets** `**playbook_versions.updated_at**`**.** Changing only tasks or groups would otherwise leave the version row untouched and `xmin` unchanged, breaking optimistic concurrency. Also mark the property modified explicitly (`Entry(version).Property(v => v.UpdatedAt).IsModified = true`): EF sends no `UPDATE` when the new value equals the old one – e.g. two saves at the same instant of a frozen `TimeProvider` in tests – and `xmin` would then not change.
     
 - **`playbooks.updated_at` = last activity on the playbook.** Set it in the same transaction on: rename/description change, archive, create Draft, save Draft, discard Draft, submit, review. It drives the default list sort (`updatedAt_desc`) and `PlaybookSummary.updatedAt`.
     
 - Draft save replaces the task list: existing task ids are kept (updated), missing ones deleted, new ones inserted. Because positions are swapped during reordering, the `UNIQUE (version_id, position)` constraints are **DEFERRABLE INITIALLY DEFERRED** (checked at commit). EF Core cannot express deferrable constraints – see §7.
+    
+- **Target groups are replaced as a diff, never by delete + insert:** a group that stays keeps its `playbook_version_target_groups` row (only `position` is updated), removed groups are deleted, new ones inserted. `pvtg_group_active` fires on `INSERT`, so re-inserting an archived group the Draft already had would fail although level 1 allows it. Create Draft inserts the copied (non-archived) groups with positions renumbered `1..n` in their original order.
+    
+- **Operations that check the playbook's state lock its row first** (`SELECT … FOR UPDATE`, inside an explicit transaction – the B2 pattern of `IHostGroupRepository.FindForUpdateAsync`): update and archive playbook, create Draft, save Draft, discard Draft (and submit, B4). Concurrent changes of one playbook then run one after the other, so e.g. a save cannot pass its "not archived" check while an archive commits, and two create-draft requests do not both see "no Draft".
     
 - **Do not modify the tracked** `**PlaybookVersion**` **when inserting a review.** The trigger sets `status`; if EF also updates the row, the update hits an immutable version and fails. Insert the `Review`, save, then reload the version (`Entry(version).ReloadAsync()`).
     
