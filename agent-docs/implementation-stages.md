@@ -72,20 +72,44 @@ If documentation is contradictory or a criterion cannot be met, stop and describ
   4. Non-Admin → 403 on create group / import / patch module; group named `all` → 400; duplicate → 409 `host_group_name_taken`.
 
 ### B3 – Playbooks, drafts, YAML
-- **Read:** workflow.md, ansible-integration.md §4–5, api.md, database.md §6, backend-architecture.md §17, reference/examples/.
-- **Deliver:** playbook endpoints (create with v1, list with paging/filter/sort, get, update, archive); versions list; create Draft (copy rules); save Draft (level 1, full replace, `rowVersion`); preview; download; generator with line map; `allowedActions` for playbooks and versions (Edit/Delete/Download at this stage). Also two items carried over from B1/B2 (`doc/PROGRESS.md` #10, #15): database trigger errors (SQLSTATE `23514`) raised by the new write endpoints are mapped to HTTP 409 with the closest code and logged at warning level (architecture.md §2.2); level-1 validation rejects denied options at every nesting level (`suboptions`), not only top-level options – the import removes `deniedOptions` only from top-level options.
+Done in two sessions on the same branch (`feat/b3-playbooks-drafts-yaml`, one PR): **B3a** builds the generator and the level-1 validator as pure code, **B3b** the 12 endpoints on top of them. B3a is complete when its criteria pass; B3b reuses its code and does not rewrite it.
+
+#### B3a – YAML generator and level-1 validator (no database)
+- **Read:** ansible-integration.md §3.2, §3.4, §4 and §5, architecture.md §2.1–2.2, backend-architecture.md §10, reference/modules.json, reference/examples/ (both files).
+- **Deliver:**
+  - `IPlaybookYamlGenerator` (Application port) with `GeneratedPlaybook` and `TaskLines`, and `YamlPlaybookGenerator` (Infrastructure, YamlDotNet pinned in `Directory.Packages.props`) following ansible-integration.md §5 exactly: `!unsafe`, string rule, `hosts: []`, params order from the task's `basicOptions`, line map, SHA-256, LF, UTF-8 without BOM.
+  - The level-1 validator (Application) as pure code. Input: the request content, the module definitions and host groups it refers to, the current Draft's group and task ids, and the operation (create/update playbook, save, preview, validate, submit). Output: the error dictionary (keys of api.md §6) plus the normalized params (ansible-integration.md §4.2) and, for preview, the elements without errors. This is open item #15 (`doc/PROGRESS.md`): an option with `suboptions` is rejected as a whole, and denied names are checked recursively.
+  - No repositories, endpoints, migrations or database access.
 - **Acceptance:**
-  1. Golden test: generator output equals `reference/examples/install-nginx.yml` byte by byte.
-  2. Level-1 tests: each row of ansible-integration.md §4.3 has a test asserting the error key.
-  3. Saving with a stale `rowVersion` → 409 `concurrency_conflict`; saving only a task change bumps `rowVersion`.
-  4. Reordering tasks (swap positions) saves without constraint errors.
-  5. Create Draft when one exists → 409 `draft_already_exists`; archived groups are not copied.
-  6. Download: correct `Content-Disposition` filename and `X-Content-Sha256`.
-  7. A forced trigger violation (SQLSTATE `23514`) in a write endpoint returns 409 ProblemDetails, not 500 (test); a denied option inside `suboptions` gives a level-1 error with its full key (unit test with a synthetic definition).
+  1. Golden test (`Apm.Infrastructure.Tests`, `basicOptions` from `reference/modules.json`): the output equals `reference/examples/install-nginx.yml` byte by byte, on Windows and in CI.
+  2. Every row of ansible-integration.md §4.3 has a unit test asserting its error key. The rows of operations B3 does not expose use the validator's operation parameter. The `dict` and `suboptions` rows use a synthetic definition, and a denied name nested in a value gives its full key (`tasks[0].params.<opt>.<denied>`).
+  3. String rule: one generator test each for single-line, `|`, `|-`, `|+`, a first line starting with a space (→ double-quoted), a line ending with a space (→ double-quoted) and non-ASCII text. `{{ lookup('pipe','id') }}` stays a literal `!unsafe` value in the play name, task names, params, list elements and dict values. Zero groups → `hosts: []`, no tasks → `tasks: []`. The same input twice gives identical bytes.
+  4. Line map: for the golden file, every task's start and end line and every param key line are asserted.
+  5. Preview: one test per omitted element kind (ansible-integration.md §5.2, *Preview*): bad FQCN, unknown option, denied option, invalid dict entry, invalid condition, unknown group.
+
+#### B3b – Playbook and version endpoints
+- **Read:** workflow.md, api.md, database.md §4 and §6, backend-architecture.md §8 and §17, architecture.md §2.2, ansible-integration.md §4.2, §5 (introduction and *Preview* row) and §6.5, reference/openapi.yaml (paths `/playbooks` and `/versions` except validations, submit and reviews).
+- **Before:** the dev catalog was imported with the old `modules.json`; run *Import modules* once (`POST /api/v1/modules/import` as `admin`) so the `systemd_service` `requiredBy` rules of D-14 are in the database. Integration tests import from the file and need nothing.
+- **Deliver:**
+  - The 12 operations: `listPlaybooks`, `createPlaybook`, `getPlaybook`, `updatePlaybook`, `archivePlaybook`, `listVersions`, `createDraft`, `getVersion`, `updateDraft`, `deleteDraft`, `previewVersionYaml`, `downloadVersionYaml`.
+  - The repositories they need (playbooks, versions, host groups by ids, module definitions by FQCNs), domain behaviour of the playbook entities, and the playbook row lock (database.md §6).
+  - Unit of work: `DbUpdateConcurrencyException` → 409 `concurrency_conflict`, trigger/CHECK translation, and translation of errors raised at commit time (api.md §6.2, architecture.md §2.2). This is open item #10.
+  - `allowedActions`: **Edit, Delete, Download** (versions) and **Update, Archive, CreateDraft** (playbooks). Validate and Submit come in B4, Review in B5.
+  - `validation` of `PlaybookVersion` per ansible-integration.md §6.5 (always `NotRun` until B4 stores runs), the audit events of workflow.md §7, and the `EndpointNameTests` rows.
+- **Acceptance:**
+  1. Saving with a stale `rowVersion` → 409 `concurrency_conflict`, also when the body breaks a level-1 rule (e.g. an empty task name); saving only a task change bumps `rowVersion`.
+  2. Reordering tasks (swap positions) and reordering target groups save without constraint errors; a Draft that keeps an archived group can be saved.
+  3. Create Draft when one exists → 409 `draft_already_exists`; archived groups are not copied and the positions are renumbered; `parentVersionId` = source; version number = max + 1.
+  4. Download: correct `Content-Disposition` filename (slug rule of api.md §8, incl. truncation) and `X-Content-Sha256` = SHA-256 of the body.
+  5. Preview returns 200 with `errors` for a body with level-1 errors (incl. a schema limit such as an empty task name) and omits the invalid elements from the YAML; only malformed JSON or a wrong JSON type gives 400.
+  6. A forced trigger violation (`DbCommandInterceptor`, api.md §6.2) in `createPlaybook` returns 409 `host_group_archived` ProblemDetails, stores nothing and logs a warning; a `CHECK` violation maps to 500 (unit-of-work test).
+  7. `allowedActions` are asserted for: the author on their own Draft (v1 and v > 1), another Author, an Admin, a Reviewer-only user, and an archived playbook.
+  8. Every B3 write operation writes exactly its audit events of workflow.md §7 in the same transaction (create playbook: two); an update without a change writes none.
+  9. `EndpointNameTests` contains the 12 operations.
 
 ### B4 – Validation and submit
 - **Read:** ansible-integration.md §6–8, workflow.md §2 and §6, api.md §9.
-- **Deliver:** tooling `POST /v1/validate`; validation endpoint (sync), runs history, `ValidationState`, submit, rate limiting (incl. the 429 `rate_limited` ProblemDetails wiring, api.md §6.1), error mapping for tooling failures/timeouts.
+- **Deliver:** tooling `POST /v1/validate`; validation endpoint (sync, level 1 incl. ≥ 1 target group), runs history, `ValidationState`, submit, `allowedActions` **Validate** and **Submit** (api.md §5), rate limiting (incl. the 429 `rate_limited` ProblemDetails wiring, api.md §6.1), error mapping for tooling failures/timeouts and the B4 rows of api.md §6.2.
 - **Acceptance:**
   1. The golden playbook validates as `Passed`; changing one param makes it `Outdated`; validating again → `Passed`.
   2. A `command` task without `changedWhen`/`creates` → `Failed` with an issue `no-changed-when` mapped to that task's `taskPosition`.
@@ -97,7 +121,7 @@ If documentation is contradictory or a criterion cannot be met, stop and describ
 
 ### B5 – Review, pending list, audit, end-to-end
 - **Read:** workflow.md (all), api.md §5–6.
-- **Deliver:** review endpoint, pending reviews, audit events endpoint with filters and access rules, complete `allowedActions` (Submit, Review, Archive, CreateDraft).
+- **Deliver:** review endpoint, pending reviews, audit events endpoint with filters and access rules, `allowedActions` **Review** (api.md §5) – the other actions exist since B3/B4; B5 checks them all in the end-to-end scenario (e.g. no `Archive` while a version is InReview).
 - **Acceptance:**
   1. The scenario in workflow.md §8 runs as one integration test with the five test users.
   2. Self-review → 403 `self_review_forbidden` (also for a user with Admin); reject without comment → 400.
