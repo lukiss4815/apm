@@ -16,6 +16,8 @@
     <!-- IHttpClientFactory for the tooling client and ILogger in Infrastructure (architecture.md §2.1). -->
     <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
+    <!-- YAML generator: low-level Emitter and Parser only (ansible-integration.md §5.2). -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
   <ItemGroup Label="Api">
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />

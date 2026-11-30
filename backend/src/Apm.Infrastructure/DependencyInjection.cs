@@ -4,6 +4,7 @@ using Apm.Infrastructure.Modules;
 using Apm.Infrastructure.Persistence;
 using Apm.Infrastructure.Persistence.Repositories;
 using Apm.Infrastructure.Tooling;
+using Apm.Infrastructure.Yaml;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IModuleRepository, ModuleRepository>();
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<IModuleCatalogConfigSource, ModuleCatalogConfigSource>();
+        services.AddSingleton<IPlaybookYamlGenerator, YamlPlaybookGenerator>();
 
         AddTooling(services);
 
