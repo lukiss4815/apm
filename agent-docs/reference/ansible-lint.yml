@@ -16,3 +16,5 @@ warn_list:
   - name[casing]
   - command-instead-of-module
   - command-instead-of-shell
+  # Tabs are legitimate content (e.g. a Makefile in copy.content); level 1 allows \t (ansible-integration.md §4.3).
+  - no-tabs
