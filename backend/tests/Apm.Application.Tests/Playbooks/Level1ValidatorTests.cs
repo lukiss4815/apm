@@ -316,6 +316,16 @@ public sealed class Level1ValidatorTests
         AssertKeys(Version(Level1Operation.Save, Content(Task(1, Synthetic, new JsonObject { ["tags"] = new JsonArray("a", "b") }))));
     }
 
+    [Fact]
+    public void Float_outside_the_double_range_is_an_error_at_its_key()
+    {
+        // §4.3: `float` = a finite JSON number. 1e400 is valid JSON but not a finite double.
+        var tooLarge = new JsonObject { ["name"] = "u", ["expires"] = JsonNode.Parse("1e400") };
+
+        AssertKeys(Version(Level1Operation.Save, Content(Task(1, "ansible.builtin.user", tooLarge))), "tasks[0].params.expires");
+        AssertKeys(Version(Level1Operation.Save, Content(Task(1, "ansible.builtin.user", new JsonObject { ["name"] = "u", ["expires"] = JsonNode.Parse("-1.5e300") }))));
+    }
+
     // --- row: empty values removed, then required options
 
     [Theory]
