@@ -106,6 +106,8 @@ public class ProvisionCurrentUserHandlerTests
 
         public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public void Add(User user) => Added.Add(user);
 
         public Task SaveChangesAsync(CancellationToken cancellationToken)

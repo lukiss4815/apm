@@ -37,6 +37,14 @@ public sealed class TestEndpointsController : ControllerBase
     [HttpGet("app-error-unknown")]
     public IActionResult AppErrorUnknown() => throw new AppException("playbook_locked", "internal lock detail: row 42 held by pid 7");
 
+    /// <summary>What the unit of work throws for a CHECK violation: must become 500 internal_error (api.md §6.2).</summary>
+    [HttpGet("check-violation")]
+    public IActionResult CheckViolation() => throw new DatabaseCheckViolationException("playbooks_name_not_blank");
+
+    /// <summary>A trigger error no use case mapped: must become 500 internal_error.</summary>
+    [HttpGet("trigger-unmapped")]
+    public IActionResult TriggerUnmapped() => throw new DatabaseTriggerException("trg_immutable_row");
+
     /// <summary>What the database triggers see for the current user in this request (apm_has_role on users.roles).</summary>
     [HttpGet("role-snapshot")]
     public async Task<IActionResult> RoleSnapshot([FromServices] AppDbContext db, [FromServices] ICurrentUser currentUser, CancellationToken cancellationToken)

@@ -108,6 +108,8 @@ public sealed class ImportModulesAuthorizationTests
 
         public Task<ModuleDefinition?> GetAsync(string fqcn, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public Task<IReadOnlyDictionary<string, ModuleDefinition>> GetByFqcnsAsync(IReadOnlyCollection<string> fqcns, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<ModuleDefinition?> FindForUpdateAsync(string fqcn, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<ModuleDefinition>> ListAllTrackedAsync(CancellationToken cancellationToken) => throw new NotSupportedException();

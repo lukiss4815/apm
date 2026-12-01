@@ -1,0 +1,114 @@
+using System.Text.Json.Nodes;
+using Apm.Application.Common.Errors;
+using Apm.Application.Common.Exceptions;
+using Apm.Domain;
+using Apm.Domain.Entities;
+
+namespace Apm.Application.Features.Playbooks;
+
+/// <summary>Error responses shared by the playbook and version handlers (api.md §3, §6).</summary>
+internal static class PlaybookErrors
+{
+    public static AppException PlaybookNotFound() => new(ErrorCodes.NotFound, "The playbook does not exist.");
+
+    public static AppException VersionNotFound() => new(ErrorCodes.NotFound, "The version does not exist.");
+
+    public static AppException Forbidden(string message) => new(ErrorCodes.Forbidden, message);
+
+    public static AppException PlaybookArchived() => new(ErrorCodes.PlaybookArchived, "The playbook is archived and read-only.");
+
+    public static AppException VersionNotDraft() => new(ErrorCodes.VersionNotDraft, "Only a Draft can be changed or discarded.");
+
+    public static AppException DraftAlreadyExists() =>
+        new(ErrorCodes.DraftAlreadyExists, "The playbook already has a Draft. Continue it or discard it first.");
+
+    public static AppException FirstVersionNotDeletable() =>
+        new(ErrorCodes.FirstVersionNotDeletable, "Version 1 cannot be discarded; archive the playbook instead.");
+
+    public static AppException HasVersionInReview() =>
+        new(ErrorCodes.PlaybookHasVersionInReview, "The playbook has a version in review and cannot be archived now.");
+
+}
+
+/// <summary>
+/// The trigger branches the playbook use cases can reach in a race (api.md §6.2 trigger table), each matched by function and
+/// message start (texts of reference/schema.sql, checked by a test). Branches not listed – e.g. the role check of
+/// <c>trg_playbook_versions_guard</c> – are not mapped and stay a 500.
+/// </summary>
+public static class PlaybookTriggerCases
+{
+    public static readonly TriggerCase GroupArchived = new(
+        TriggerConflicts.PvtgGroupActive, "Host group is archived",
+        ErrorCodes.HostGroupArchived, "A selected target group was archived in the meantime.");
+
+    public static readonly TriggerCase VersionOfArchivedPlaybook = new(
+        TriggerConflicts.PlaybookVersionsGuard, "Cannot create a version of an archived playbook",
+        ErrorCodes.PlaybookArchived, "The playbook was archived in the meantime.");
+
+    public static readonly TriggerCase ChildrenOfNonDraft = new(
+        TriggerConflicts.DraftChildrenGuard, "Children of a version in status ",
+        ErrorCodes.VersionNotDraft, "The version is no longer a Draft.");
+
+    public static readonly TriggerCase UpdateOfNonDraft = new(
+        TriggerConflicts.PlaybookVersionsGuard, "A version in status ",
+        ErrorCodes.VersionNotDraft, "The version is no longer a Draft.");
+
+    public static readonly TriggerCase DeleteOfNonDraft = new(
+        TriggerConflicts.PlaybookVersionsGuard, "Only a Draft can be deleted",
+        ErrorCodes.VersionNotDraft, "The version is no longer a Draft.");
+
+    public static readonly TriggerCase DeleteOfFirstVersion = new(
+        TriggerConflicts.PlaybookVersionsGuard, "Version 1 cannot be deleted",
+        ErrorCodes.FirstVersionNotDeletable, "Version 1 cannot be discarded; archive the playbook instead.");
+
+    public static readonly TriggerCase ArchiveWithVersionInReview = new(
+        TriggerConflicts.PlaybooksGuard, "Cannot archive a playbook with a version in review",
+        ErrorCodes.PlaybookHasVersionInReview, "A version of the playbook was submitted for review in the meantime.");
+
+    public static IReadOnlyList<TriggerCase> All { get; } =
+    [
+        GroupArchived, VersionOfArchivedPlaybook, ChildrenOfNonDraft, UpdateOfNonDraft, DeleteOfNonDraft, DeleteOfFirstVersion,
+        ArchiveWithVersionInReview,
+    ];
+}
+
+/// <summary>Audit events of the playbook and version operations (workflow.md §7); playbook_id / version_id always filled.</summary>
+internal static class PlaybookAudit
+{
+    public static AuditEvent Playbook(string action, Playbook playbook, Guid actorId, DateTimeOffset now, JsonObject? details = null) =>
+        AuditEvent.Create(now, actorId, action, AuditEntityTypes.Playbook, playbook.Id.ToString(), details, playbookId: playbook.Id);
+
+    public static AuditEvent Version(string action, PlaybookVersion version, Guid actorId, DateTimeOffset now, JsonObject? details = null) =>
+        AuditEvent.Create(
+            now,
+            actorId,
+            action,
+            AuditEntityTypes.Version,
+            version.Id.ToString(),
+            details,
+            playbookId: version.PlaybookId,
+            versionId: version.Id);
+
+    public static AuditEvent DraftCreated(PlaybookVersion version, Guid actorId, DateTimeOffset now) =>
+        Version(AuditActions.VersionDraftCreated, version, actorId, now, new JsonObject
+        {
+            ["versionNumber"] = version.VersionNumber,
+            ["parentVersionId"] = version.ParentVersionId?.ToString(),
+        });
+}
+
+/// <summary>Converts the validated request content into the domain's task content.</summary>
+internal static class VersionContentMapping
+{
+    /// <summary>Tasks after level 1, with the normalized params (what a save stores, ansible-integration.md §4.2).</summary>
+    public static IReadOnlyList<TaskContent> ToTaskContents(VersionContentInput content, IReadOnlyList<JsonObject> normalizedParams) =>
+        content.Tasks.Select((t, i) => new TaskContent(
+                t.Id,
+                t.Name,
+                t.ModuleFqcn,
+                normalizedParams[i],
+                t.Condition is { } c ? new TaskCondition(c.Fact, c.Operator, c.Value) : null,
+                t.Become,
+                t.ChangedWhen))
+            .ToList();
+}

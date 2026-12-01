@@ -129,6 +129,34 @@ public sealed class ErrorShapeTests(TestHostFixture host) : IClassFixture<TestHo
     }
 
     [Fact]
+    public async Task Check_constraint_violation_becomes_500_internal_error_and_is_logged_as_an_error()
+    {
+        // api.md §6.2: a CHECK violation means level 1 let an invalid value through (a bug) – never a 4xx.
+        using var client = host.Factory.CreateClientAs("author");
+
+        using var response = await client.GetAsync("/api/v1/_test/check-violation", TestContext.Current.CancellationToken);
+
+        var problem = await Problem.AssertAsync(response, 500, "internal_error");
+        Assert.DoesNotContain("playbooks_name_not_blank", problem.GetRawText(), StringComparison.Ordinal);
+        var logged = Assert.Single(host.Factory.Logs.Entries, e => e.Exception is Application.Common.Exceptions.DatabaseCheckViolationException);
+        Assert.Equal(Microsoft.Extensions.Logging.LogLevel.Error, logged.Level);
+        Assert.Equal("Apm.Api.Errors.ApiExceptionHandler", logged.Category);
+    }
+
+    [Fact]
+    public async Task Unmapped_trigger_error_becomes_500_internal_error_and_is_logged_as_an_error()
+    {
+        // A trigger the use case does not map (e.g. an immutable-row guard) is a bug, not a race: 500 (api.md §6.2).
+        using var client = host.Factory.CreateClientAs("author");
+
+        using var response = await client.GetAsync("/api/v1/_test/trigger-unmapped", TestContext.Current.CancellationToken);
+
+        await Problem.AssertAsync(response, 500, "internal_error");
+        var logged = Assert.Single(host.Factory.Logs.Entries, e => e.Exception is Application.Common.Exceptions.DatabaseTriggerException);
+        Assert.Equal(Microsoft.Extensions.Logging.LogLevel.Error, logged.Level);
+    }
+
+    [Fact]
     public void Error_catalog_equals_the_contract_error_codes()
     {
         var contract = ContractErrorCodes();

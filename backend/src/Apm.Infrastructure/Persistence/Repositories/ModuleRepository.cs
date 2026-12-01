@@ -38,6 +38,18 @@ internal sealed class ModuleRepository(AppDbContext db) : IModuleRepository
     public Task<ModuleDefinition?> GetAsync(string fqcn, CancellationToken cancellationToken)
         => db.ModuleDefinitions.AsNoTracking().SingleOrDefaultAsync(m => m.Fqcn == fqcn, cancellationToken);
 
+    public async Task<IReadOnlyDictionary<string, ModuleDefinition>> GetByFqcnsAsync(IReadOnlyCollection<string> fqcns, CancellationToken cancellationToken)
+    {
+        if (fqcns.Count == 0)
+        {
+            return new Dictionary<string, ModuleDefinition>(StringComparer.Ordinal);
+        }
+
+        return await db.ModuleDefinitions.AsNoTracking()
+            .Where(m => fqcns.Contains(m.Fqcn))
+            .ToDictionaryAsync(m => m.Fqcn, StringComparer.Ordinal, cancellationToken);
+    }
+
     public async Task<ModuleDefinition?> FindForUpdateAsync(string fqcn, CancellationToken cancellationToken)
     {
         RowLocks.EnsureTransaction(db);

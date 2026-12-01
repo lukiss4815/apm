@@ -27,7 +27,11 @@ builder.Services.AddScoped<CurrentUserContext>();
 builder.Services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUserContext>());
 // {fqcn:fqcn}: a malformed FQCN does not match the route (404, api.md §3).
 builder.Services.Configure<RouteOptions>(options => options.SetParameterPolicy<FqcnRouteConstraint>(FqcnRouteConstraint.Name));
-builder.Services.AddControllers().AddApmModelValidation();
+builder.Services.AddControllers()
+    // A JSON string where the contract has a number is a wrong JSON type (api.md §3 step 2: 400); the web defaults would
+    // accept "1" for an integer.
+    .AddJsonOptions(options => options.JsonSerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict)
+    .AddApmModelValidation();
 
 // Development seeding, part 2 (background module import). The service checks AD-12 itself and otherwise does nothing.
 builder.Services.AddOptions<ModuleCatalogSeedingOptions>();
