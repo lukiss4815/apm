@@ -71,6 +71,7 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 24 | Dependabot (#23) | Podbicie Keycloaka (np. 26.8.2 → 26.9.0) wymaga ponownego eksportu wbudowanych zakresów do `realm-apm.json` w tym samym PR (`authentication.md` §2) – Dependabot tego nie zrobi; ograniczyć Keycloaka do patch albo uzupełniać jego PR ręcznie | B6 | otwarte |
 | 25 | Dependabot (#23) | Łatki .NET przychodzą jako osobne PR-y (obraz `aspnet`/`sdk`, NuGet, `global.json`) i każdy osobno nie przejdzie `check-pins` – łączyć ręcznie albo rozważyć grupowanie wielu ekosystemów | B6 | otwarte |
 | 26 | B3a | `ansible-lint` 26.11.0 wypisuje na stderr traceback (`ERROR Error trying to append skipped rules` … `RuntimeError: Error in matching skip comment to a task`) także dla czystych plików (golden `install-nginx.yml`: exit 0, 0 wyników SARIF) – odfiltrować go albo nie zapisywać stderr lint w `validation_runs.output` (ansible-integration.md §6.3, §7.2) | B4 | otwarte |
+| 27 | B3a | Automatyczny test w obrazie tooling: wygenerowane playbooki z trudnymi przypadkami (yes/on/null, liczby float, U+2028, bloki `|`, `!unsafe` z `lookup`) wczytywane przez `DataLoader` Ansible i porównywane z wejściem – „prawda z PyYAML” w CI zamiast ręcznej próby z B3a | B4 | otwarte |
 
 ## Dziennik
 
