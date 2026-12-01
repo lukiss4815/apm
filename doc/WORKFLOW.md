@@ -75,6 +75,7 @@ Każdy etap = **jedna sesja = jedna gałąź = jeden PR**. Jeśli etap wymaga wi
 - [ ] Backend: `cd backend; dotnet build; dotnet test --solution Apm.slnx` – zielone, 0 ostrzeżeń.
 - [ ] Web: `cd web; npm run lint; npm test; npm run build` – zielone.
 - [ ] Backend: `docker compose up -d --build --force-recreate` nadal kończy się wszystkim *healthy*.
+- [ ] Etap z endpointami: sprawdzenie na działającym stosie z prawdziwymi tokenami Keycloak (§7, `Get-ApmToken` / `Invoke-Apm`) – ścieżka poprawna + kluczowe 403/409, komendy i wyniki w raporcie (`implementation-stages.md` §2).
 
 **Mój przegląd**
 - [ ] `/code-review` (i `/security-review`, jeśli etap wymaga) – uwagi rozwiązane albo wpisane do „Otwarte sprawy”.

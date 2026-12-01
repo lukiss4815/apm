@@ -70,6 +70,8 @@ Implementation: ASP.NET Core Controllers. Use one controller class per resource 
 
 All authenticated users can read all playbooks in the MVP, so "not visible" never applies: 404 means "does not exist". A malformed path id (not a UUID, or an FQCN that does not match the pattern) is also 404 – the route does not match – not 400. Invalid **query** values (`pageSize=500`, unknown `sort`, bad date) are 400 (step 2) – unlike body limits, query limits stay in step 2.
 
+JSON types are strict for **every** endpoint (B3b decision): a JSON string where the contract has a number (e.g. `"position": "1"`, `"rowVersion": "5"`) is a wrong JSON type → 400 at step 2, keyed by its path (`tasks[0].position`). The API sets `JsonNumberHandling.Strict`; the ASP.NET Core web defaults would otherwise read numbers from strings.
+
 Step 1 applies to routes that exist: a path that matches no route is 404 `not_found` with or without a token (B1 decision – there is no global fallback authorization policy, so an unmatched request never reaches the 401 handler).
 
 ## 4. Request/response notes per area
@@ -205,8 +207,8 @@ Not in the table (→ 500, error log): the role checks of `trg_playbook_versions
 
 - Paged lists (`/playbooks`, `/audit-events`): query `page` (1-based, default 1), `pageSize` (default 20, max 100). Response `{items, page, pageSize, totalCount}`. Out-of-range page → empty `items`, not an error.
 - Small dictionaries (`/modules`, `/host-groups`, `/playbooks/{id}/versions`, `/reviews/pending`, `/versions/{versionId}/validations`) return plain arrays.
-- Filters are explicit query parameters from the contract; `search` is a case-insensitive substring match (`ILIKE`, input escaped). Unknown query parameters are ignored.
-- Sorting (`/playbooks` only): `sort=<field>_<asc|desc>` from the allowed list in the contract; default `updatedAt_desc`. `/audit-events` has no `sort` parameter: always `occurredAt` descending. Ties are broken by `id` to keep paging stable.
+- Filters are explicit query parameters from the contract; `search` is a case-insensitive substring match (`ILIKE`, input escaped); a `search` value with control characters (e.g. `%00`, `%0A`) is an invalid query value → 400 with the key `search` (B3b decision; PostgreSQL cannot take NUL in a text parameter). Unknown query parameters are ignored.
+- Sorting (`/playbooks` only): `sort=<field>_<asc|desc>` from the allowed list in the contract; default `updatedAt_desc`. `/audit-events` has no `sort` parameter: always `occurredAt` descending. Ties are broken by `id` to keep paging stable. `name_asc` / `name_desc` compare the lowercased name in byte order (`lower(name) COLLATE "C"`), independent of the database's default collation, then `id` (B3b decision).
 
 ## 8. Downloads
 

@@ -35,6 +35,7 @@ internal sealed class PlaybookTaskConfiguration : IEntityTypeConfiguration<Playb
         builder.Property(t => t.WhenValue);
         builder.Property(t => t.Become);
         builder.Property(t => t.ChangedWhen);
+        builder.Ignore(t => t.Condition); // computed from the when_* columns
 
         builder.HasOne<ModuleDefinition>().WithMany()
             .HasForeignKey(t => t.ModuleFqcn)

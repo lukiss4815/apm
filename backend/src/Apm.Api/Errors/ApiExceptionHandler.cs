@@ -25,6 +25,12 @@ public sealed partial class ApiExceptionHandler(ProblemWriter problemWriter, ILo
                     httpContext, StatusCodes.Status400BadRequest, ErrorCodes.ValidationFailed, validation.Message, validation.Errors);
                 return true;
 
+            case DatabaseGuardConflictException guard when ErrorCatalog.IsKnown(guard.Code):
+                // A trigger caught a race the Application check could not see (api.md §6.2): 409, logged as a warning.
+                LogGuardConflict(logger, guard.TriggerFunction, guard.Code, guard);
+                await problemWriter.WriteAsync(httpContext, ErrorCatalog.StatusOf(guard.Code), guard.Code, guard.Message);
+                return true;
+
             case AppException app when ErrorCatalog.IsKnown(app.Code):
                 if (app.Code is ErrorCodes.AnsibleServiceUnavailable or ErrorCodes.AnsibleServiceTimeout)
                 {
@@ -50,6 +56,9 @@ public sealed partial class ApiExceptionHandler(ProblemWriter problemWriter, ILo
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Rejected a bad request with status {StatusCode}.")]
     private static partial void LogBadRequest(ILogger logger, int statusCode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Database trigger {TriggerFunction} rejected a write that passed the application checks (concurrent change); answered with {Code}.")]
+    private static partial void LogGuardConflict(ILogger logger, string triggerFunction, string code, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "AppException with error code '{Code}' that is not in the contract's ErrorCode catalog.")]
     private static partial void LogUnknownCode(ILogger logger, string code, Exception exception);

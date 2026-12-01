@@ -33,5 +33,15 @@ internal sealed class HostGroupRepository(AppDbContext db) : IHostGroupRepositor
     public async Task<IReadOnlyList<string>> GetExistingNamesAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken)
         => await db.HostGroups.Where(g => names.Contains(g.Name)).Select(g => g.Name).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, HostGroup>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return new Dictionary<Guid, HostGroup>();
+        }
+
+        return await db.HostGroups.AsNoTracking().Where(g => ids.Contains(g.Id)).ToDictionaryAsync(g => g.Id, cancellationToken);
+    }
+
     public void Add(HostGroup group) => db.HostGroups.Add(group);
 }

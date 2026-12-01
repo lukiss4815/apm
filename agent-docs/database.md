@@ -367,7 +367,7 @@ The test fails on any difference. It reads `agent-docs/reference/schema.sql` dir
 
 ## 8. Behaviour tests for the database (required)
 
-Port these scenarios as SQL-level integration tests against the migrated database and `reference/schema.sql`. `OK` = statement succeeds, `ERR` = must fail with SQLSTATE `23514` or a constraint violation. Test SQL always supplies `id` explicitly (the migrated database has no id defaults); other columns may rely on their defaults. Seed users: Author-only, Reviewer-only, Author+Reviewer, a second Author-only, and Admin+Author+Reviewer. Test users exist in Keycloak; for database-level tests, seed corresponding local users and identity mappings as required.
+Port these scenarios as SQL-level integration tests against the migrated database and `reference/schema.sql`. `OK` = statement succeeds, `ERR` = must fail with SQLSTATE `23514` or a constraint violation. Each `ERR` test asserts the exact SQLSTATE and the constraint name or trigger message of the rule it targets, never just "some error" (backend-architecture.md §20.4). Test SQL always supplies `id` explicitly (the migrated database has no id defaults); other columns may rely on their defaults. Seed users: Author-only, Reviewer-only, Author+Reviewer, a second Author-only, and Admin+Author+Reviewer. Test users exist in Keycloak; for database-level tests, seed corresponding local users and identity mappings as required.
 
 |Area|Scenario → expected|
 |---|---|

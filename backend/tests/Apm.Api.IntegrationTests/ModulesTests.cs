@@ -35,6 +35,19 @@ public sealed class ModulesTests(PostgresContainerFixture postgres)
 
     // ---------------------------------------------------------------- acceptance 1
 
+    [Theory]
+    [InlineData("a%00b")] // NUL: PostgreSQL rejects it in a text parameter (500 before the fix)
+    [InlineData("a%0Ab")]
+    public async Task Search_with_control_characters_is_400_not_a_500(string search)
+    {
+        await using var host = await ModuleHost.StartAsync(postgres);
+        using var client = host.As("author");
+
+        using var response = await client.GetAsync($"/api/v1/modules?search={search}", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["search"], Errors(await Problem.AssertAsync(response, 400, "validation_failed")).Keys);
+    }
+
     [Fact]
     public async Task Import_returns_21_and_2_22_0_stores_21_enabled_modules_and_writes_one_audit_event()
     {

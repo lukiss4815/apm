@@ -25,7 +25,14 @@ public static class ProblemDetailsSetup
     public static IMvcBuilder AddApmModelValidation(this IMvcBuilder mvc)
     {
         // Attribute errors are keyed by JSON names (tasks[0].name), not C# names (Tasks[0].Name).
-        mvc.AddMvcOptions(options => options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider()));
+        mvc.AddMvcOptions(options =>
+        {
+            options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
+
+            // Free-form JSON (task params) is checked by level 1, not walked by the model validator; [Required] on the
+            // property itself still applies.
+            options.ModelMetadataDetailsProviders.Add(new SuppressChildValidationMetadataProvider(typeof(System.Text.Json.Nodes.JsonNode)));
+        });
         mvc.ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = CreateValidationResponse);
         return mvc;
     }

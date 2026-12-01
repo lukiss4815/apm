@@ -112,6 +112,7 @@ Guidelines:
 - **Shared test settings** are in `backend/tests/Directory.Build.props`. It imports the parent props and sets `IsTestProject`, `OutputType=Exe`, the `xunit.v3` reference and `using Xunit`. Test `.csproj` files contain only their project reference and any extra packages.
 - **"Zero tests ran" is a failure** (MTP exit code 8). Do not suppress it with `--ignore-exit-code 8`. Every test project has at least one test; since B0 that is a smoke test (a dependency-rule check from §2.1 in each of the four other test projects – Domain, Application, Infrastructure, AnsibleTooling – and a `/health/live` test in `Apm.Api.IntegrationTests`).
 - Warnings are errors (`TreatWarningsAsErrors`), including the xUnit analyzers (e.g. pass `TestContext.Current.CancellationToken` to async calls).
+- **One consistency test per project, no cross-component test references.** A test project references only its own component (§2.1). When the same rule lives in two components (e.g. the FQCN pattern in Domain and in the tooling service), each component's test project compares its own copy with the shared source (`agent-docs/reference/schema.sql`, `modules.json`, …) – never one test that references both components.
 
 ## 3. Communication
 

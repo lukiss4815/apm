@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Apm.Api.Auth;
+using Apm.Api.Validation;
 using Apm.Application.Features.Modules;
 using Apm.Application.Features.Modules.ImportModules;
 using Apm.Application.Interfaces;
@@ -28,7 +29,9 @@ public sealed class ModulesController : ControllerBase
     public Task<IReadOnlyList<ModuleSummaryDto>> List(
         [FromServices] ListModulesHandler handler,
         CancellationToken cancellationToken,
-        [FromQuery, MaxLength(100, ErrorMessage = "search must be at most 100 characters.")] string? search = null,
+        [FromQuery, MaxLength(100, ErrorMessage = "search must be at most 100 characters.")]
+        [NoControlCharacters(ErrorMessage = "search must not contain control characters.")]
+        string? search = null,
         [FromQuery] bool includeDisabled = false)
         => handler.HandleAsync(search, includeDisabled, cancellationToken);
 

@@ -1,6 +1,8 @@
 using Apm.Application.Features.HostGroups;
 using Apm.Application.Features.Modules;
 using Apm.Application.Features.Modules.ImportModules;
+using Apm.Application.Features.Playbooks;
+using Apm.Application.Features.Playbooks.Validation;
 using Apm.Application.Features.Users.GetMe;
 using Apm.Application.Features.Users.ProvisionCurrentUser;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +27,23 @@ public static class DependencyInjection
         services.AddScoped<UpdateModuleSettingsHandler>();
         services.AddScoped<ImportModulesHandler>();
         services.AddScoped<SeedModuleCatalogHandler>();
+
+        services.AddScoped<PlaybookReader>();
+        services.AddScoped<ListPlaybooksHandler>();
+        services.AddScoped<CreatePlaybookHandler>();
+        services.AddScoped<GetPlaybookHandler>();
+        services.AddScoped<UpdatePlaybookHandler>();
+        services.AddScoped<ArchivePlaybookHandler>();
+        services.AddScoped<ListVersionsHandler>();
+        services.AddScoped<CreateDraftHandler>();
+        services.AddScoped<GetVersionHandler>();
+        services.AddScoped<UpdateDraftHandler>();
+        services.AddScoped<DeleteDraftHandler>();
+        services.AddScoped<PreviewVersionYamlHandler>();
+        services.AddScoped<DownloadVersionYamlHandler>();
+
+        // Pure code over the generator port (registered by AddInfrastructure).
+        services.AddSingleton<Level1Validator>();
         return services;
     }
 }

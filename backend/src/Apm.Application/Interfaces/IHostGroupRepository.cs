@@ -20,5 +20,8 @@ public interface IHostGroupRepository
     /// <summary>The subset of <paramref name="names"/> that already exists (archived groups included).</summary>
     Task<IReadOnlyList<string>> GetExistingNamesAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken);
 
+    /// <summary>Read-only groups with these ids (archived included), keyed by id; unknown ids are missing.</summary>
+    Task<IReadOnlyDictionary<Guid, HostGroup>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
     void Add(HostGroup group);
 }

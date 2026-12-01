@@ -32,6 +32,11 @@ internal sealed class PlaybookVersionConfiguration : IEntityTypeConfiguration<Pl
         // System column xmin as optimistic concurrency token; the explicit name prevents the snake_case "row_version".
         builder.Property(v => v.RowVersion).HasColumnName("xmin").IsRowVersion();
 
+        // Computed views of the state, not columns.
+        builder.Ignore(v => v.IsDraft);
+        builder.Ignore(v => v.OrderedTasks);
+        builder.Ignore(v => v.OrderedGroupIds);
+
         builder.HasOne<Playbook>().WithMany()
             .HasForeignKey(v => v.PlaybookId)
             .HasConstraintName("playbook_versions_playbook_id_fkey")

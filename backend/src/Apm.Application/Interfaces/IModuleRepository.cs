@@ -14,6 +14,9 @@ public interface IModuleRepository
     /// <summary>Loads a module read-only, or <c>null</c>.</summary>
     Task<ModuleDefinition?> GetAsync(string fqcn, CancellationToken cancellationToken);
 
+    /// <summary>Read-only modules with these FQCNs (disabled included), keyed by FQCN (ordinal); unknown ones are missing.</summary>
+    Task<IReadOnlyDictionary<string, ModuleDefinition>> GetByFqcnsAsync(IReadOnlyCollection<string> fqcns, CancellationToken cancellationToken);
+
     /// <summary>
     /// Loads a module (tracked) and locks its row (<c>SELECT … FOR UPDATE</c>) until the transaction ends. Requires an open
     /// transaction (<see cref="IUnitOfWork.BeginTransactionAsync"/>). <c>null</c> when it does not exist.

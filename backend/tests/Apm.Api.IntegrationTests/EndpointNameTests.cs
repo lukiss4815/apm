@@ -21,6 +21,18 @@ public sealed class EndpointNameTests(TestHostFixture host) : IClassFixture<Test
         { "GET", "api/v1/modules/{fqcn:fqcn}", "getModule" },
         { "PATCH", "api/v1/modules/{fqcn:fqcn}", "updateModuleSettings" },
         { "POST", "api/v1/modules/import", "importModules" },
+        { "GET", "api/v1/playbooks", "listPlaybooks" },
+        { "POST", "api/v1/playbooks", "createPlaybook" },
+        { "GET", "api/v1/playbooks/{playbookId:guid}", "getPlaybook" },
+        { "PUT", "api/v1/playbooks/{playbookId:guid}", "updatePlaybook" },
+        { "DELETE", "api/v1/playbooks/{playbookId:guid}", "archivePlaybook" },
+        { "GET", "api/v1/playbooks/{playbookId:guid}/versions", "listVersions" },
+        { "POST", "api/v1/playbooks/{playbookId:guid}/versions", "createDraft" },
+        { "GET", "api/v1/versions/{versionId:guid}", "getVersion" },
+        { "PUT", "api/v1/versions/{versionId:guid}", "updateDraft" },
+        { "DELETE", "api/v1/versions/{versionId:guid}", "deleteDraft" },
+        { "POST", "api/v1/versions/{versionId:guid}/preview", "previewVersionYaml" },
+        { "GET", "api/v1/versions/{versionId:guid}/yaml", "downloadVersionYaml" },
     };
 
     [Theory]
