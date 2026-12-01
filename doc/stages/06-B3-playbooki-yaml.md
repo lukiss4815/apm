@@ -187,9 +187,9 @@ Invoke-Apm author "/api/v1/playbooks/$($pb.id)/versions" POST           # 409 dr
 
 ## Wynik (wypełnij przed scaleniem)
 
-- **Sesje:** B3a: … · B3b: …
-- **PR:** #
+- **Sesje:** G9 (kontrola sprzeczności przed B3 → D-14) · B3a: 1 (plan + generator YAML i walidator poziomu 1, `/code-review`, `/security-review`, poprawki, próba na prawdziwym Ansible) · B3b: 1 (plan + 12 endpointów, `/code-review`, `/security-review`, poprawki z testami, G2, sprawdzenie na stosie Compose), Opus 5.5
+- **PR:** #25 (poprzedzony #24 – D-14, tag `contract-v1.4`, oraz #26 – `no-tabs` w `warn_list`)
 - **Data scalenia:** 
-- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** 
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
-- **Otwarte sprawy (→ `PROGRESS.md`):**
+- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** etap podzielony na B3a (kod bez bazy) i B3b (endpointy) na jednej gałęzi, jeden PR (D-14); reguły poziomu 1 doprecyzowane w B3a: dane uwierzytelniające w URL dla każdego schematu (ssh/git bez hasła, pozostałe bez userinfo, tabulatory i końce linii usuwane jak w `urlsplit`), znaki sterujące i U+2028/U+2029 w nazwach, długości w punktach kodowych, niesparowane surogaty (`ansible-integration.md` §4.3); YAML 1.1: zwykłe ciągi, które PyYAML odczytałby jako inny typ, w cudzysłowie, liczby niecałkowite zawsze w postaci float (`1.0e-05`), klucze słowników w porządku bajtowym; `when` z części z list dozwolonych, w razie niezgodności `when: false` (§5.2, §5.4); B3b: ścisłe typy JSON dla wszystkich endpointów (tekst zamiast liczby → 400, `api.md` §3); sortowanie po nazwie `lower(name) COLLATE "C"`, potem `id` (§7); `search` ze znakami sterującymi → 400 (też `/modules`, kod B2); `float` = skończona liczba JSON (§4.3); naruszenie `CHECK` → 500 + błąd w logu; mapowanie błędów wyzwalaczy po funkcji i komunikacie (gałąź roli → 500); `DbUpdateConcurrencyException` → 409 tylko dla wersji; stany InReview/Approved/Rejected w testach integracyjnych tworzone SQL-em (wyzwalacze nadal pilnują reguł); reguły projektu przeniesione z notatek agenta do dokumentów (`implementation-stages.md` §2, `WORKFLOW.md` §4, `backend-architecture.md` §20.4, `database.md` §8, `architecture.md` §2.3, `ansible-integration.md` §5.2)
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** na działającym stosie: create 201, allowedActions (v1 bez Delete), PUT 200, stary rowVersion → 409 concurrency_conflict, YAML z !unsafe dla lookup, author2 403, draft_already_exists, archiwizacja 204, playbook_archived; wcześniej przeczytany install-nginx.yml
+- **Otwarte sprawy (→ `PROGRESS.md`):** zamknięte #10 (B3b) i #15 (B3a); nowe #26 (traceback `ansible-lint` na stderr, B4), #27 (test `DataLoader` w obrazie tooling, B4), #28 (EF Core loguje oczekiwane wyścigi wyzwalaczy jako Error, B6), #29 (testy integracyjne wrażliwe na obciążenie – timeout połączenia Npgsql przy działającym Compose, B6)
