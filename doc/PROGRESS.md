@@ -72,6 +72,8 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 25 | Dependabot (#23) | Łatki .NET przychodzą jako osobne PR-y (obraz `aspnet`/`sdk`, NuGet, `global.json`) i każdy osobno nie przejdzie `check-pins` – łączyć ręcznie albo rozważyć grupowanie wielu ekosystemów | B6 | otwarte |
 | 26 | B3a | `ansible-lint` 26.11.0 wypisuje na stderr traceback (`ERROR Error trying to append skipped rules` … `RuntimeError: Error in matching skip comment to a task`) także dla czystych plików (golden `install-nginx.yml`: exit 0, 0 wyników SARIF) – odfiltrować go albo nie zapisywać stderr lint w `validation_runs.output` (ansible-integration.md §6.3, §7.2) | B4 | otwarte |
 | 27 | B3a | Automatyczny test w obrazie tooling: wygenerowane playbooki z trudnymi przypadkami (yes/on/null, liczby float, U+2028, bloki `|`, `!unsafe` z `lookup`) wczytywane przez `DataLoader` Ansible i porównywane z wejściem – „prawda z PyYAML” w CI zamiast ręcznej próby z B3a | B4 | otwarte |
+| 28 | B3b | EF Core loguje oczekiwane wyścigi wyzwalaczy (409) na poziomie Error razem z nieudanym SQL, obok naszego ostrzeżenia – dostosować poziomy/filtry logów, aby oczekiwane konflikty nie były błędami | B6 | otwarte |
+| 29 | B3b | Testy integracyjne wrażliwe na obciążenie: przy działającym równolegle stosie Compose Npgsql łapie timeout połączenia z bazą testową (CorsTests) – podnieść timeout albo opisać w WORKFLOW | B6 | otwarte |
 
 ## Dziennik
 
