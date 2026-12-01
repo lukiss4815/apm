@@ -29,6 +29,8 @@ Acceptance: verify every acceptance criterion of stage <ID> and report the resul
 If documentation is contradictory or a criterion cannot be met, stop and describe the problem.
 ```
 
+**Stages that add or change API endpoints** also verify them against the running stack – required, not optional: `docker compose up -d --build --force-recreate` (docker.md §7), then real Keycloak tokens from `apm-dev-cli` (`Get-ApmToken` / `Invoke-Apm`, `doc/WORKFLOW.md` §7) for the happy path and the key 403/409 cases of the stage. The report shows every command with its output and PASS/FAIL per step. Integration tests with `TestAuthHandler` do not replace this check: they do not cover the real JwtBearer configuration, Keycloak tokens or the containers.
+
 ## 3. Backend stages
 
 ### B0 – Environment and skeleton

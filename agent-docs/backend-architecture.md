@@ -995,6 +995,8 @@ JWT validation should also receive dedicated tests of the real `JwtBearer` confi
     
 - Integration tests must verify actual database behavior.
     
+- Negative tests assert the **exact** expected failure, never a broad class: in database tests the SQLSTATE (`23514` CHECK/trigger, `23505` unique, `23503` FK) and the constraint name or trigger message of the rule under test; in API tests the status, the `code` and the specific `errors` key. Test data is complete, so only the targeted rule can fail – a NOT NULL error (`23502`) or any other error must not let a test meant for a trigger or CHECK pass. A test that needs a real host says so (e.g. the 413 test runs on real Kestrel, api.md §6.1).
+    
 
 The testing infrastructure should remain proportionate to the project size.
 
