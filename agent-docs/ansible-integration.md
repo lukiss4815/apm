@@ -142,7 +142,7 @@ Errors use keys relative to the request body; **task indexes are 0-based array i
 | Option name exists (canonical name; an alias gives "use `<name>`") | `tasks[1].params.pkg` |
 | Option not denied – checked **recursively**: a `deniedOptions` name is also rejected as a key at any nesting level of a value (inside objects and inside objects in lists), with its full key | `tasks[4].params.free_form`, `tasks[0].params.<opt>.<denied>`, `tasks[0].params.<opt>[1].<denied>` |
 | Option with `suboptions` (not supported in APM, §4.1): any value is rejected as a whole | `tasks[3].params.<opt>` |
-| Value matches the type table in §4.1 (`int`: a JSON integer within 64 bits; `float`: any JSON number; `str`/`path`/`raw`: a JSON string; `list`: an array whose elements match `elements`); `choices` respected (for a list: every element) | `tasks[0].params.state` |
+| Value matches the type table in §4.1 (`int`: a JSON integer within 64 bits; `float`: a finite JSON number – one outside the double range, e.g. `1e400`, is an error; `str`/`path`/`raw`: a JSON string; `list`: an array whose elements match `elements`); `choices` respected (for a list: every element) | `tasks[0].params.state` |
 | Empty values (`null`, `""`, `[]`, `{}`) are removed before checks; then `required` options present | `tasks[2].params.dest` |
 | `constraints` (mutuallyExclusive, requiredOneOf, requiredTogether, requiredIf, requiredBy) | `tasks[2].params.content` |
 | Strings: `\r\n` → `\n` first; then no NUL/control chars except `\n` and `\t` (a lone `\r` is a control character), ≤ 100 000 chars | `tasks[2].params.content` |
@@ -232,6 +232,8 @@ YamlDotNet notes – use the low-level `Emitter` (`YamlDotNet.Core`) with events
 - Apply the string rule above yourself: YamlDotNet would emit a literal block with an indentation indicator (`|2`) for text that starts with a space or a line break – **(verified)** Ansible accepts `!unsafe |2-`, but APM uses double quotes there for readable, predictable output – and switches to double-quoted on its own only for trailing spaces and whitespace-only lines.
 
 If the emitter output differs from the golden file only in formatting that ansible-lint accepts, update the golden file in the same PR and explain why.
+
+**Testing untagged output:** a YamlDotNet round trip proves nothing about how Ansible reads the file. Every untagged scalar the generator writes (keys, `hosts`, numbers, booleans, `when`) is tested against the PyYAML YAML 1.1 resolver rules above, and a value that could be misread fails closed (quoted, or `when: false`) instead of being emitted plain. The end-to-end check – the generated file loaded by Ansible's `DataLoader` in the tooling image and compared with the input – is open item #27 (`doc/PROGRESS.md`).
 
 ### 5.3 Determinism and hashing
 - Same input → byte-identical output (no dictionary iteration order dependence, no culture-dependent formatting).
