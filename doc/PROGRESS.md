@@ -79,6 +79,7 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
+- 2026-12-01 – D-15: doprecyzowanie specyfikacji F2 (PR #27, tag `contract-v1.5`): widok wersji bez historii przebiegów (→ F4), YAML z `downloadVersionYaml` (Approved dopiero po „Show YAML” = pobranie), akcje F2, pobranie jako `Blob`, kryteria mock/B3, przykłady `getPlaybook`/`listVersions`/`Content-Disposition` w `openapi.yaml` (klient bez zmian), opis `SKIP_NOT_FOUND_PAGE` (#23 otwarte – kod w F2), trasa `versions`.
 - 2026-12-01 – B3 scalony (PR #25, c9cd3ae; poprzedzony #24 – D-14, tag `contract-v1.4`, oraz #26 – `no-tabs` jako ostrzeżenie): 832 testy, próba na prawdziwym Ansible; zamknięte #10 i #15, nowe #26–#29. Start F2.
 - 2026-11-29 – F1 scalony (PR #22), start B3.
 - 2026-11-29 – audyt po 4 etapach: PR #8 (D-13, contract-v1.3), PR #9 (CI: backend, web, tooling, config); start F1.
