@@ -376,6 +376,20 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Playbook' }
+              # Mock (D-15): the owner's view of a playbook without a Draft, so every playbook action is offered.
+              example:
+                id: 00000000-0000-0000-0000-000000000b01
+                name: Install nginx
+                description: Installs and starts nginx on web servers
+                owner: { id: 00000000-0000-0000-0000-00000000000a, displayName: Anna Author }
+                targetGroups: [{ id: 00000000-0000-0000-0000-0000000000f1, name: web }]
+                latestVersion: { versionId: 00000000-0000-0000-0000-000000000c02, versionNumber: 2, status: Approved }
+                latestApprovedVersion: { versionId: 00000000-0000-0000-0000-000000000c02, versionNumber: 2, status: Approved }
+                isArchived: false
+                updatedAt: '2026-11-10T07:30:00Z'
+                createdAt: '2026-11-09T08:00:00Z'
+                draftVersionId: null
+                allowedActions: [Update, Archive, CreateDraft]
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
     put:
@@ -425,6 +439,28 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/VersionSummary' }
+              example:
+                - id: 00000000-0000-0000-0000-000000000c03
+                  versionNumber: 3
+                  status: Draft
+                  createdBy: { id: 00000000-0000-0000-0000-00000000000a, displayName: Anna Author }
+                  createdAt: '2026-11-10T07:00:00Z'
+                  submittedAt: null
+                  reviewedAt: null
+                - id: 00000000-0000-0000-0000-000000000c02
+                  versionNumber: 2
+                  status: Approved
+                  createdBy: { id: 00000000-0000-0000-0000-00000000000a, displayName: Anna Author }
+                  createdAt: '2026-11-09T10:00:00Z'
+                  submittedAt: '2026-11-09T11:00:00Z'
+                  reviewedAt: '2026-11-09T14:00:00Z'
+                - id: 00000000-0000-0000-0000-000000000c01
+                  versionNumber: 1
+                  status: Rejected
+                  createdBy: { id: 00000000-0000-0000-0000-00000000000a, displayName: Anna Author }
+                  createdAt: '2026-11-09T08:00:00Z'
+                  submittedAt: '2026-11-09T08:30:00Z'
+                  reviewedAt: '2026-11-09T09:15:00Z'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
@@ -588,6 +624,7 @@ paths:
             Content-Disposition:
               schema: { type: string }
               description: 'attachment; filename="<playbook-slug>-v<n>.yml"'
+              example: 'attachment; filename="install-nginx-v2.yml"'
             X-Content-Sha256:
               schema: { type: string }
               description: Lowercase hex SHA-256 of the returned bytes

@@ -4,9 +4,9 @@
 > **Related:** [api.md](api.md) · [authentication.md §5](authentication.md#5-token-handling-in-clients) · [ansible-integration.md §4](ansible-integration.md#4-from-module-definition-to-form-and-back) (form mapping) · [workflow.md](workflow.md) · [implementation-stages.md §4](implementation-stages.md#4-web-frontend-stages-angular-web)
 
 ## 1. Principles
-1. **The backend decides.** Show an action only if it is in `allowedActions`; use roles from `/me` only for navigation (e.g. the Admin menu). Never re-implement permission or state rules.
+1. **The backend decides.** Show an action only if it is in `allowedActions`; use roles from `/me` only for navigation (e.g. the Admin menu). Never re-implement permission or state rules. Exception: `Download` is always allowed ([api.md §5](api.md#5-allowedactions)), so list rows (version history) and the playbook header (latest approved version) may offer it without loading the detail resource (D-15).
 2. **The contract is the client.** The API client is generated from `agent-docs/reference/openapi.yaml` with ng-openapi-gen into `src/app/api/generated/`. Never edit generated files; regenerate after contract changes (`npm run api:generate`) and commit the result – CI fails if the committed client differs from the contract (architecture.md AD-16).
-3. **No YAML in the client.** The YAML preview always comes from the API (`POST /versions/{id}/preview`).
+3. **No YAML in the client.** YAML always comes from the API: the editor preview from `previewVersionYaml` (`POST /versions/{id}/preview`), read-only views from `downloadVersionYaml` (`GET /versions/{id}/yaml`, §5). Preview regenerates with the current playbook name, so it cannot show the frozen YAML of a submitted version.
 4. **Literal values.** Forms send plain values. The UI must say that `{{ }}` is shown literally and is not a variable.
 
 ## 2. Stack
@@ -36,7 +36,7 @@ web/src/app/
     ├── reviews/              # pending list, review page
     └── admin/                # host groups, modules, audit log
 ```
-Lazy-load each feature via routes. Route guards check authentication (and the Admin role for `admin/`), nothing else.
+Lazy-load each feature via routes. Route guards check authentication (and the Admin role for `admin/`), nothing else. Version URLs use **one** top-level `versions` route: its child `:id` (read-only version view) is lazy-loaded from `features/playbooks`, its child `:id/edit` (draft editor, F3) from `features/editor`.
 
 ## 4. Environments
 | Name | API | Auth |
@@ -49,13 +49,19 @@ Lazy-load each feature via routes. Route guards check authentication (and the Ad
 ## 5. Screens
 | Route | Content | API |
 |---|---|---|
-| `/playbooks` | Table with search, status filter, sort, paging; "New playbook" if the user has Author | `listPlaybooks`, `createPlaybook` |
-| `/playbooks/:id` | Header (name, owner, target groups, latest approved with download), version history, actions from `allowedActions` | `getPlaybook`, `listVersions`, `createDraft`, `archivePlaybook` |
-| `/versions/:id` | Read-only version: tasks, YAML, validation runs, review | `getVersion`, `listValidations`, `downloadVersionYaml` |
+| `/playbooks` | Table with search, status filter, sort, paging; "New playbook" if the user has Author (dialog: name, description, target groups) | `listPlaybooks`, `createPlaybook`, `listHostGroups` |
+| `/playbooks/:id` | Header (name, owner, target groups, latest approved with download), version history (download per row), actions from `allowedActions`: Update name/description, Archive, Create draft (until F3 it opens `/versions/:id`, from F3 `/versions/:id/edit`) | `getPlaybook`, `listVersions`, `updatePlaybook`, `archivePlaybook`, `createDraft`, `downloadVersionYaml` |
+| `/versions/:id` | Read-only version: tasks, YAML (see *YAML in read-only views*), validation state (`validation` of the version), review. The validation runs history is added in F4. | `getVersion`, `downloadVersionYaml` (F4: `listValidations`) |
 | `/versions/:id/edit` | Draft editor (§6) | `getVersion`, `updateDraft`, `previewVersionYaml`, `validateVersion`, `submitVersion`, `deleteDraft` |
 | `/reviews` | Pending reviews (oldest first) | `listPendingReviews` |
 | `/reviews/:versionId` | YAML, tasks, validation, decision form (comment required for reject) | `getVersion`, `createReview` |
 | `/admin/host-groups`, `/admin/modules`, `/admin/audit` | Admin screens | host group, module and audit endpoints |
+
+**YAML in read-only views (D-15).** The frozen YAML exists only through `downloadVersionYaml`, and downloading an **Approved** version writes the audit event `version.downloaded` ([api.md §8](api.md#8-downloads)). Therefore:
+- Draft, InReview and Rejected versions: the view loads the YAML automatically (no audit event).
+- Approved versions: the YAML is loaded only after an explicit "Show YAML" action; that action counts as a download (`version.downloaded`), and the button says so. The download button writes the same event.
+
+**Downloads.** The generated `downloadVersionYaml` requests `responseType: 'blob'` although its type says `string`: the body is a `Blob` (save it as a file, or read it with `Blob.text()` for display). The file name comes from `Content-Disposition` (`filename="…"`); when the header is missing or unusable (e.g. the Prism mock), use `playbook-v<n>.yml`. An error response of the download also has a `Blob` body: parse it as JSON before mapping (§7), so `code`, `detail` and `traceId` are not lost. The contract lists only 401 and 404 for the download – do not add handling for codes it does not document.
 
 ## 6. Draft editor
 Layout (desktop): left – task list; center – selected task form; right – YAML preview. Top bar – play settings (target groups, `become`, `gather_facts`), Save, Validate, Submit, Discard.
@@ -80,11 +86,13 @@ Layout (desktop): left – task list; center – selected task form; right – Y
 |---|---|
 | 401 | The library does not retry on 401. Once per request and only for API URLs (never Keycloak): `forceRefreshSession()`, then retry the request once; if the refresh or the retry fails with 401 → `authorize()` ([authentication.md §5](authentication.md#5-token-handling-in-clients)) |
 | 403 | Snackbar "You are not allowed to do this" (+ `detail`); reload the resource (its `allowedActions` may have changed) |
-| 404 | Not-found page |
+| 404 | Not-found page – only for the **main resource of the route** (e.g. `getPlaybook` on `/playbooks/:id`). Secondary requests (a sub-list, a download, the YAML of a version) opt out with the `HttpContextToken` `SKIP_NOT_FOUND_PAGE` and handle 404 themselves (`doc/PROGRESS.md` #23) |
 | 409 | Show `detail`; for `concurrency_conflict` the editor dialog; reload the resource |
 | 429 | "Too many requests, try again in N s" (from `Retry-After`) |
 | 503 | "The Ansible service is unavailable, try again in N s" (N from `Retry-After`, 10 s – api.md §9). Generic text: 503 comes from validation **and** module import, with `ansible_service_unavailable` or `ansible_service_timeout` |
 | other | Generic error with `traceId` for bug reports |
+
+The body of an error is ProblemDetails JSON, except for requests with `responseType: 'blob'` (the YAML download, §5): there it is a `Blob` that must be parsed as JSON first.
 
 ## 8. Tests (minimum)
 - Form factory: for each of the 21 modules, the form builds; required/choices/types map correctly (fixtures: saved `GET /modules/{fqcn}` responses).
