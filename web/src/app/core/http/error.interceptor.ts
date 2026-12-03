@@ -1,4 +1,5 @@
 import {
+  HttpContextToken,
   HttpErrorResponse,
   HttpEvent,
   HttpHandlerFn,
@@ -7,7 +8,7 @@ import {
 } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, Observable, switchMap, throwError } from 'rxjs';
+import { catchError, from, Observable, of, switchMap, throwError } from 'rxjs';
 import { ApiConfiguration } from '../../api/generated/api-configuration';
 import { AuthService } from '../auth/auth.service';
 import { NotificationService } from './notification.service';
@@ -22,6 +23,13 @@ const ANSIBLE_RETRY_AFTER_FALLBACK = 10;
 const RATE_LIMIT_RETRY_AFTER_FALLBACK = 60;
 
 /**
+ * Opt-out of the not-found page (frontend.md §7, D-15). Set it on secondary requests of a view
+ * (a sub-list, a download, the YAML of a version): their 404 is only rethrown and handled by the
+ * caller. Only the main resource of a route opens the not-found page.
+ */
+export const SKIP_NOT_FOUND_PAGE = new HttpContextToken<boolean>(() => false);
+
+/**
  * Error handling for API requests (frontend.md §7). Must be the first (outermost) interceptor,
  * so the 401 retry passes the token interceptor again and carries the new token.
  * Requests to other URLs (e.g. Keycloak) are not touched. Every error is rethrown to the caller.
@@ -34,6 +42,13 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const notifications = inject(NotificationService);
   const router = inject(Router);
+  const handle = (err: HttpErrorResponse) =>
+    withParsedBody(err).pipe(
+      switchMap((parsed) => {
+        handleError(req, parsed, notifications, router);
+        return throwError(() => parsed);
+      }),
+    );
 
   return next(req).pipe(
     catchError((err: unknown) => {
@@ -41,10 +56,9 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => err);
       }
       if (err.status === 401) {
-        return refreshAndRetryOnce(req, next, auth, err, notifications, router);
+        return refreshAndRetryOnce(req, next, auth, err, handle);
       }
-      handleError(err, notifications, router);
-      return throwError(() => err);
+      return handle(err);
     }),
   );
 };
@@ -58,8 +72,7 @@ function refreshAndRetryOnce(
   next: HttpHandlerFn,
   auth: AuthService,
   original: HttpErrorResponse,
-  notifications: NotificationService,
-  router: Router,
+  handle: (err: HttpErrorResponse) => Observable<never>,
 ): Observable<HttpEvent<unknown>> {
   return auth.forceRefresh().pipe(
     switchMap((refreshed) => {
@@ -69,21 +82,52 @@ function refreshAndRetryOnce(
       }
       return next(req).pipe(
         catchError((retryErr: unknown) => {
-          if (retryErr instanceof HttpErrorResponse) {
-            if (retryErr.status === 401) {
-              auth.login();
-            } else {
-              handleError(retryErr, notifications, router);
-            }
+          if (!(retryErr instanceof HttpErrorResponse)) {
+            return throwError(() => retryErr);
           }
-          return throwError(() => retryErr);
+          if (retryErr.status === 401) {
+            auth.login();
+            return throwError(() => retryErr);
+          }
+          return handle(retryErr);
         }),
       );
     }),
   );
 }
 
+/**
+ * Requests with `responseType: 'blob'` (the YAML download) receive their error body as a `Blob`
+ * (frontend.md §5, §7). Parse it as JSON, so `code`, `detail` and `traceId` are not lost;
+ * a body that is not JSON leaves the error unchanged.
+ */
+function withParsedBody(err: HttpErrorResponse): Observable<HttpErrorResponse> {
+  const body: unknown = err.error;
+  if (!(body instanceof Blob)) {
+    return of(err);
+  }
+  return from(
+    body.text().then(
+      (text) => {
+        try {
+          return new HttpErrorResponse({
+            error: JSON.parse(text) as unknown,
+            headers: err.headers,
+            status: err.status,
+            statusText: err.statusText,
+            url: err.url ?? undefined,
+          });
+        } catch {
+          return err;
+        }
+      },
+      () => err,
+    ),
+  );
+}
+
 function handleError(
+  req: HttpRequest<unknown>,
   err: HttpErrorResponse,
   notifications: NotificationService,
   router: Router,
@@ -100,7 +144,10 @@ function handleError(
       notifications.error(withDetail('You are not allowed to do this.', problem?.detail));
       return;
     case 404:
-      void router.navigate(['/not-found'], { skipLocationChange: true });
+      // Secondary requests handle their 404 themselves (SKIP_NOT_FOUND_PAGE).
+      if (!req.context.get(SKIP_NOT_FOUND_PAGE)) {
+        void router.navigate(['/not-found'], { skipLocationChange: true });
+      }
       return;
     case 409:
       // concurrency_conflict: the editor shows its own dialog (F3).
