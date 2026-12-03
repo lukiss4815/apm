@@ -4,8 +4,8 @@
 (`WORKFLOW.md` §2): na starcie etapu (ten etap → ◐, poprzedni → ☑ z numerem PR i datą) oraz gdy
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
-> **Teraz:** F2 – Web: listy i widoki playbooków · **Następny:** B4;
-> **Ostatnia aktualizacja:** 2026-12-01 (start F2)
+> **Teraz:** B4 – Walidacja i wysłanie do recenzji · **Następny:** F3a;
+> **Ostatnia aktualizacja:** 2026-12-03 (start B4)
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
 
@@ -22,8 +22,8 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 | 4 | B2 Grupy hostów i katalog modułów | [04-B2](stages/04-B2-grupy-moduly.md) | B1 | `feat/b2-host-groups-modules` | ☑ | #7 | 2026-11-29 | poprzedzony #6 (D-12) |
 | 5 | F1 Web: logowanie i powłoka | [05-F1](stages/05-F1-web-auth.md) | F0, B1 | `feat/f1-web-auth-shell` | ☑ | #22 | 2026-11-29 | poprzedzony audytem (#8, #9) |
 | 6 | B3 Playbooki, szkice, YAML | [06-B3](stages/06-B3-playbooki-yaml.md) | B2 | `feat/b3-playbooks-drafts-yaml` | ☑ | #25 | 2026-12-01 | poprzedzony #24 (D-14) i #26 (no-tabs) |
-| 7 | F2 Web: listy i widoki playbooków | [07-F2](stages/07-F2-web-playbooki.md) | F1, B3 | `feat/f2-web-playbooks` | ◐ | | | |
-| 8 | B4 Walidacja i wysłanie do recenzji | [08-B4](stages/08-B4-walidacja.md) | B3 | `feat/b4-validation-submit` | ☐ | | | |
+| 7 | F2 Web: listy i widoki playbooków | [07-F2](stages/07-F2-web-playbooki.md) | F1, B3 | `feat/f2-web-playbooks` | ☑ | #28 | 2026-12-03 | poprzedzony #27 (D-15) |
+| 8 | B4 Walidacja i wysłanie do recenzji | [08-B4](stages/08-B4-walidacja.md) | B3 | `feat/b4-validation-submit` | ◐ | | | |
 | 9 | F3a Edytor – struktura | [09-F3a](stages/09-F3a-edytor-struktura.md) | F2 | `feat/f3a-editor-structure` | ☐ | | | |
 | 10 | F3b Edytor – formularze modułów | [10-F3b](stages/10-F3b-edytor-formularze.md) | F3a, B2 | `feat/f3b-editor-forms` | ☐ | | | |
 | 11 | F3c Edytor – podgląd, zapis, błędy | [11-F3c](stages/11-F3c-edytor-zapis.md) | F3b, B3 | `feat/f3c-editor-save` | ☐ | | | |
@@ -81,6 +81,7 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
+- 2026-12-03 – F2 scalony (PR #28, ce48bab; poprzedzony #27 – D-15, tag `contract-v1.5`): 175 testów, weryfikacja ręczna na mocku i na B3; zamknięte #23, nowe #30 i #31. Start B4.
 - 2026-12-01 – D-15: doprecyzowanie specyfikacji F2 (PR #27, tag `contract-v1.5`): widok wersji bez historii przebiegów (→ F4), YAML z `downloadVersionYaml` (Approved dopiero po „Show YAML” = pobranie), akcje F2, pobranie jako `Blob`, kryteria mock/B3, przykłady `getPlaybook`/`listVersions`/`Content-Disposition` w `openapi.yaml` (klient bez zmian), opis `SKIP_NOT_FOUND_PAGE` (#23 otwarte – kod w F2), trasa `versions`.
 - 2026-12-01 – B3 scalony (PR #25, c9cd3ae; poprzedzony #24 – D-14, tag `contract-v1.4`, oraz #26 – `no-tabs` jako ostrzeżenie): 832 testy, próba na prawdziwym Ansible; zamknięte #10 i #15, nowe #26–#29. Start F2.
 - 2026-11-29 – F1 scalony (PR #22), start B3.
