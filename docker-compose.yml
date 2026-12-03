@@ -72,7 +72,7 @@ services:
       ASPNETCORE_HTTP_PORTS: "8080"
       HOME: /tmp/home
       Tooling__WorkRoot: /work
-      Tooling__ProcessTimeoutSeconds: "30"          # must stay below the API's Tooling__TimeoutSeconds (75 s, api.md §9)
+      Tooling__ProcessTimeoutSeconds: "30"          # 2 × this + 10 s slot wait (two processes per validation) must stay below the API's Tooling__TimeoutSeconds (75 s, api.md §9)
       Tooling__MaxConcurrentValidations: "2"
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
