@@ -658,8 +658,13 @@ paths:
       description: |
         Synchronous (typically a few seconds, hard timeout configured in the backend).
         Level-1 errors → 400 without running the tools; for validate, level 1 also requires at least one
-        target group (key `targetGroupIds`). Tool failures are NOT HTTP errors: they are
-        returned as runs with `success: false` and `issues`.
+        target group (key `targetGroupIds`). Tool FINDINGS are NOT HTTP errors: a syntax-check that
+        reports errors (exit 4) or an ansible-lint run with violations (exit 2) is returned as a run with
+        `success: false` and `issues`. A tool failure (crash, unexpected exit code, unparsable output),
+        a timeout or an overloaded tooling service returns 503 and stores nothing.
+        `runs` holds the runs stored by this request (one when syntax-check fails, otherwise two);
+        both share one `createdAt`. Issues of a syntax-check run have `rule: "syntax-check"`.
+        The full history is `listValidations`.
       operationId: validateVersion
       responses:
         '200':
@@ -678,7 +683,7 @@ paths:
                     output: 'playbook: playbook.yml'
                     yamlSha256: 3b1f0c6e9a4d2b7f8e5c1a0d9b6e3f2a1c4d7e8f9a0b1c2d3e4f5a6b7c8d9e0f
                     durationMs: 1830
-                    createdAt: '2026-11-10T07:40:02Z'
+                    createdAt: '2026-11-10T07:40:04Z'
                   - id: 00000000-0000-0000-0000-000000000e02
                     tool: ansible-lint
                     toolVersion: 26.11.0
@@ -706,9 +711,9 @@ paths:
       summary: Submit the Draft for review (author)
       description: |
         Runs level-1 validation (400 on errors; submit also needs ≥ 1 task and ≥ 1 target group),
-        then requires validation.status = Passed for the current YAML
-        (409 `validation_required`) and no archived target group (409 `host_group_archived`).
-        The YAML is frozen and the version becomes immutable.
+        then requires no archived target group (409 `host_group_archived`) and, after that,
+        validation.status = Passed for the current YAML (409 `validation_required`) – when both
+        apply, `host_group_archived` is returned. The YAML is frozen and the version becomes immutable.
       operationId: submitVersion
       responses:
         '200':

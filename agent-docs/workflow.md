@@ -35,7 +35,7 @@ stateDiagram-v2
 | create playbook → v1 Draft | Author | target groups valid | playbook + version 1 | `playbook.created`, `version.draft_created` |
 | create draft → vN Draft | Author | playbook not archived; no Draft exists | copy of latest version (any status): settings, non-archived target groups (positions renumbered `1..n`), tasks; `parent_version_id` = source; N = max(existing numbers) + 1, so a discarded Draft's number may be used again | `version.draft_created` |
 | save | version author (with Author role) | Draft; `rowVersion` matches; level 1 ok | replace settings, groups, tasks; `updated_at` = now | `version.draft_saved` (details: task count) |
-| validate | version author (with Author role) | Draft; level 1 ok (incl. ≥ 1 target group); tooling available | 1–2 validation runs stored | `version.validated` |
+| validate | version author (with Author role) | Draft; playbook not archived; level 1 ok (incl. ≥ 1 target group); tooling available | 1–2 validation runs stored | `version.validated` |
 | discard | version author or Admin | Draft; version number > 1; playbook not archived | version row and its children deleted | `version.draft_deleted` |
 | submit | version author (with Author role) | Draft; level 1 ok; `ValidationState = Passed` for the current YAML; ≥1 task; ≥1 target group; no archived target group; playbook not archived | status `InReview`, `generated_yaml` frozen, `submitted_at` | `version.submitted` (details: hash) |
 | approve | Reviewer ≠ version author | InReview | review row; status `Approved` | `version.approved` |
@@ -83,7 +83,7 @@ Roles: **Author**, **Reviewer**, **Admin** – independent; a user can hold seve
 | Rename / edit description | owner | – | ✓ | not archived |
 | Archive playbook | owner | – | ✓ | no version InReview |
 | Create Draft | ✓ | – | – | not archived; no Draft exists |
-| Edit / validate / submit Draft | version author | – | – | Draft; submit needs Passed validation |
+| Edit / validate / submit Draft | version author | – | – | Draft; playbook not archived; submit needs Passed validation |
 | Discard Draft | version author | – | ✓ | Draft; not version 1; playbook not archived |
 | Review (approve / reject) | – | ✓ | – | InReview; **user ≠ version author** |
 | Pending reviews list | – | ✓ | – | own versions excluded |
