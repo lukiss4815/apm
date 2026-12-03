@@ -81,6 +81,7 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
+- 2026-12-03 – D-16: doprecyzowanie specyfikacji B4 po G9 (PR #29, tag `contract-v1.6`): 19 uwag, 18 przyjętych, B5 odrzucone (błędy triggerów rozróżniane po funkcji i komunikacie); SARIF z pełnego stdout lint, stderr tylko do logu (#26), limity tooling `yaml` 1 MiB / body 4 MB (#17), blokada i ponowny odczyt przy zapisie walidacji, jedno `created_at` na zapytanie, 429 po sprawdzeniu roli, złoty plik sprawdzony z prawdziwą konfiguracją lint.
 - 2026-12-03 – F2 scalony (PR #28, ce48bab; poprzedzony #27 – D-15, tag `contract-v1.5`): 175 testów, weryfikacja ręczna na mocku i na B3; zamknięte #23, nowe #30 i #31. Start B4.
 - 2026-12-01 – D-15: doprecyzowanie specyfikacji F2 (PR #27, tag `contract-v1.5`): widok wersji bez historii przebiegów (→ F4), YAML z `downloadVersionYaml` (Approved dopiero po „Show YAML” = pobranie), akcje F2, pobranie jako `Blob`, kryteria mock/B3, przykłady `getPlaybook`/`listVersions`/`Content-Disposition` w `openapi.yaml` (klient bez zmian), opis `SKIP_NOT_FOUND_PAGE` (#23 otwarte – kod w F2), trasa `versions`.
 - 2026-12-01 – B3 scalony (PR #25, c9cd3ae; poprzedzony #24 – D-14, tag `contract-v1.4`, oraz #26 – `no-tabs` jako ostrzeżenie): 832 testy, próba na prawdziwym Ansible; zamknięte #10 i #15, nowe #26–#29. Start F2.
