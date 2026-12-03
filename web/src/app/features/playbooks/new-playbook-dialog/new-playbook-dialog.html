@@ -1,0 +1,62 @@
+<h2 mat-dialog-title>New playbook</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" id="new-playbook-form">
+  <mat-dialog-content class="fields">
+    <mat-form-field>
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" [maxlength]="nameMax" data-testid="np-name" />
+      @if (form.controls.name.hasError('required')) {
+        <mat-error>Name is required.</mat-error>
+      } @else if (form.controls.name.hasError('server')) {
+        <mat-error>{{ form.controls.name.getError('server') }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Description</mat-label>
+      <textarea
+        matInput
+        rows="3"
+        formControlName="description"
+        [maxlength]="descriptionMax"
+        data-testid="np-description"
+      ></textarea>
+      @if (form.controls.description.hasError('server')) {
+        <mat-error>{{ form.controls.description.getError('server') }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Target groups</mat-label>
+      <mat-select formControlName="targetGroupIds" multiple data-testid="np-groups">
+        @for (group of hostGroups() ?? []; track group.id) {
+          <mat-option [value]="group.id">
+            {{ group.name }}{{ group.description ? ' – ' + group.description : '' }}
+          </mat-option>
+        }
+      </mat-select>
+      <mat-hint>1–{{ groupsMax }} groups</mat-hint>
+      @if (form.controls.targetGroupIds.hasError('required')) {
+        <mat-error>Select at least one target group.</mat-error>
+      } @else if (form.controls.targetGroupIds.hasError('maxlength')) {
+        <mat-error>Select at most {{ groupsMax }} target groups.</mat-error>
+      } @else if (form.controls.targetGroupIds.hasError('server')) {
+        <mat-error>{{ form.controls.targetGroupIds.getError('server') }}</mat-error>
+      }
+    </mat-form-field>
+    @if (hostGroups()?.length === 0) {
+      <p class="error">No active host groups exist. An Admin has to create one first.</p>
+    }
+    @for (message of otherErrors(); track $index) {
+      <p class="error">{{ message }}</p>
+    }
+    <p class="hint">
+      Values are stored literally; <code ngNonBindable>{{ }}</code> is not a variable.
+    </p>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Cancel</button>
+    <button mat-flat-button type="submit" [disabled]="saving()" data-testid="np-create">
+      Create
+    </button>
+  </mat-dialog-actions>
+</form>

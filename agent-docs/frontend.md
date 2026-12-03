@@ -22,7 +22,9 @@
 
 Do not add state-management libraries (NgRx etc.) in the MVP; services with signals are enough.
 
-**Bundle budget** (`angular.json`, `production`): initial **warning 700 kB**, error 1 MB (raw size). Reason: `angular-auth-oidc-client` (≈140 kB) and the Material shell (toolbar, button, menu, snack-bar + CDK overlay, ≈165 kB) must be eager; F1 is ≈580 kB (F0: ≈220 kB). The remaining ≈120 kB are headroom, not room for features: every feature stays lazy (§3), and a warning means something eager was added that should not be. Import Material components as standalone directives (`MatButton`, `MatMenu`, …), not whole NgModules.
+**Bundle budget** (`angular.json`, `production`): initial **warning 700 kB**, error 1 MB (raw size). Reason: `angular-auth-oidc-client` (≈140 kB) and the Material shell (toolbar, button, menu, snack-bar + CDK overlay, ≈165 kB) must be eager; F2 is ≈659 kB initial (F1: ≈581 kB, F0: ≈220 kB). The remaining ≈40 kB are headroom, not room for features: every feature stays lazy (§3), and a warning means something eager was added that should not be. Import Material components as standalone directives (`MatButton`, `MatMenu`, …), not whole NgModules.
+
+*Lazy code still grows `main`.* esbuild assigns code to chunks per **file**: a library file that `main` already imports (e.g. `@angular/common`, CDK overlay/a11y/scrolling, Material button) is placed in `main` as a whole, including the parts only lazy routes use. So using a Material/CDK/common part in a lazy feature can grow the initial bundle without any eager import of app code. Measured on F1 (one lazy route with a single component, `main` 573.2 kB): `DatePipe` +13.6 kB, `MatSelect` +11.7 kB, `MatPaginator` +31.7 kB. The F2 growth (+78 kB initial) is this effect; no app code of `features/` or `shared/` is in `main` (checked with `ng build --stats-json`). **Rule:** a stage that adds a Material component reports the initial size before and after in its report.
 
 ## 3. Structure
 ```
@@ -59,7 +61,7 @@ Lazy-load each feature via routes. Route guards check authentication (and the Ad
 
 **YAML in read-only views (D-15).** The frozen YAML exists only through `downloadVersionYaml`, and downloading an **Approved** version writes the audit event `version.downloaded` ([api.md §8](api.md#8-downloads)). Therefore:
 - Draft, InReview and Rejected versions: the view loads the YAML automatically (no audit event).
-- Approved versions: the YAML is loaded only after an explicit "Show YAML" action; that action counts as a download (`version.downloaded`), and the button says so. The download button writes the same event.
+- Approved versions: the YAML is loaded only after an explicit "Show YAML" action; that action counts as a download (`version.downloaded`), and the button says so. The download button writes the same event. After "Show YAML" the Download button saves the already loaded copy (no second request), so one user action writes one `version.downloaded`.
 
 **Downloads.** The generated `downloadVersionYaml` requests `responseType: 'blob'` although its type says `string`: the body is a `Blob` (save it as a file, or read it with `Blob.text()` for display). The file name comes from `Content-Disposition` (`filename="…"`); when the header is missing or unusable (e.g. the Prism mock), use `playbook-v<n>.yml`. An error response of the download also has a `Blob` body: parse it as JSON before mapping (§7), so `code`, `detail` and `traceId` are not lost. The contract lists only 401 and 404 for the download – do not add handling for codes it does not document.
 

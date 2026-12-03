@@ -1,5 +1,7 @@
 import {
   HttpClient,
+  HttpContext,
+  HttpErrorResponse,
   HttpHeaders,
   HttpInterceptorFn,
   provideHttpClient,
@@ -13,7 +15,7 @@ import { Observable, of, Subject } from 'rxjs';
 import { ApiConfiguration } from '../../api/generated/api-configuration';
 import { AuthService } from '../auth/auth.service';
 import { OidcAuthService } from '../auth/oidc-auth.service';
-import { errorInterceptor } from './error.interceptor';
+import { errorInterceptor, SKIP_NOT_FOUND_PAGE } from './error.interceptor';
 import { NotificationService } from './notification.service';
 
 const API = 'http://localhost:5080';
@@ -190,6 +192,80 @@ describe('errorInterceptor', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/not-found'], { skipLocationChange: true });
     expect((result.error as { status: number }).status).toBe(404);
+  });
+
+  describe('SKIP_NOT_FOUND_PAGE', () => {
+    it('404 of an opted-out request is only rethrown (no not-found page, no message)', () => {
+      const result = { error: undefined as unknown };
+      http
+        .get(ME, { context: new HttpContext().set(SKIP_NOT_FOUND_PAGE, true) })
+        .subscribe({ error: (e) => (result.error = e) });
+      backend
+        .expectOne(ME)
+        .flush(problem(404, 'not_found'), { status: 404, statusText: 'Not Found' });
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
+      expect((result.error as { status: number }).status).toBe(404);
+    });
+
+    it('does not change other errors of an opted-out request', () => {
+      http
+        .get(ME, { context: new HttpContext().set(SKIP_NOT_FOUND_PAGE, true) })
+        .subscribe({ error: () => undefined });
+      backend
+        .expectOne(ME)
+        .flush(problem(403, 'forbidden'), { status: 403, statusText: 'Forbidden' });
+
+      expect(notify).toHaveBeenCalledWith('You are not allowed to do this.');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('is off by default', () => {
+      get(ME);
+      backend
+        .expectOne(ME)
+        .flush(problem(404, 'not_found'), { status: 404, statusText: 'Not Found' });
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Blob error body (responseType blob)', () => {
+    function getBlob(url: string) {
+      return new Promise<HttpErrorResponse>((resolve, reject) =>
+        http.get(url, { responseType: 'blob' }).subscribe({
+          next: () => reject(new Error('expected an error')),
+          error: (e: HttpErrorResponse) => resolve(e),
+        }),
+      );
+    }
+
+    it('parses ProblemDetails JSON before mapping (keeps traceId)', async () => {
+      const pending = getBlob(ME);
+      backend.expectOne(ME).flush(
+        new Blob([JSON.stringify(problem(500, 'internal_error'))], {
+          type: 'application/problem+json',
+        }),
+        { status: 500, statusText: 'Server Error' },
+      );
+      const error = await pending;
+
+      expect(notify).toHaveBeenCalledWith('Something went wrong. Trace ID: 00-trace-01');
+      expect(error.status).toBe(500);
+      expect((error.error as { code: string }).code).toBe('internal_error');
+    });
+
+    it('keeps a non-JSON Blob body unchanged', async () => {
+      const pending = getBlob(ME);
+      backend
+        .expectOne(ME)
+        .flush(new Blob(['<html>'], { type: 'text/html' }), { status: 502, statusText: 'x' });
+      const error = await pending;
+
+      expect(notify).toHaveBeenCalledWith('Something went wrong. Please try again.');
+      expect(error.error).toBeInstanceOf(Blob);
+    });
   });
 
   it('409 shows detail', () => {

@@ -4,8 +4,8 @@
 (`WORKFLOW.md` §2): na starcie etapu (ten etap → ◐, poprzedni → ☑ z numerem PR i datą) oraz gdy
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
-> **Teraz:** B3 – Playbooki, szkice, YAML · **Następny:** F2;
-> **Ostatnia aktualizacja:** 2026-11-29 (audyt, część 2)
+> **Teraz:** F2 – Web: listy i widoki playbooków · **Następny:** B4;
+> **Ostatnia aktualizacja:** 2026-12-01 (start F2)
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
 
@@ -21,8 +21,8 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 | 3 | F0 Narzędzia web | [03-F0](stages/03-F0-web-narzedzia.md) | B0 | `feat/f0-web-tooling` | ☑ | #5 | 2026-11-29 | poprzedzony #4 (poprawka mocka Prism) |
 | 4 | B2 Grupy hostów i katalog modułów | [04-B2](stages/04-B2-grupy-moduly.md) | B1 | `feat/b2-host-groups-modules` | ☑ | #7 | 2026-11-29 | poprzedzony #6 (D-12) |
 | 5 | F1 Web: logowanie i powłoka | [05-F1](stages/05-F1-web-auth.md) | F0, B1 | `feat/f1-web-auth-shell` | ☑ | #22 | 2026-11-29 | poprzedzony audytem (#8, #9) |
-| 6 | B3 Playbooki, szkice, YAML | [06-B3](stages/06-B3-playbooki-yaml.md) | B2 | `feat/b3-playbooks-drafts-yaml` | ◐ | | | |
-| 7 | F2 Web: listy i widoki playbooków | [07-F2](stages/07-F2-web-playbooki.md) | F1, B3 | `feat/f2-web-playbooks` | ☐ | | | |
+| 6 | B3 Playbooki, szkice, YAML | [06-B3](stages/06-B3-playbooki-yaml.md) | B2 | `feat/b3-playbooks-drafts-yaml` | ☑ | #25 | 2026-12-01 | poprzedzony #24 (D-14) i #26 (no-tabs) |
+| 7 | F2 Web: listy i widoki playbooków | [07-F2](stages/07-F2-web-playbooki.md) | F1, B3 | `feat/f2-web-playbooks` | ◐ | | | |
 | 8 | B4 Walidacja i wysłanie do recenzji | [08-B4](stages/08-B4-walidacja.md) | B3 | `feat/b4-validation-submit` | ☐ | | | |
 | 9 | F3a Edytor – struktura | [09-F3a](stages/09-F3a-edytor-struktura.md) | F2 | `feat/f3a-editor-structure` | ☐ | | | |
 | 10 | F3b Edytor – formularze modułów | [10-F3b](stages/10-F3b-edytor-formularze.md) | F3a, B2 | `feat/f3b-editor-forms` | ☐ | | | |
@@ -67,19 +67,23 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 20 | audyt | ~~Brak testów CORS: preflight z `http://localhost:4200` (nagłówek `Authorization`), nagłówki eksponowane, obcy origin bez `Access-Control-Allow-Origin`, nagłówki CORS także na odpowiedziach błędów (401, 4xx z handlera wyjątków)~~ | audyt, część 2 | zamknięte (audyt, część 2) – `CorsTests` (13 testów), `SetPreflightMaxAge` 10 min |
 | 21 | audyt | ~~CI nie buduje obrazów (oba Dockerfile) i nie uruchamia testów tooling wymagających Ansible (`APM_ANSIBLE_TESTS`) – job `tooling`: `docker build --target tests` + `docker run --network none`~~ | audyt, część 2 | zamknięte (audyt, część 2) – job CI `tooling` (testy w obrazie, higiena obrazu runtime, obraz API) i `config` |
 | 22 | audyt | `apm-mobile` ma nadal `offline_access` jako zakres opcjonalny (dostaje token offline, 30 dni) – zdecydować, czy mobile używa tokenów offline (bezpieczne przechowywanie, `authentication.md` §5), razem z #3; potem usunąć zakres albo wpisać wyjątek do `.github/scripts/check-realm.mjs` | M1 | otwarte |
-| 23 | F1 | Interceptor błędów przy każdym 404 z API przechodzi na stronę *Not found* (frontend.md §7) – także przy żądaniach pobocznych (np. podrzędna lista w widoku). Potrzebna rezygnacja per żądanie, np. `HttpContextToken` (`SKIP_NOT_FOUND_PAGE`) sprawdzany w `error.interceptor.ts`, + test; dopisać w frontend.md §7 | F2 | otwarte |
+| 23 | F1 | ~~Interceptor błędów przy każdym 404 z API przechodzi na stronę *Not found* (frontend.md §7) – także przy żądaniach pobocznych (np. podrzędna lista w widoku). Potrzebna rezygnacja per żądanie, np. `HttpContextToken` (`SKIP_NOT_FOUND_PAGE`) sprawdzany w `error.interceptor.ts`, + test; dopisać w frontend.md §7~~ | F2 | zamknięte (F2) – `SKIP_NOT_FOUND_PAGE` (`HttpContextToken`, domyślnie `false`) w `error.interceptor.ts`: 404 takiego żądania jest tylko przekazywany dalej (bez strony *Not found* i komunikatu); używają go `listVersions` w widoku playbooka i każde pobranie YAML (`VersionYamlService`), główne zasoby tras (`getPlaybook`, `getVersion`) nie; opis w frontend.md §7 (D-15); testy w `error.interceptor.spec.ts` (`SKIP_NOT_FOUND_PAGE`) |
 | 24 | Dependabot (#23) | Podbicie Keycloaka (np. 26.8.2 → 26.9.0) wymaga ponownego eksportu wbudowanych zakresów do `realm-apm.json` w tym samym PR (`authentication.md` §2) – Dependabot tego nie zrobi; ograniczyć Keycloaka do patch albo uzupełniać jego PR ręcznie | B6 | otwarte |
 | 25 | Dependabot (#23) | Łatki .NET przychodzą jako osobne PR-y (obraz `aspnet`/`sdk`, NuGet, `global.json`) i każdy osobno nie przejdzie `check-pins` – łączyć ręcznie albo rozważyć grupowanie wielu ekosystemów | B6 | otwarte |
 | 26 | B3a | `ansible-lint` 26.11.0 wypisuje na stderr traceback (`ERROR Error trying to append skipped rules` … `RuntimeError: Error in matching skip comment to a task`) także dla czystych plików (golden `install-nginx.yml`: exit 0, 0 wyników SARIF) – odfiltrować go albo nie zapisywać stderr lint w `validation_runs.output` (ansible-integration.md §6.3, §7.2) | B4 | otwarte |
 | 27 | B3a | Automatyczny test w obrazie tooling: wygenerowane playbooki z trudnymi przypadkami (yes/on/null, liczby float, U+2028, bloki `|`, `!unsafe` z `lookup`) wczytywane przez `DataLoader` Ansible i porównywane z wejściem – „prawda z PyYAML” w CI zamiast ręcznej próby z B3a | B4 | otwarte |
 | 28 | B3b | EF Core loguje oczekiwane wyścigi wyzwalaczy (409) na poziomie Error razem z nieudanym SQL, obok naszego ostrzeżenia – dostosować poziomy/filtry logów, aby oczekiwane konflikty nie były błędami | B6 | otwarte |
 | 29 | B3b | Testy integracyjne wrażliwe na obciążenie: przy działającym równolegle stosie Compose Npgsql łapie timeout połączenia z bazą testową (CorsTests) – podnieść timeout albo opisać w WORKFLOW | B6 | otwarte |
+| 30 | F2 | Budżet initial: F2 ma ≈659 kB (F1 ≈581 kB, ostrzeżenie 700 kB). esbuild umieszcza w `main` cały plik biblioteki, którą `main` już importuje, więc leniwe użycie części Material/CDK/common powiększa `main` (pomiar na F1: `DatePipe` +13,6 kB, `MatSelect` +11,7 kB, `MatPaginator` +31,7 kB; frontend.md §2). Na starcie F3a ponownie sprawdzić budżet z liczbami F2 i zdecydować, zanim edytor doda kolejne części Material: uzasadniona zmiana budżetu (nowy wiersz AD) albo lżejsze komponenty | F3a | otwarte |
+| 31 | F2 | `prettier --check .` w `./web` nie przechodzi dla `angular.json`, `README.md`, `tsconfig.app.json` i `tsconfig.spec.json` (już na `main` od F0); CI nie uruchamia prettiera – sformatować te pliki albo je zignorować, potem dodać sprawdzenie prettier do joba `web` | B6 | otwarte |
 
 ## Dziennik
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
-- 2026-12-01 – D-15: doprecyzowanie specyfikacji F2 (gałąź `docs/f2-spec`): widok wersji bez historii przebiegów (→ F4), YAML z `downloadVersionYaml` (Approved dopiero po „Show YAML” = pobranie), akcje F2, pobranie jako `Blob`, kryteria mock/B3, przykłady `getPlaybook`/`listVersions`/`Content-Disposition` w `openapi.yaml` (klient bez zmian), opis `SKIP_NOT_FOUND_PAGE` (#23 otwarte – kod w F2), trasa `versions`.
+- 2026-12-01 – D-15: doprecyzowanie specyfikacji F2 (PR #27, tag `contract-v1.5`): widok wersji bez historii przebiegów (→ F4), YAML z `downloadVersionYaml` (Approved dopiero po „Show YAML” = pobranie), akcje F2, pobranie jako `Blob`, kryteria mock/B3, przykłady `getPlaybook`/`listVersions`/`Content-Disposition` w `openapi.yaml` (klient bez zmian), opis `SKIP_NOT_FOUND_PAGE` (#23 otwarte – kod w F2), trasa `versions`.
+- 2026-12-01 – B3 scalony (PR #25, c9cd3ae; poprzedzony #24 – D-14, tag `contract-v1.4`, oraz #26 – `no-tabs` jako ostrzeżenie): 832 testy, próba na prawdziwym Ansible; zamknięte #10 i #15, nowe #26–#29. Start F2.
+- 2026-11-29 – F1 scalony (PR #22), start B3.
 - 2026-11-29 – audyt po 4 etapach: PR #8 (D-13, contract-v1.3), PR #9 (CI: backend, web, tooling, config); start F1.
 - 2026-11-29 – Audyt, część 2 (gałąź `chore/audit-fixes-2`): CI – joby `tooling` (testy w obrazie, higiena, obraz API) i `config` (kopie, realm, compose), concurrency, timeouty, cache NuGet, SDK z `global.json`, lint `maxWarnings 0`, `npm audit`, NuGet Audit jawnie; Dependabot; obrazy przypięte do wersji patch (postgres 18.7, python 3.13.18, .NET 10.0.404/10.0.15); `api` read-only bez capabilities; realm: `offline_access` usunięty z `apm-web`, `apm-dev-cli` i domyślnych zakresów opcjonalnych realmu (`apm-mobile` → #22, M1); testy CORS, walidacji Tooling przy starcie, sondy wersji i `/health` tooling; sprawdzenie roli Admin w imporcie. Zamknięte #19, #20, #21. Po `/code-review`: URL w błędzie startu bez danych logowania i query, `TimeoutSeconds` 1–600, kontrola zgodności przypiętych wersji (`check-pins.mjs`) + Dependabot `dotnet-sdk`, `rollForward: latestFeature`, NuGet Audit od `moderate` (NU1900 ostrzeżeniem, w Dockerfile wyłączony), czytelniejsze błędy sondy wersji i kontroli realmu.
 - 2026-11-29 – PR #8 scalony (część 1 audytu), tag `contract-v1.3`.

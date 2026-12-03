@@ -1,7 +1,13 @@
 import { Routes } from '@angular/router';
-import { PlaceholderPage } from '../../shared/placeholder-page/placeholder-page';
 
-// Placeholder until F2.
 export const playbooksRoutes: Routes = [
-  { path: '', component: PlaceholderPage, data: { title: 'Playbooks' } },
+  {
+    path: '',
+    loadComponent: () =>
+      import('./playbook-list/playbook-list-page').then((m) => m.PlaybookListPage),
+  },
+  {
+    path: ':id',
+    loadComponent: () => import('./playbook-page/playbook-page').then((m) => m.PlaybookPage),
+  },
 ];
