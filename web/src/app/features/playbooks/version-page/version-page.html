@@ -1,0 +1,135 @@
+@if (version(); as v) {
+  <a [routerLink]="['/playbooks', v.playbookId]" class="back" data-testid="playbook-link"
+    >← {{ v.playbookName }}</a
+  >
+  <div class="header">
+    <h1>
+      {{ v.playbookName }} – v{{ v.versionNumber }}
+      <app-status-chip [status]="v.status" />
+    </h1>
+    @if (canDownload()) {
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="download()"
+        [disabled]="downloading()"
+        data-testid="download"
+      >
+        <mat-icon>download</mat-icon>
+        Download
+      </button>
+    }
+  </div>
+
+  <dl class="facts">
+    <dt>Author</dt>
+    <dd>{{ v.createdBy.displayName }}</dd>
+    <dt>Created</dt>
+    <dd>{{ v.createdAt | date: 'yyyy-MM-dd HH:mm' }}</dd>
+    <dt>Updated</dt>
+    <dd>{{ v.updatedAt | date: 'yyyy-MM-dd HH:mm' }}</dd>
+    <dt>Submitted</dt>
+    <dd>{{ (v.submittedAt | date: 'yyyy-MM-dd HH:mm') ?? '–' }}</dd>
+    <dt>Target groups</dt>
+    <dd>
+      @for (g of v.targetGroups; track g.id; let last = $last) {
+        {{ g.name }}{{ last ? '' : ', ' }}
+      } @empty {
+        –
+      }
+    </dd>
+    <dt>Become</dt>
+    <dd>{{ v.become ? 'yes' : 'no' }}</dd>
+    <dt>Gather facts</dt>
+    <dd>{{ v.gatherFacts ? 'yes' : 'no' }}</dd>
+  </dl>
+
+  <section>
+    <h2>Validation</h2>
+    <p data-testid="validation-status">
+      {{ validationLabels[v.validation.status] }}
+      @if (v.validation.checkedAt) {
+        <span class="muted">(checked {{ v.validation.checkedAt | date: 'yyyy-MM-dd HH:mm' }})</span>
+      }
+    </p>
+  </section>
+
+  <section>
+    <h2>Review</h2>
+    @if (v.review; as r) {
+      <div data-testid="review">
+        <p>
+          <strong>{{ r.decision }}</strong> by {{ r.reviewer.displayName }}
+          <span class="muted">({{ r.createdAt | date: 'yyyy-MM-dd HH:mm' }})</span>
+        </p>
+        @if (r.comment) {
+          <p class="comment">{{ r.comment }}</p>
+        }
+      </div>
+    } @else {
+      <p class="muted" data-testid="review">Not reviewed.</p>
+    }
+  </section>
+
+  <section>
+    <h2>Tasks ({{ v.tasks.length }})</h2>
+    <p class="muted">
+      Values are shown literally; <code ngNonBindable>{{ }}</code> is not a variable.
+    </p>
+    @for (task of v.tasks; track task.position) {
+      <div class="task" data-testid="task">
+        <div class="task-title">
+          <span class="position">{{ task.position }}.</span>
+          <strong>{{ task.name }}</strong>
+          <code>{{ task.moduleFqcn }}</code>
+        </div>
+        <dl class="params">
+          @for (p of params(task); track p.key) {
+            <dt>
+              <code>{{ p.key }}</code>
+            </dt>
+            <dd class="value">{{ p.value }}</dd>
+          }
+          @if (task.condition; as c) {
+            <dt>Condition</dt>
+            <dd class="value">{{ c.fact }} {{ c.operator }} {{ c.value }}</dd>
+          }
+          <dt>Become</dt>
+          <dd>{{ tristate(task.become, 'inherit') }}</dd>
+          @if (task.changedWhen !== null && task.changedWhen !== undefined) {
+            <dt>Changed when</dt>
+            <dd>{{ task.changedWhen }}</dd>
+          }
+        </dl>
+      </div>
+    } @empty {
+      <p class="muted">No tasks.</p>
+    }
+  </section>
+
+  <section>
+    <h2>YAML</h2>
+    @if (yaml(); as y) {
+      <app-yaml-viewer [yaml]="y.text" />
+    } @else if (yamlLoading()) {
+      <p class="muted">Loading YAML…</p>
+    } @else if (!canDownload()) {
+      <p class="muted" data-testid="yaml-unavailable">The YAML is not available.</p>
+    } @else {
+      @if (yamlFailed()) {
+        <p class="muted" data-testid="yaml-failed">The YAML could not be loaded.</p>
+      }
+      @if (v.status === 'Approved') {
+        <button mat-stroked-button type="button" (click)="showYaml()" data-testid="show-yaml">
+          <mat-icon>visibility</mat-icon>
+          Show YAML (recorded as a download in the audit log)
+        </button>
+      }
+    }
+  </section>
+} @else if (loadFailed()) {
+  <p class="muted" data-testid="load-failed">The version could not be loaded.</p>
+  <button mat-stroked-button type="button" (click)="retry()" data-testid="retry">Retry</button>
+} @else {
+  <p class="muted">Loading…</p>
+}

@@ -1,0 +1,159 @@
+@if (playbook(); as p) {
+  <a routerLink="/playbooks" class="back">← Playbooks</a>
+  <div class="header">
+    <div>
+      <h1 data-testid="playbook-name">
+        {{ p.name }}
+        @if (p.isArchived) {
+          <span class="archived" data-testid="archived-badge">Archived</span>
+        }
+      </h1>
+      @if (p.description) {
+        <p class="description">{{ p.description }}</p>
+      }
+    </div>
+    <div class="actions">
+      @if (can('Update')) {
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="edit()"
+          [disabled]="busy()"
+          data-testid="action-update"
+        >
+          <mat-icon>edit</mat-icon>
+          Edit details
+        </button>
+      }
+      @if (can('Archive')) {
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="archive()"
+          [disabled]="busy()"
+          data-testid="action-archive"
+        >
+          <mat-icon>archive</mat-icon>
+          Archive
+        </button>
+      }
+      @if (can('CreateDraft')) {
+        <button
+          mat-flat-button
+          type="button"
+          (click)="createDraft()"
+          [disabled]="busy()"
+          data-testid="action-create-draft"
+        >
+          <mat-icon>add</mat-icon>
+          Create draft
+        </button>
+      }
+    </div>
+  </div>
+
+  <dl class="facts">
+    <dt>Owner</dt>
+    <dd>{{ p.owner.displayName }}</dd>
+    <dt>Target groups</dt>
+    <dd>
+      @for (g of p.targetGroups; track g.id; let last = $last) {
+        {{ g.name }}{{ last ? '' : ', ' }}
+      } @empty {
+        –
+      }
+    </dd>
+    <dt>Latest approved</dt>
+    <dd data-testid="latest-approved">
+      @if (p.latestApprovedVersion; as approved) {
+        <a [routerLink]="['/versions', approved.versionId]">v{{ approved.versionNumber }}</a>
+        <button
+          mat-button
+          type="button"
+          (click)="download(approved.versionId, approved.versionNumber)"
+          [disabled]="isDownloading(approved.versionId)"
+          matTooltip="Downloads of approved versions are recorded in the audit log"
+          data-testid="download-latest-approved"
+        >
+          <mat-icon>download</mat-icon>
+          Download
+        </button>
+      } @else {
+        No approved version yet
+      }
+    </dd>
+    @if (p.draftVersionId) {
+      <dt>Current draft</dt>
+      <dd>
+        <a [routerLink]="['/versions', p.draftVersionId]" data-testid="draft-link">Open draft</a>
+      </dd>
+    }
+    <dt>Created</dt>
+    <dd>{{ p.createdAt | date: 'yyyy-MM-dd HH:mm' }}</dd>
+    <dt>Updated</dt>
+    <dd>{{ p.updatedAt | date: 'yyyy-MM-dd HH:mm' }}</dd>
+  </dl>
+
+  <h2>Version history</h2>
+  @if (versionsFailed()) {
+    <p class="message">The version history could not be loaded.</p>
+  } @else if (versions(); as list) {
+    <table mat-table [dataSource]="list" class="table" data-testid="version-table">
+      <ng-container matColumnDef="version">
+        <th mat-header-cell *matHeaderCellDef>Version</th>
+        <td mat-cell *matCellDef="let v">
+          <a [routerLink]="['/versions', v.id]" data-testid="version-link"
+            >v{{ v.versionNumber }}</a
+          >
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Status</th>
+        <td mat-cell *matCellDef="let v"><app-status-chip [status]="v.status" /></td>
+      </ng-container>
+      <ng-container matColumnDef="createdBy">
+        <th mat-header-cell *matHeaderCellDef>Author</th>
+        <td mat-cell *matCellDef="let v">{{ v.createdBy.displayName }}</td>
+      </ng-container>
+      <ng-container matColumnDef="created">
+        <th mat-header-cell *matHeaderCellDef>Created</th>
+        <td mat-cell *matCellDef="let v">{{ v.createdAt | date: 'yyyy-MM-dd HH:mm' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="submitted">
+        <th mat-header-cell *matHeaderCellDef>Submitted</th>
+        <td mat-cell *matCellDef="let v">
+          {{ (v.submittedAt | date: 'yyyy-MM-dd HH:mm') ?? '–' }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="reviewed">
+        <th mat-header-cell *matHeaderCellDef>Reviewed</th>
+        <td mat-cell *matCellDef="let v">{{ (v.reviewedAt | date: 'yyyy-MM-dd HH:mm') ?? '–' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="download">
+        <th mat-header-cell *matHeaderCellDef></th>
+        <td mat-cell *matCellDef="let v">
+          <button
+            mat-button
+            type="button"
+            (click)="download(v.id, v.versionNumber)"
+            [disabled]="isDownloading(v.id)"
+            [matTooltip]="v.status === 'Approved' ? 'Recorded in the audit log' : ''"
+            data-testid="download-version"
+          >
+            <mat-icon>download</mat-icon>
+            Download
+          </button>
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    </table>
+  } @else {
+    <p class="message">Loading…</p>
+  }
+} @else if (loadFailed()) {
+  <p class="message" data-testid="load-failed">The playbook could not be loaded.</p>
+  <button mat-stroked-button type="button" (click)="retry()" data-testid="retry">Retry</button>
+} @else {
+  <p class="message">Loading…</p>
+}
