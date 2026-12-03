@@ -110,8 +110,14 @@ Done in two sessions on the same branch (`feat/b3-playbooks-drafts-yaml`, one PR
   9. `EndpointNameTests` contains the 12 operations.
 
 ### B4 – Validation and submit
-- **Read:** ansible-integration.md §6–8, workflow.md §2 and §6, api.md §9.
-- **Deliver:** tooling `POST /v1/validate`; validation endpoint (sync, level 1 incl. ≥ 1 target group), runs history, `ValidationState`, submit, `allowedActions` **Validate** and **Submit** (api.md §5), rate limiting (incl. the 429 `rate_limited` ProblemDetails wiring, api.md §6.1), error mapping for tooling failures/timeouts and the B4 rows of api.md §6.2.
+- **Read:** ansible-integration.md §4.3, §5.3 and §6–8, workflow.md §2, §4, §6 and §7, api.md §3–§6.2 and §9, database.md §4 and §6, reference/openapi.yaml (paths `/versions/{versionId}/validations` and `/versions/{versionId}/submit` and the schemas they use).
+- **Deliver:** tooling `POST /v1/validate`; validation endpoint (sync, level 1 incl. ≥ 1 target group), runs history, `ValidationState`, submit, `allowedActions` **Validate** and **Submit** (api.md §5), rate limiting (incl. the 429 `rate_limited` ProblemDetails wiring, api.md §6.1), error mapping for tooling failures/timeouts and the B4 rows of api.md §6.2. Also these open items of `doc/PROGRESS.md`:
+  - #7 – tool processes get exactly the environment of ansible-integration.md §7.2, nothing inherited;
+  - #16 – a test that a timeout kills the whole process tree (a command with child processes, no process remains);
+  - #17 – tooling limits of `/v1/validate` (ansible-integration.md §7.1): `yaml` ≤ 1 048 576 UTF-8 bytes, request body ≤ 4 MB;
+  - #26 – lint stdout captured separately, lint stderr only logged at Debug (ansible-integration.md §7.2);
+  - #27 – the `DataLoader` round-trip test of generated playbooks in the tooling image (ansible-integration.md §5.2);
+  - the golden test in the tooling image (ansible-integration.md §5.7): `Apm.AnsibleTooling.Tests` runs syntax-check and ansible-lint with the real configuration on `reference/examples/install-nginx.yml` – both exit 0, zero SARIF results. The Docker build context is `./backend` (docker.md §2), so the test uses a copy of the file under `backend/`, checked against the reference like the other copies.
 - **Acceptance:**
   1. The golden playbook validates as `Passed`; changing one param makes it `Outdated`; validating again → `Passed`.
   2. A `command` task without `changedWhen`/`creates` → `Failed` with an issue `no-changed-when` mapped to that task's `taskPosition`.

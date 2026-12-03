@@ -853,6 +853,8 @@ Initial principles:
 
 Exact thresholds should be configurable and adjusted based on application requirements and deployment conditions.
 
+The concrete policies are defined in [api.md §9](api.md#9-limits) and are the only ones implemented: validation and preview, per user (partitioned by the token's `sub`), wired in B4. The principles above (e.g. IP-based limits for unauthenticated endpoints) do not add further limiters to the MVP; where 429 ranks among the other errors is api.md §3 step 1c.
+
 Rate limiting must not interfere with legitimate application workflows.
 
 ### 18.3 Dependency Vulnerabilities
