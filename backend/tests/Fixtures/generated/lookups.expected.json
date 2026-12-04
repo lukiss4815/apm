@@ -48,6 +48,7 @@
   "trustedPaths": [
     "/0/hosts",
     "/0/tasks/0/when",
+    "/0/tasks/1/ansible.builtin.copy/mode",
     "/0/tasks/3/when"
   ]
 }

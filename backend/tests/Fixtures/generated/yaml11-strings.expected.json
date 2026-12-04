@@ -57,6 +57,33 @@
     }
   ],
   "trustedPaths": [
-    "/0/hosts"
+    "/0/hosts",
+    "/0/name",
+    "/0/tasks/0/ansible.builtin.copy/content",
+    "/0/tasks/0/ansible.builtin.copy/dest",
+    "/0/tasks/0/ansible.builtin.copy/group",
+    "/0/tasks/0/ansible.builtin.copy/mode",
+    "/0/tasks/0/ansible.builtin.copy/owner",
+    "/0/tasks/0/name",
+    "/0/tasks/1/ansible.builtin.lineinfile/insertafter",
+    "/0/tasks/1/ansible.builtin.lineinfile/insertbefore",
+    "/0/tasks/1/ansible.builtin.lineinfile/line",
+    "/0/tasks/1/ansible.builtin.lineinfile/path",
+    "/0/tasks/1/name",
+    "/0/tasks/2/ansible.builtin.apt/name/0",
+    "/0/tasks/2/ansible.builtin.apt/name/1",
+    "/0/tasks/2/ansible.builtin.apt/name/2",
+    "/0/tasks/2/ansible.builtin.apt/name/3",
+    "/0/tasks/2/ansible.builtin.apt/name/4",
+    "/0/tasks/2/ansible.builtin.apt/name/5",
+    "/0/tasks/2/ansible.builtin.apt/name/6",
+    "/0/tasks/2/ansible.builtin.apt/name/7",
+    "/0/tasks/2/ansible.builtin.apt/name/8",
+    "/0/tasks/2/name",
+    "/0/tasks/3/ansible.builtin.debug/msg/1",
+    "/0/tasks/3/ansible.builtin.debug/msg/1.5",
+    "/0/tasks/3/ansible.builtin.debug/msg/\u003C\u003C",
+    "/0/tasks/3/ansible.builtin.debug/msg/yes",
+    "/0/tasks/3/name"
   ]
 }

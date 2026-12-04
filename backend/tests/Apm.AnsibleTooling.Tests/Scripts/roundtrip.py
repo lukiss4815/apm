@@ -9,8 +9,9 @@ compares it with expected.json, which was written from the generator's C# INPUT 
   "1.0" != 1.0), and every dict key must load as a str; strings must be equal code point by code point (U+2028 is
   kept); numbers compare by value
   (an integral float is written as an integer on purpose, §5.2);
-- only the values listed in expected.json "trustedPaths" (the untagged hosts and when) may be trusted as templates;
-  every other string came from !unsafe and must not be;
+- only the values listed in expected.json "trustedPaths" (the untagged hosts and when, and the user strings D-17
+  exempts) may be trusted as templates; every other string came from !unsafe and must not be; and no trusted string
+  contains a template marker ({{, {% or {#);
 - templating the whole play with Templar changes nothing and creates no file starting with <marker-prefix>
   (the fixtures contain lookup('pipe', 'touch <marker-prefix>...')).
 
@@ -94,7 +95,7 @@ def trusted_paths(path, value, found):
         for index, item in enumerate(value):
             trusted_paths(f"{path}/{index}", item, found)
     elif isinstance(value, str) and is_trusted_as_template(value):
-        found.add(path)
+        found[path] = str(value)
 
 
 def main():
@@ -108,13 +109,19 @@ def main():
     problems = []
     compare("", loaded, expected["playbook"], problems)
 
-    found = set()
+    found = {}
     trusted_paths("", loaded, found)
     wanted = set(expected["trustedPaths"])
-    for path in sorted(found - wanted):
+    for path in sorted(set(found) - wanted):
         problems.append(f"{path}: trusted as a template, but it is user data (must be !unsafe)")
-    for path in sorted(wanted - found):
+    for path in sorted(wanted - set(found)):
         problems.append(f"{path}: expected to be trusted (untagged), but it is not")
+
+    # Second line of defence (D-17): whatever the list says, a trusted string must never carry a template marker.
+    for path, text in sorted(found.items()):
+        for marker in ("{{", "{%", "{#"):
+            if marker in text:
+                problems.append(f"{path}: trusted as a template and contains {marker!r}")
 
     templated = Templar(loader=loader).template(loaded)
     if plain(templated) != plain(loaded):

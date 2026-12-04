@@ -43,7 +43,16 @@ public sealed class GeneratedFixturesTests
     {
         var input = Cases[name];
         var yaml = new YamlPlaybookGenerator().Generate(input).Yaml;
-        var expected = JsonSerializer.Serialize(BuildExpected(input), JsonOptions) + "\n";
+        var missing = new SortedSet<string>(StringComparer.Ordinal);
+        var expectedJson = BuildExpected(input, Resolution, missing);
+
+        // The trust of every user string is decided from Ansible's captured resolution, so every value must be in it.
+        Assert.True(
+            missing.Count == 0,
+            $"{name}: add these values to the \"values\" of backend/tests/Fixtures/yaml11-unsafe-resolution.json and regenerate " +
+            "it (backend/tests/Fixtures/README.md):\n" + string.Join(",\n", missing.Select(v => JsonSerializer.Serialize(new { value = v }))));
+
+        var expected = JsonSerializer.Serialize(expectedJson, JsonOptions) + "\n";
         var yamlPath = Path.Combine(FixtureDirectory, name + ".yml");
         var expectedPath = Path.Combine(FixtureDirectory, name + ".expected.json");
 
@@ -73,17 +82,64 @@ public sealed class GeneratedFixturesTests
     /// <summary>
     /// What Ansible must read, in its shape, from the input values: the play (<c>name</c>, <c>hosts</c> = groups joined
     /// with <c>:</c>, <c>become</c>, <c>gather_facts</c>, <c>tasks</c>) and each task (<c>name</c>, <c>when</c> per §5.4,
-    /// <c>become</c>, <c>changed_when</c>, <c>&lt;fqcn&gt;: params</c>). <c>trustedPaths</c> are the only values written
-    /// without <c>!unsafe</c>: <c>hosts</c> and every <c>when</c>.
+    /// <c>become</c>, <c>changed_when</c>, <c>&lt;fqcn&gt;: params</c>). <c>trustedPaths</c> (ordinal order) are the values
+    /// written without <c>!unsafe</c>: <c>hosts</c>, every <c>when</c>, and every user string D-17 exempts – decided from
+    /// the INPUT value and Ansible's captured resolution (<paramref name="resolution"/>: its result is not <c>str</c>
+    /// and the value is template-free), never from the generator or its classifier. A user string missing from the
+    /// resolution is added to <paramref name="missing"/>.
     /// </summary>
-    internal static JsonObject BuildExpected(PlaybookYamlInput input)
+    internal static JsonObject BuildExpected(PlaybookYamlInput input, IReadOnlyDictionary<string, string> resolution, ISet<string> missing)
     {
-        var trusted = new JsonArray { "/0/hosts" };
+        var trusted = new SortedSet<string>(StringComparer.Ordinal) { "/0/hosts" };
+
+        void UserString(string path, string value)
+        {
+            if (!resolution.TryGetValue(value, out var result))
+            {
+                missing.Add(value);
+            }
+            else if (result != "str" && IsTemplateFree(value))
+            {
+                trusted.Add(path);
+            }
+        }
+
+        void UserStrings(string path, JsonNode? node)
+        {
+            switch (node)
+            {
+                case JsonObject obj:
+                    foreach (var (key, child) in obj)
+                    {
+                        UserStrings($"{path}/{key}", child);
+                    }
+
+                    break;
+                case JsonArray array:
+                    for (var index = 0; index < array.Count; index++)
+                    {
+                        UserStrings($"{path}/{index}", array[index]);
+                    }
+
+                    break;
+                case JsonValue value when value.GetValueKind() == JsonValueKind.String:
+                    UserString(path, value.GetValue<string>());
+                    break;
+            }
+        }
+
+        UserString("/0/name", input.PlaybookName);
         var tasks = new JsonArray();
         for (var i = 0; i < input.Tasks.Count; i++)
         {
             var task = input.Tasks[i];
             var node = new JsonObject { ["name"] = task.Name };
+            if (task.Name is not null)
+            {
+                UserString($"/0/tasks/{i}/name", task.Name);
+            }
+
+            UserStrings($"/0/tasks/{i}/{task.ModuleFqcn}", task.Params);
             if (task.Condition is { } c)
             {
                 node["when"] = $"ansible_facts['{c.Fact}'] {c.Operator} '{c.Value}'";
@@ -113,8 +169,32 @@ public sealed class GeneratedFixturesTests
             ["tasks"] = tasks,
         };
 
-        return new JsonObject { ["playbook"] = new JsonArray { play }, ["trustedPaths"] = trusted };
+        return new JsonObject
+        {
+            ["playbook"] = new JsonArray { play },
+            ["trustedPaths"] = new JsonArray([.. trusted.Select(p => (JsonNode?)p)]),
+        };
     }
+
+    /// <summary>
+    /// The D-17 allow-list, written out here on purpose (not the generator's): the value, without one trailing "\n",
+    /// consists only of letters, digits, space, tab and <c>._:+~&lt;=-</c>.
+    /// </summary>
+    internal static bool IsTemplateFree(string value)
+    {
+        var text = value.EndsWith('\n') ? value[..^1] : value;
+        return text.All(c => c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9')
+            or ' ' or '\t' or '.' or '_' or ':' or '+' or '~' or '<' or '=' or '-');
+    }
+
+    /// <summary>
+    /// Ansible's reading of each value tagged <c>!unsafe</c> (double-quoted style; every style agrees, checked by
+    /// Yaml11ResolutionTests), from <c>backend/tests/Fixtures/yaml11-unsafe-resolution.json</c>.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> Resolution =
+        JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryPaths.Root, "backend", "tests", "Fixtures", "yaml11-unsafe-resolution.json")))!["values"]!
+            .AsArray()
+            .ToDictionary(v => v!["value"]!.GetValue<string>(), v => v!["results"]!["double-quoted"]!.GetValue<string>(), StringComparer.Ordinal);
 
     private static readonly Dictionary<string, IReadOnlyList<string>> BasicOptions = LoadBasicOptions();
 
