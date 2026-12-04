@@ -1,0 +1,53 @@
+{
+  "playbook": [
+    {
+      "name": "{{ lookup(\u0027pipe\u0027,\u0027touch /tmp/apm-rt-play\u0027) }}",
+      "hosts": "web:database",
+      "become": true,
+      "gather_facts": true,
+      "tasks": [
+        {
+          "name": "{{ lookup(\u0027pipe\u0027,\u0027touch /tmp/apm-rt-task\u0027) }}",
+          "when": "ansible_facts[\u0027os_family\u0027] == \u0027Debian\u0027",
+          "ansible.builtin.apt": {
+            "name": [
+              "{{ lookup(\u0027pipe\u0027,\u0027touch /tmp/apm-rt-list\u0027) }}"
+            ],
+            "state": "present"
+          }
+        },
+        {
+          "name": "Block",
+          "become": true,
+          "ansible.builtin.copy": {
+            "content": "{% for x in lookup(\u0027pipe\u0027,\u0027touch /tmp/apm-rt-block\u0027) %}\n{{ x }}\n{% endfor %}\n",
+            "dest": "/tmp/{{ lookup(\u0027pipe\u0027,\u0027touch /tmp/apm-rt-param\u0027) }}",
+            "mode": "0600"
+          }
+        },
+        {
+          "name": "Dict",
+          "ansible.builtin.debug": {
+            "msg": {
+              "k": "{{ lookup(\u0027pipe\u0027,\u0027touch /tmp/apm-rt-dict\u0027) }}",
+              "c": "{# comment #}"
+            }
+          }
+        },
+        {
+          "name": "Command",
+          "when": "ansible_facts[\u0027distribution_major_version\u0027] != \u002712\u0027",
+          "changed_when": false,
+          "ansible.builtin.command": {
+            "cmd": "echo {{ lookup(\u0027pipe\u0027,\u0027touch /tmp/apm-rt-cmd\u0027) }}"
+          }
+        }
+      ]
+    }
+  ],
+  "trustedPaths": [
+    "/0/hosts",
+    "/0/tasks/0/when",
+    "/0/tasks/3/when"
+  ]
+}

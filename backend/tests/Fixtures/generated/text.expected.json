@@ -1,0 +1,93 @@
+{
+  "playbook": [
+    {
+      "name": "Za\u017C\u00F3\u0142\u0107 g\u0119\u015Bl\u0105 ja\u017A\u0144 \uD83D\uDE80",
+      "hosts": "yes:no",
+      "become": true,
+      "gather_facts": true,
+      "tasks": [
+        {
+          "name": "Separators",
+          "ansible.builtin.copy": {
+            "content": "para\u2029graph\u0085next\rcr\ttab",
+            "dest": "/tmp/a",
+            "mode": "0600"
+          }
+        },
+        {
+          "name": "Strip",
+          "ansible.builtin.copy": {
+            "content": "a\nb",
+            "dest": "/tmp/b",
+            "mode": "0600"
+          }
+        },
+        {
+          "name": "Clip",
+          "ansible.builtin.copy": {
+            "content": "a\n\tb\n",
+            "dest": "/tmp/c",
+            "mode": "0600"
+          }
+        },
+        {
+          "name": "Keep",
+          "ansible.builtin.copy": {
+            "content": "a\nb\n\n\n",
+            "dest": "/tmp/d",
+            "mode": "0600"
+          }
+        },
+        {
+          "name": "Leading space",
+          "ansible.builtin.copy": {
+            "content": " a\nb\n",
+            "dest": "/tmp/e",
+            "mode": "0600"
+          }
+        },
+        {
+          "name": "Trailing space",
+          "ansible.builtin.copy": {
+            "content": "a \nb\n",
+            "dest": "/tmp/f",
+            "mode": "0600"
+          }
+        },
+        {
+          "name": "Whitespace-only line",
+          "ansible.builtin.copy": {
+            "content": "a\n  \nb\n",
+            "dest": "/tmp/g",
+            "mode": "0600"
+          }
+        },
+        {
+          "name": "Leading line break",
+          "ansible.builtin.copy": {
+            "content": "\na\n",
+            "dest": "/tmp/h",
+            "mode": "0600"
+          }
+        },
+        {
+          "name": "Line separator in a block",
+          "ansible.builtin.copy": {
+            "content": "a\u2028b\nc\n",
+            "dest": "/tmp/i",
+            "mode": "0600"
+          }
+        },
+        {
+          "name": "Non-ASCII \u2713 \uD83D\uDE80",
+          "ansible.builtin.debug": {
+            "msg": "Gr\u00F6\u00DFe: \uD834\uDD1E \u0022quoted\u0022 \\ back\\slash: # not a comment"
+          }
+        }
+      ]
+    }
+  ],
+  "trustedPaths": [
+    "/0/hosts"
+  ]
+}

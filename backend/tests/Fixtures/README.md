@@ -29,3 +29,31 @@ sys.stdout.write(json.dumps(resp['docs'], indent=2, ensure_ascii=False) + '\n')
 
 Then rename the file references in the three test projects (`<None Include=…>` and the path constants), and rerun
 `Apm.AnsibleTooling.Tests` inside the tooling image (docker.md §6) and `dotnet test --solution Apm.slnx`.
+
+## `install-nginx.yml`
+
+Byte-identical copy of the golden playbook `agent-docs/reference/examples/install-nginx.yml` (ansible-integration.md
+§5.7). The tooling image is built from `./backend`, so `Apm.AnsibleTooling.Tests` cannot read `agent-docs/`; its golden
+test validates this copy with syntax-check and ansible-lint and the real configuration (both exit 0, zero SARIF
+results). The CI `config` job fails when the copy differs from the reference – change both in the same PR.
+
+## `generated/`
+
+Generator output for the DataLoader round trip (ansible-integration.md §5.2, open item #27): per hard case
+`<case>.yml` (what `YamlPlaybookGenerator` writes) and `<case>.expected.json` (what Ansible must read, written from the
+C# **input** values – never from the YAML – plus `trustedPaths`, the only values emitted without `!unsafe`).
+
+- `Apm.Infrastructure.Tests` `GeneratedFixturesTests` defines the cases, generates them and compares both files byte
+  by byte (CI `backend` job), so the fixtures always equal the current generator.
+- `Apm.AnsibleTooling.Tests` `DataLoaderRoundTripTests` loads each `.yml` in the tooling image with Ansible's
+  `DataLoader` (`Scripts/roundtrip.py`) and compares it with `expected.json` strictly by type and value.
+
+Regenerate after a deliberate generator change (from `backend/`, Git Bash), review the diff, then rerun the tooling tests
+in the image:
+
+```bash
+APM_REGENERATE_FIXTURES=1 dotnet test --project tests/Apm.Infrastructure.Tests --filter-class "Apm.Infrastructure.Tests.Yaml.GeneratedFixturesTests"
+```
+
+Never edit these files by hand, and never remove or weaken a case to make the round trip pass: a failing case is a
+generator (or documentation) problem to fix.
