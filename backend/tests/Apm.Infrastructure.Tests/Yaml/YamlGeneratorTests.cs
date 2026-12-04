@@ -262,13 +262,14 @@ public sealed class YamlGeneratorTests
 
         var yaml = Generator.Generate(Input(tasks: [Task(1, "t", parameters)])).Yaml;
 
+        // D-17: the values are digits that Ansible would read as ints under !unsafe, so they are double-quoted without the tag.
         Assert.Contains(
             "        env:\n" +
-            "          \"1\": !unsafe \"2\"\n" +
-            "          \"2024-01-31\": !unsafe \"3\"\n" +
-            "          PATH: !unsafe \"5\"\n" +
-            "          \"null\": !unsafe \"4\"\n" +
-            "          \"on\": !unsafe \"1\"\n",
+            "          \"1\": \"2\"\n" +
+            "          \"2024-01-31\": \"3\"\n" +
+            "          PATH: \"5\"\n" +
+            "          \"null\": \"4\"\n" +
+            "          \"on\": \"1\"\n",
             yaml,
             StringComparison.Ordinal);
     }
@@ -306,7 +307,8 @@ public sealed class YamlGeneratorTests
             .Select(l => l.Trim().Split(':')[0]).ToList();
 
         Assert.Equal(["dest", "mode", "Alpha", "env", "zeta"], keys);
-        Assert.Contains("        env:\n          a: !unsafe \"1\"\n          b: !unsafe \"2\"\n", yaml, StringComparison.Ordinal);
+        // D-17: "1" and "2" would be read as ints under !unsafe – double-quoted without the tag.
+        Assert.Contains("        env:\n          a: \"1\"\n          b: \"2\"\n", yaml, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -472,7 +474,8 @@ public sealed class YamlGeneratorTests
         Assert.Contains("        empty_dict: {}\n", generated.Yaml, StringComparison.Ordinal);
         Assert.Contains("        \"bad key: {{ x }}\": !unsafe \"v\"\n", generated.Yaml, StringComparison.Ordinal);
         Assert.Contains("        huge: 1.0e+300\n", generated.Yaml, StringComparison.Ordinal);
-        Assert.Contains("        blank: !unsafe \"\"\n", generated.Yaml, StringComparison.Ordinal);
+        // D-17: !unsafe "" would be read as null – the empty string is double-quoted without the tag.
+        Assert.Contains("        blank: \"\"\n", generated.Yaml, StringComparison.Ordinal);
         Assert.Contains("    - ansible.builtin.copy:\n", generated.Yaml, StringComparison.Ordinal);
         Assert.Contains("      ansible.builtin.copy: {}\n", generated.Yaml, StringComparison.Ordinal);
         Assert.Equal([1, 2], generated.Tasks.Select(t => t.Position));
