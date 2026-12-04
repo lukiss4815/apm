@@ -12,6 +12,9 @@
     <None Include="..\Fixtures\install-nginx.yml" Link="Fixtures\install-nginx.yml" CopyToOutputDirectory="PreserveNewest" />
     <!-- Generator output for the DataLoader round trip (#27); kept in sync by Apm.Infrastructure.Tests GeneratedFixturesTests. -->
     <None Include="..\Fixtures\generated\*" LinkBase="Fixtures\generated" CopyToOutputDirectory="PreserveNewest" />
+    <!-- How Ansible reads !unsafe scalars (D-17); the in-image test checks it is still current. -->
+    <None Include="..\Fixtures\yaml11-unsafe-resolution.json" Link="Fixtures\yaml11-unsafe-resolution.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Python helpers run in the tooling image: roundtrip.py (#27) and capture_yaml11_resolution.py (D-17). -->
     <None Include="Scripts\*.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

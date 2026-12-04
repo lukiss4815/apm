@@ -39,9 +39,10 @@ results). The CI `config` job fails when the copy differs from the reference –
 
 ## `generated/`
 
-Generator output for the DataLoader round trip (ansible-integration.md §5.2, open item #27): per hard case
+Generator output for the DataLoader round trip (ansible-integration.md §5.2, #27, delivered in B4): per hard case
 `<case>.yml` (what `YamlPlaybookGenerator` writes) and `<case>.expected.json` (what Ansible must read, written from the
-C# **input** values – never from the YAML – plus `trustedPaths`, the only values emitted without `!unsafe`).
+C# **input** values – never from the YAML – plus `trustedPaths`: `hosts`, `when` and the user strings D-17 exempts,
+decided from the input values and `yaml11-unsafe-resolution.json`, never from the generator or its classifier).
 
 - `Apm.Infrastructure.Tests` `GeneratedFixturesTests` defines the cases, generates them and compares both files byte
   by byte (CI `backend` job), so the fixtures always equal the current generator.
@@ -57,3 +58,30 @@ APM_REGENERATE_FIXTURES=1 dotnet test --project tests/Apm.Infrastructure.Tests -
 
 Never edit these files by hand, and never remove or weaken a case to make the round trip pass: a failing case is a
 generator (or documentation) problem to fix.
+
+## `yaml11-unsafe-resolution.json`
+
+How Ansible's `DataLoader` reads each listed value when it is tagged `!unsafe`, per YAML style (double-quoted, and the
+literal block style that can write it: `|-`, `|`, `|+`). Results: `str`, `bool`, `null`, `int`, `float`, `timestamp`, or
+`error` (the document cannot be loaded). ansible-core re-resolves an `!unsafe` scalar as if it were plain, whatever its
+style (D-17, ansible-integration.md §5.2). Used by:
+
+- `Apm.Infrastructure.Tests` `Yaml11ResolutionTests` – the generator's classifier must say "non-string" exactly for
+  the values Ansible does not read as `str`, and the generator must emit every value so that Ansible reads the string;
+- `Apm.AnsibleTooling.Tests` `Yaml11ResolutionFixtureTests` – the in-image test fails when the file differs from what
+  the installed Ansible produces now (e.g. after an Ansible upgrade).
+
+The file is **produced**, never edited by hand – except the value list: to add a value, add `{"value": "…"}` to
+`values` and regenerate. Regenerate with the tooling test image (docker.md §6), from the repository root in **Git Bash**:
+
+```bash
+docker build -f backend/docker/tooling.Dockerfile --target tests -t apm-tooling-tests backend
+MSYS_NO_PATHCONV=1 docker run --rm --network none --user 10001:10001 --tmpfs /tmp --tmpfs /tmp/home:uid=10001,gid=10001 \
+  -e HOME=/tmp/home -e ANSIBLE_CONFIG=/etc/apm/ansible.cfg --entrypoint python3 apm-tooling-tests \
+  -I /tests/Scripts/capture_yaml11_resolution.py /tests/Fixtures/yaml11-unsafe-resolution.json \
+  > backend/tests/Fixtures/yaml11-unsafe-resolution.json.new \
+  && mv backend/tests/Fixtures/yaml11-unsafe-resolution.json.new backend/tests/Fixtures/yaml11-unsafe-resolution.json
+```
+
+(The image contains the file as it was when the image was built: rebuild the image after changing the value list.)
+Review the diff, then run `dotnet test --solution Apm.slnx`: a changed resolution may need a classifier change.
