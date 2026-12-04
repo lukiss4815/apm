@@ -8,5 +8,10 @@
   <ItemGroup>
     <!-- Recorded ansible-doc 2.22.0 docs (backend/tests/Fixtures/README.md); the in-image test checks it is still current. -->
     <None Include="..\Fixtures\ansible-doc-2.22.0.docs.json" Link="Fixtures\ansible-doc-2.22.0.docs.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Golden playbook (copy of agent-docs/reference/examples/install-nginx.yml, checked by the CI config job). -->
+    <None Include="..\Fixtures\install-nginx.yml" Link="Fixtures\install-nginx.yml" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Generator output for the DataLoader round trip (#27); kept in sync by Apm.Infrastructure.Tests GeneratedFixturesTests. -->
+    <None Include="..\Fixtures\generated\*" LinkBase="Fixtures\generated" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Scripts\*.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
