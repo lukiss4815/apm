@@ -21,7 +21,7 @@
               # {{ not a variable }}
           }
         dest: !unsafe "/etc/nginx/conf.d/app.conf"
-        mode: !unsafe "0644"
+        mode: "0644"
     - name: !unsafe "Check configuration"
       changed_when: false
       ansible.builtin.command:

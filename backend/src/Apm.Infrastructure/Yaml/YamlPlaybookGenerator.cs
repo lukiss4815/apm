@@ -13,8 +13,10 @@ namespace Apm.Infrastructure.Yaml;
 
 /// <summary>
 /// The deterministic playbook generator of ansible-integration.md §5, built on YamlDotNet's low-level <see cref="Emitter"/>.
-/// Every user string is tagged <c>!unsafe</c>; the only untagged values are validated identifiers (keys, FQCN, group
-/// names), booleans, numbers and the allow-listed <c>when</c> expression. Never throws for stored data (§5 introduction).
+/// Every user string is tagged <c>!unsafe</c>, except a template-free string Ansible would otherwise read as another type
+/// (D-17, <see cref="Yaml11Resolution"/>): it is double-quoted without the tag. The other untagged values are validated
+/// identifiers (keys, FQCN, group names), booleans, numbers and the allow-listed <c>when</c> expression. Never throws
+/// for stored data (§5 introduction).
 /// </summary>
 public sealed class YamlPlaybookGenerator : IPlaybookYamlGenerator
 {
@@ -33,21 +35,6 @@ public sealed class YamlPlaybookGenerator : IPlaybookYamlGenerator
         .WithIndentedSequences();
 
     private static readonly Regex PlainKeyRegex = new("^[A-Za-z0-9_.-]{1,128}$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-
-    /// <summary>
-    /// PyYAML's implicit resolvers (YAML 1.1, <c>yaml/resolver.py</c>; Ansible loads playbooks with PyYAML): a plain
-    /// scalar matching one of them is not a string. Order: bool, float, int, merge, null, timestamp, value.
-    /// </summary>
-    private static readonly Regex[] Yaml11NonStringResolvers =
-    [
-        new(@"\A(?:yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF)\z", RegexOptions.CultureInvariant),
-        new(@"\A(?:[-+]?(?:[0-9][0-9_]*)\.[0-9_]*(?:[eE][-+][0-9]+)?|\.[0-9][0-9_]*(?:[eE][-+][0-9]+)?|[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))\z", RegexOptions.CultureInvariant),
-        new(@"\A(?:[-+]?0b[0-1_]+|[-+]?0[0-7_]+|[-+]?(?:0|[1-9][0-9_]*)|[-+]?0x[0-9a-fA-F_]+|[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+)\z", RegexOptions.CultureInvariant),
-        new(@"\A<<\z", RegexOptions.CultureInvariant),
-        new(@"\A(?:~|null|Null|NULL|)\z", RegexOptions.CultureInvariant),
-        new(@"\A(?:[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|[0-9][0-9][0-9][0-9]-[0-9][0-9]?-[0-9][0-9]?(?:[Tt]|[ \t]+)[0-9][0-9]?:[0-9][0-9]:[0-9][0-9](?:\.[0-9]*)?(?:[ \t]*(?:Z|[-+][0-9][0-9]?(?::[0-9][0-9])?))?)\z", RegexOptions.CultureInvariant),
-        new(@"\A=\z", RegexOptions.CultureInvariant),
-    ];
 
     public GeneratedPlaybook Generate(PlaybookYamlInput input)
     {
@@ -312,8 +299,21 @@ public sealed class YamlPlaybookGenerator : IPlaybookYamlGenerator
         return ScalarStyle.Literal;
     }
 
-    private static void UserString(IEmitter emitter, string text) =>
+    /// <summary>
+    /// A user string (names, param values, list elements, dict values): <c>!unsafe</c> in the §5.2 style – except a
+    /// template-free string Ansible would read as another type (D-17), which is double-quoted without the tag, because
+    /// ansible-core re-resolves an <c>!unsafe</c> scalar as plain whatever its style.
+    /// </summary>
+    private static void UserString(IEmitter emitter, string text)
+    {
+        if (Yaml11Resolution.EmitsWithoutUnsafe(text))
+        {
+            Quoted(emitter, text);
+            return;
+        }
+
         emitter.Emit(new Scalar(AnchorName.Empty, UnsafeTag, text, StringStyle(text), isPlainImplicit: false, isQuotedImplicit: false));
+    }
 
     /// <summary>Keys are validated identifiers and plain; any other key (unreachable for stored data) is double-quoted, never throws.</summary>
     private static void Key(IEmitter emitter, string key)
@@ -345,7 +345,8 @@ public sealed class YamlPlaybookGenerator : IPlaybookYamlGenerator
         }
     }
 
-    internal static bool ResolvesAsNonString(string plain) => Yaml11NonStringResolvers.Any(r => r.IsMatch(plain));
+    /// <summary>The one classifier of <see cref="Yaml11Resolution"/>, for untagged scalars and user strings alike.</summary>
+    internal static bool ResolvesAsNonString(string value) => Yaml11Resolution.ResolvesAsNonString(value);
 
     /// <summary>Booleans, numbers and <c>null</c>: plain on purpose, resolved by YAML as such.</summary>
     private static void Plain(IEmitter emitter, string value) =>

@@ -8,5 +8,8 @@
   <ItemGroup>
     <!-- Recorded ansible-doc 2.22.0 docs (backend/tests/Fixtures/README.md); the in-image test checks it is still current. -->
     <None Include="..\Fixtures\ansible-doc-2.22.0.docs.json" Link="Fixtures\ansible-doc-2.22.0.docs.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- How Ansible reads !unsafe scalars (D-17); the in-image test checks it is still current. -->
+    <None Include="..\Fixtures\yaml11-unsafe-resolution.json" Link="Fixtures\yaml11-unsafe-resolution.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Scripts\*.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
