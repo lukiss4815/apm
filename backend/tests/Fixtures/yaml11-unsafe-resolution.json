@@ -1,0 +1,530 @@
+{
+  "$comment": "How Ansible's DataLoader reads each value tagged !unsafe, per YAML style. Produced in the tooling image by backend/tests/Apm.AnsibleTooling.Tests/Scripts/capture_yaml11_resolution.py from the value list of this file; the in-image test Yaml11ResolutionFixtureTests fails when it is out of date (regenerate: backend/tests/Fixtures/README.md). Apm.Infrastructure.Tests checks the generator's classifier against it (D-17).",
+  "ansibleCore": "2.22.0",
+  "values": [
+    {
+      "value": "yes",
+      "results": {
+        "double-quoted": "bool",
+        "literal-strip": "bool"
+      }
+    },
+    {
+      "value": "Yes",
+      "results": {
+        "double-quoted": "bool",
+        "literal-strip": "bool"
+      }
+    },
+    {
+      "value": "YES",
+      "results": {
+        "double-quoted": "bool",
+        "literal-strip": "bool"
+      }
+    },
+    {
+      "value": "no",
+      "results": {
+        "double-quoted": "bool",
+        "literal-strip": "bool"
+      }
+    },
+    {
+      "value": "on",
+      "results": {
+        "double-quoted": "bool",
+        "literal-strip": "bool"
+      }
+    },
+    {
+      "value": "off",
+      "results": {
+        "double-quoted": "bool",
+        "literal-strip": "bool"
+      }
+    },
+    {
+      "value": "OFF",
+      "results": {
+        "double-quoted": "bool",
+        "literal-strip": "bool"
+      }
+    },
+    {
+      "value": "true",
+      "results": {
+        "double-quoted": "bool",
+        "literal-strip": "bool"
+      }
+    },
+    {
+      "value": "True",
+      "results": {
+        "double-quoted": "bool",
+        "literal-strip": "bool"
+      }
+    },
+    {
+      "value": "false",
+      "results": {
+        "double-quoted": "bool",
+        "literal-strip": "bool"
+      }
+    },
+    {
+      "value": "Y",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "N",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "nO",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "oN",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "null",
+      "results": {
+        "double-quoted": "null",
+        "literal-strip": "null"
+      }
+    },
+    {
+      "value": "Null",
+      "results": {
+        "double-quoted": "null",
+        "literal-strip": "null"
+      }
+    },
+    {
+      "value": "NULL",
+      "results": {
+        "double-quoted": "null",
+        "literal-strip": "null"
+      }
+    },
+    {
+      "value": "Nu",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "~",
+      "results": {
+        "double-quoted": "null",
+        "literal-strip": "null"
+      }
+    },
+    {
+      "value": "",
+      "results": {
+        "double-quoted": "null",
+        "literal-strip": "null"
+      }
+    },
+    {
+      "value": "1",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "-1",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "+1",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "0",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "0644",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "0600",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "0x1F",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "0b101",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "0b1_0",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "0o17",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "1_000",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "1__0",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "12:30",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "1:2",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "190:20:30",
+      "results": {
+        "double-quoted": "int",
+        "literal-strip": "int"
+      }
+    },
+    {
+      "value": "1.0",
+      "results": {
+        "double-quoted": "float",
+        "literal-strip": "float"
+      }
+    },
+    {
+      "value": "-1.5",
+      "results": {
+        "double-quoted": "float",
+        "literal-strip": "float"
+      }
+    },
+    {
+      "value": ".5",
+      "results": {
+        "double-quoted": "float",
+        "literal-strip": "float"
+      }
+    },
+    {
+      "value": "-.5",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "1.",
+      "results": {
+        "double-quoted": "float",
+        "literal-strip": "float"
+      }
+    },
+    {
+      "value": "1.0e-05",
+      "results": {
+        "double-quoted": "float",
+        "literal-strip": "float"
+      }
+    },
+    {
+      "value": "1.0e+30",
+      "results": {
+        "double-quoted": "float",
+        "literal-strip": "float"
+      }
+    },
+    {
+      "value": "1e5",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "1.e5",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": ".inf",
+      "results": {
+        "double-quoted": "float",
+        "literal-strip": "float"
+      }
+    },
+    {
+      "value": "+.inf",
+      "results": {
+        "double-quoted": "float",
+        "literal-strip": "float"
+      }
+    },
+    {
+      "value": "-.inf",
+      "results": {
+        "double-quoted": "float",
+        "literal-strip": "float"
+      }
+    },
+    {
+      "value": ".NaN",
+      "results": {
+        "double-quoted": "float",
+        "literal-strip": "float"
+      }
+    },
+    {
+      "value": "1:20.5",
+      "results": {
+        "double-quoted": "float",
+        "literal-strip": "float"
+      }
+    },
+    {
+      "value": "2024-01-31",
+      "results": {
+        "double-quoted": "timestamp",
+        "literal-strip": "timestamp"
+      }
+    },
+    {
+      "value": "2024-1-5",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "2024-01-31 10:00:00",
+      "results": {
+        "double-quoted": "timestamp",
+        "literal-strip": "timestamp"
+      }
+    },
+    {
+      "value": "2024-01-31 10:00:00.5 +01:00",
+      "results": {
+        "double-quoted": "timestamp",
+        "literal-strip": "timestamp"
+      }
+    },
+    {
+      "value": "2024-01-31T10:00:00Z",
+      "results": {
+        "double-quoted": "timestamp",
+        "literal-strip": "timestamp"
+      }
+    },
+    {
+      "value": "2024-01-31t10:00:00z",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "<<",
+      "results": {
+        "double-quoted": "error",
+        "literal-strip": "error"
+      }
+    },
+    {
+      "value": "=",
+      "results": {
+        "double-quoted": "error",
+        "literal-strip": "error"
+      }
+    },
+    {
+      "value": "yes\n",
+      "results": {
+        "double-quoted": "error",
+        "literal-clip": "error"
+      }
+    },
+    {
+      "value": "0644\n",
+      "results": {
+        "double-quoted": "int",
+        "literal-clip": "int"
+      }
+    },
+    {
+      "value": "null\n",
+      "results": {
+        "double-quoted": "null",
+        "literal-clip": "null"
+      }
+    },
+    {
+      "value": "1.0\n",
+      "results": {
+        "double-quoted": "float",
+        "literal-clip": "float"
+      }
+    },
+    {
+      "value": "=\n",
+      "results": {
+        "double-quoted": "error",
+        "literal-clip": "error"
+      }
+    },
+    {
+      "value": "2024-01-31\n",
+      "results": {
+        "double-quoted": "timestamp",
+        "literal-clip": "timestamp"
+      }
+    },
+    {
+      "value": "yes\n\n",
+      "results": {
+        "double-quoted": "str",
+        "literal-keep": "str"
+      }
+    },
+    {
+      "value": "0644\n\n",
+      "results": {
+        "double-quoted": "str",
+        "literal-keep": "str"
+      }
+    },
+    {
+      "value": "y",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "n",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "0800",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "08:00",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "1e-05",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "present",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "nginx",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": " yes",
+      "results": {
+        "double-quoted": "str"
+      }
+    },
+    {
+      "value": "{{ x }}",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "0644 # c",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    }
+  ]
+}
