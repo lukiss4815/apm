@@ -4,8 +4,8 @@
 (`WORKFLOW.md` §2): na starcie etapu (ten etap → ◐, poprzedni → ☑ z numerem PR i datą) oraz gdy
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
-> **Teraz:** B4 – Walidacja i wysłanie do recenzji · **Następny:** F3a;
-> **Ostatnia aktualizacja:** 2026-12-13 (B4 zamknięty, przed PR)
+> **Teraz:** F3a – Edytor – struktura · **Następny:** F3b;
+> **Ostatnia aktualizacja:** 2026-12-13 (B4 – PR #41)
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
 
@@ -23,7 +23,7 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 | 5 | F1 Web: logowanie i powłoka | [05-F1](stages/05-F1-web-auth.md) | F0, B1 | `feat/f1-web-auth-shell` | ☑ | #22 | 2026-11-29 | poprzedzony audytem (#8, #9) |
 | 6 | B3 Playbooki, szkice, YAML | [06-B3](stages/06-B3-playbooki-yaml.md) | B2 | `feat/b3-playbooks-drafts-yaml` | ☑ | #25 | 2026-12-01 | poprzedzony #24 (D-14) i #26 (no-tabs) |
 | 7 | F2 Web: listy i widoki playbooków | [07-F2](stages/07-F2-web-playbooki.md) | F1, B3 | `feat/f2-web-playbooks` | ☑ | #28 | 2026-12-03 | poprzedzony #27 (D-15) |
-| 8 | B4 Walidacja i wysłanie do recenzji | [08-B4](stages/08-B4-walidacja.md) | B3 | `feat/b4-validation-submit` | ◐ | | | |
+| 8 | B4 Walidacja i wysłanie do recenzji | [08-B4](stages/08-B4-walidacja.md) | B3 | `feat/b4-validation-submit` | ☑ | #41 | 2026-12-13 | poprzedzony #29 (D-16) i #30 (D-17); w gałęzi #38 i #39 |
 | 9 | F3a Edytor – struktura | [09-F3a](stages/09-F3a-edytor-struktura.md) | F2 | `feat/f3a-editor-structure` | ☐ | | | |
 | 10 | F3b Edytor – formularze modułów | [10-F3b](stages/10-F3b-edytor-formularze.md) | F3a, B2 | `feat/f3b-editor-forms` | ☐ | | | |
 | 11 | F3c Edytor – podgląd, zapis, błędy | [11-F3c](stages/11-F3c-edytor-zapis.md) | F3b, B3 | `feat/f3c-editor-save` | ☐ | | | |
