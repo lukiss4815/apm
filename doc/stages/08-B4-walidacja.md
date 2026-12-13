@@ -176,7 +176,7 @@ wywołaniu – przy pętlach z limitem zapytań to nie przeszkadza, bo liczy si�
   #7, #16, #17, #26, #27 i D-17 (2026-12-03 – 12-04); B4b – API (walidacja, wysłanie, historia, limity),
   `/code-review`, `/security-review`, PR serwisowy #38, scalenie `main`, weryfikacja (2026-12-04 – 12-13).
 - **PR:** #41
-- **Data scalenia:** 
+- **Data scalenia:** 2026-12-13
 - **Odstępstwa od planu / nowe decyzje (AD-…, D-…):**
   - D-16 (PR #29, `contract-v1.6`): doprecyzowanie specyfikacji B4 po G9 – SARIF z pełnego stdout lint,
     limity tooling `yaml` 1 MiB / treść 4 MB (zamiast „≤ 1 MB” z #17), blokada i ponowny odczyt przy zapisie
