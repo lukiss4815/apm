@@ -205,9 +205,16 @@ For each: files and lines, the problem, and a proposed fix. Do not edit anything
 Wklej raz na początku sesji terminala (PowerShell 7 albo Windows PowerShell; `curl.exe`, nie alias
 `curl`). Hasło testowych użytkowników = `KC_DEV_USERS_PASSWORD` z `.env` (domyślnie `dev`).
 
+Helpery i polecenia w terminalu używają `127.0.0.1`, nie `localhost` (linki otwierane w przeglądarce zostają
+przy `localhost`): Windows rozwiązuje `localhost` najpierw na IPv6 `::1`, a porty
+Compose są opublikowane tylko na `127.0.0.1` – `Invoke-WebRequest`/`Invoke-RestMethod` czeka wtedy ~2 s na
+każde żądanie (zmierzone w B4: `/api/v1/me` 2,07 s przez `localhost`, 0,32 s przez `127.0.0.1`), co np. rozciąga
+pętlę 11 walidacji poza minutowe okno limitu. Token pobrany przez `127.0.0.1:8080` ma nadal
+`iss=http://localhost:8080/realms/apm`, bo Keycloak ma przypięty `KC_HOSTNAME` (sprawdzone w B4).
+
 ```powershell
 function Get-ApmToken([string]$User, [string]$Password = 'dev') {
-  $json = curl.exe -s -X POST http://localhost:8080/realms/apm/protocol/openid-connect/token `
+  $json = curl.exe -s -X POST http://127.0.0.1:8080/realms/apm/protocol/openid-connect/token `
     -d client_id=apm-dev-cli -d grant_type=password `
     -d "username=$User" -d "password=$Password" -d scope=openid
   $r = $json | ConvertFrom-Json
@@ -223,7 +230,7 @@ function Show-Jwt([string]$Token) {
 
 function Invoke-Apm([string]$User, [string]$Path, [string]$Method = 'GET', $Body = $null) {
   $h = @{ Authorization = "Bearer $(Get-ApmToken $User)" }
-  $req = @{ Uri = "http://localhost:5080$Path"; Method = $Method; Headers = $h; SkipHttpErrorCheck = $true; StatusCodeVariable = 'sc' }
+  $req = @{ Uri = "http://127.0.0.1:5080$Path"; Method = $Method; Headers = $h; SkipHttpErrorCheck = $true; StatusCodeVariable = 'sc' }
   if ($Body) { $req.Body = ($Body | ConvertTo-Json -Depth 20); $req.ContentType = 'application/json' }
   $res = Invoke-RestMethod @req
   Write-Host "HTTP $sc" -ForegroundColor Cyan
@@ -240,7 +247,7 @@ Najczęstsze sprawdzenia:
 | Stan kontenerów | `docker compose ps` |
 | Role w tokenie | `(Show-Jwt (Get-ApmToken reviewer)).realm_access.roles` |
 | Iss / aud | `Show-Jwt (Get-ApmToken author) \| Select-Object iss, aud` |
-| Gotowość API | `curl.exe -s http://localhost:5080/health/ready` |
+| Gotowość API | `curl.exe -s http://127.0.0.1:5080/health/ready` |
 | Zdrowie tooling (z jego wnętrza) | `docker compose exec ansible-tooling python3 -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=5).read().decode())"` |
 | Brak internetu w tooling (ma **się nie udać**) | `docker compose exec ansible-tooling python3 -c "import urllib.request; urllib.request.urlopen('https://pypi.org', timeout=5)"` |
 | Zapytanie do bazy | `docker compose exec postgres psql -U apm -d apm -c "select id, issuer, subject from user_identities"` |

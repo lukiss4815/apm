@@ -238,6 +238,18 @@ Not in the table (→ 500, error log): the role checks of `trg_playbook_versions
 
 Use the built-in ASP.NET Core rate limiter (`AddRateLimiter`, partitioned by the token's `sub`). These two policies (validation, preview) are the only rate limits of the API (B4); there is no global or IP-based limiter. Where 429 ranks among the other errors and which requests count: §3 step 1c.
 
+**Configuration (B4).** The thresholds are configurable in the section `RateLimiting` (environment variables `RateLimiting__…`); the defaults are the values of the table above, so no setting is needed:
+
+| Key | Default | Allowed values |
+|---|---|---|
+| `RateLimiting:Validation:PermitLimit` | `10` | 1–100 000 |
+| `RateLimiting:Validation:WindowSeconds` | `60` (fixed window) | 1–3600 |
+| `RateLimiting:Preview:PermitLimit` | `120` | 1–100 000 |
+| `RateLimiting:Preview:WindowSeconds` | `60` (sliding window) | 1–3600 |
+| `RateLimiting:Preview:SegmentsPerWindow` | `6` (segments of 10 s) | 1–`WindowSeconds` |
+
+The section is validated on start (`ValidateOnStart`, run by `Program.cs` before the migrations, like the `Auth` and `Tooling` options): a value outside its range or not a whole number stops the API with a clear message that names the key, its environment variable and the configured value. `Retry-After` of a 429 is the retry time the built-in limiter reports, otherwise the window of the endpoint's policy, rounded up to whole seconds (at least 1). It is an upper bound, not the exact remaining time: the fixed window reports a whole window (60 s) even when the current window ends sooner. The integration-test host raises both limits far above these values; `RateLimitTests` runs with the defaults.
+
 ## 10. OpenAPI and contract checks
 
 - **Reference contract:** `agent-docs/reference/openapi.yaml`. Every API change starts by editing this file in a **separate documentation PR that is merged before the stage** (§11, `doc/WORKFLOW.md` G4); a stage PR never changes `agent-docs/reference/`. Keep examples valid against their schemas.

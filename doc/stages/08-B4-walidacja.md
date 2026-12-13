@@ -88,7 +88,7 @@ processes, cancels it, and asserts no process remains. Show the output.
 
 Wspólna lista: [WORKFLOW §4](../WORKFLOW.md#4-lista-po-każdym-etapie). Dodatkowo:
 
-- [ ] Złoty playbook → `Passed`; zmiana jednej wartości → `Outdated`; ponowna walidacja → `Passed`.
+- [ ] Złoty playbook → `Passed`; zmiana jednej wartości (`dest` w `copy`, **nie** `state` w `apt`) → `Outdated`; ponowna walidacja → `Passed`.
 - [ ] `command` bez `changedWhen` → `Failed`, `no-changed-when` przy właściwym zadaniu.
 - [ ] `name[casing]` to tylko ostrzeżenie; wysłanie nadal możliwe.
 - [ ] Wysłanie bez Passed → 409 `validation_required`; z Passed → `InReview`, hash zamrożonego YAML = hash walidowanego.
@@ -123,16 +123,44 @@ Invoke-Apm author "/api/v1/versions/$vid/submit" POST               # InReview
 
 docker compose stop ansible-tooling
 Invoke-Apm author "/api/v1/versions/$vid/validations" POST          # 503 ansible_service_unavailable
-curl.exe -s http://localhost:5080/health/ready                       # nadal OK
+curl.exe -s http://127.0.0.1:5080/health/ready                       # nadal OK
 docker compose start ansible-tooling
-
-# limit: nowy szkic, świeże okno minutowe
-Start-Sleep 61
-$vid2 = (Invoke-Apm author /api/v1/playbooks POST @{ name = "Rate $(Get-Date -Format HHmmss)"; targetGroupIds = @($web) }).draftVersionId
-1..11 | ForEach-Object { Invoke-Apm author "/api/v1/versions/$vid2/validations" POST | Out-Null }   # 11. wywołanie: HTTP 429
+```
+```powershell
+# złoty playbook (reference/examples/install-nginx.input.json): Passed → zmiana dest → Outdated → Passed
+$db  = (Invoke-Apm admin /api/v1/host-groups | Where-Object name -eq 'database').id
+$gid = (Invoke-Apm author /api/v1/playbooks POST @{ name = "Install nginx $(Get-Date -Format HHmmss)"; targetGroupIds = @($web, $db) }).draftVersionId
+$golden = @(
+  [ordered]@{ position = 1; name = 'Install nginx package'; moduleFqcn = 'ansible.builtin.apt'; params = [ordered]@{ name = @('nginx'); state = 'present'; update_cache = $true }; condition = @{ fact = 'os_family'; operator = '=='; value = 'Debian' } },
+  [ordered]@{ position = 2; name = 'Upload {{ site }} configuration'; moduleFqcn = 'ansible.builtin.copy'; params = [ordered]@{ content = "server {`n    listen 80;`n    # {{ not a variable }}`n}`n"; dest = '/etc/nginx/conf.d/app.conf'; mode = '0644' } },
+  [ordered]@{ position = 3; name = 'Check configuration'; moduleFqcn = 'ansible.builtin.command'; params = @{ cmd = 'nginx -t' }; changedWhen = $false },
+  [ordered]@{ position = 4; name = 'Start nginx'; moduleFqcn = 'ansible.builtin.service'; params = [ordered]@{ name = 'nginx'; state = 'started'; enabled = $true }; become = $true }
+)
+$g = Invoke-Apm author "/api/v1/versions/$gid"
+$g = Invoke-Apm author "/api/v1/versions/$gid" PUT @{ targetGroupIds = @($web, $db); become = $true; gatherFacts = $true; tasks = $golden; rowVersion = $g.rowVersion }
+(Invoke-Apm author "/api/v1/versions/$gid/validations" POST).state  # Passed, 0 issues
+# zmieniamy dest, NIE state w apt: state = latest łamie regułę ansible-lint package-latest (blokującą) → Failed zamiast Passed
+$golden[1].params.dest = '/etc/nginx/conf.d/site.conf'
+$g = Invoke-Apm author "/api/v1/versions/$gid" PUT @{ targetGroupIds = @($web, $db); become = $true; gatherFacts = $true; tasks = $golden; rowVersion = $g.rowVersion }
+$g.validation                                                        # Outdated
+(Invoke-Apm author "/api/v1/versions/$gid/validations" POST).state  # Passed
+```
+```powershell
+# limit walidacji (10/min, okno stałe): jedna prawdziwa walidacja trwa tu ~3–6 s, więc 11 kolejnych potrafi
+# przekroczyć 60 s i 11. trafia już w nowe okno (brak 429). Liczy się KAŻDE żądanie, które dotrze do limitera
+# (api.md §3 krok 1c), także 404 – dlatego okno wypełniamy szybkimi żądaniami do nieistniejącej wersji.
+# author2: partycja (sub), której powyższe kroki nie użyły.
+$vid2 = (Invoke-Apm author2 /api/v1/playbooks POST @{ name = "Rate $(Get-Date -Format HHmmss)"; targetGroupIds = @($web) }).draftVersionId
+1..3  | ForEach-Object { Invoke-Apm author2 "/api/v1/versions/$vid2/validations" POST | Out-Null }               # 3 × HTTP 200
+1..7  | ForEach-Object { Invoke-Apm author2 "/api/v1/versions/$([guid]::NewGuid())/validations" POST | Out-Null }  # 7 × HTTP 404 (też się liczą)
+$h = @{ Authorization = "Bearer $(Get-ApmToken author2)" }
+$r = Invoke-WebRequest -Uri "http://127.0.0.1:5080/api/v1/versions/$vid2/validations" -Method POST -Headers $h -SkipHttpErrorCheck
+$r.StatusCode; $r.Headers['Retry-After']                             # 429, Retry-After (górne oszacowanie: 60 przy oknie stałym)
+# alternatywa: 11 żądań równolegle, np. 1..11 | ForEach-Object -Parallel { … } -ThrottleLimit 11 (z tokenem przekazanym przez $using:)
 ```
 Uwaga: `Invoke-Apm` drukuje kod HTTP; jeśli `PUT` zwraca zaktualizowaną wersję, `$v` ma nowy
-`rowVersion` – jeśli nie, pobierz wersję ponownie przed kolejnym zapisem.
+`rowVersion` – jeśli nie, pobierz wersję ponownie przed kolejnym zapisem. `Invoke-Apm` pobiera token przy każdym
+wywołaniu – przy pętlach z limitem zapytań to nie przeszkadza, bo liczy się tylko żądanie do API.
 
 ## Wynik (wypełnij przed scaleniem)
 
