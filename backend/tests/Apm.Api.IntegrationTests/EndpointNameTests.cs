@@ -33,6 +33,9 @@ public sealed class EndpointNameTests(TestHostFixture host) : IClassFixture<Test
         { "DELETE", "api/v1/versions/{versionId:guid}", "deleteDraft" },
         { "POST", "api/v1/versions/{versionId:guid}/preview", "previewVersionYaml" },
         { "GET", "api/v1/versions/{versionId:guid}/yaml", "downloadVersionYaml" },
+        { "GET", "api/v1/versions/{versionId:guid}/validations", "listValidations" },
+        { "POST", "api/v1/versions/{versionId:guid}/validations", "validateVersion" },
+        { "POST", "api/v1/versions/{versionId:guid}/submit", "submitVersion" },
     };
 
     [Theory]

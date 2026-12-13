@@ -148,6 +148,20 @@ public class PlaybookVersion
         return new VersionContentChanges(addedTasks, addedGroups);
     }
 
+    /// <summary>
+    /// Submit (workflow.md §2): Draft → InReview with the frozen YAML and the submission time, set together
+    /// (<c>playbook_versions_submitted_consistent</c>). A plain update of the Draft row (database.md §6): <c>updated_at</c>
+    /// is not changed. The caller has checked level 1, the target groups and the validation state.
+    /// </summary>
+    public void Submit(string generatedYaml, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(generatedYaml);
+        EnsureDraft();
+        Status = VersionStatus.InReview;
+        GeneratedYaml = generatedYaml;
+        SubmittedAt = now;
+    }
+
     public void EnsureDraft()
     {
         if (!IsDraft)

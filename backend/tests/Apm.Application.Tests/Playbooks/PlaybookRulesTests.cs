@@ -35,22 +35,69 @@ public sealed class PlaybookRulesTests
 
     // ---- allowedActions -------------------------------------------------------------------------------------------
 
+    private static IReadOnlyList<string> Actions(
+        User user,
+        PlaybookVersion version,
+        Playbook playbook,
+        string status = "NotRun",
+        bool archivedGroup = false)
+        => VersionPermissions.AllowedActions(user, version, playbook, status, archivedGroup);
+
+    private static PlaybookVersion WithOneTask(PlaybookVersion version)
+    {
+        version.ReplaceContent(
+            false,
+            true,
+            version.OrderedGroupIds,
+            [new TaskContent(null, "T", "ansible.builtin.ping", [], null, null, null)],
+            Now);
+        return version;
+    }
+
     [Fact]
     public void Version_actions_follow_api_md_section_5()
     {
         var (playbook, v1, v2) = Playbook();
 
-        Assert.Equal(["Edit", "Download"], VersionPermissions.AllowedActions(Owner, v1, playbook));
-        Assert.Equal(["Edit", "Delete", "Download"], VersionPermissions.AllowedActions(Owner, v2, playbook));
-        Assert.Equal(["Download"], VersionPermissions.AllowedActions(OtherAuthor, v2, playbook));
-        Assert.Equal(["Delete", "Download"], VersionPermissions.AllowedActions(Admin, v2, playbook));
-        Assert.Equal(["Download"], VersionPermissions.AllowedActions(Admin, v1, playbook));
-        Assert.Equal(["Download"], VersionPermissions.AllowedActions(ReviewerOnly, v2, playbook));
-        Assert.Equal(["Delete", "Download"], VersionPermissions.AllowedActions(OwnerWithoutAuthorRole, v2, playbook));
+        Assert.Equal(["Edit", "Validate", "Download"], Actions(Owner, v1, playbook));
+        Assert.Equal(["Edit", "Validate", "Delete", "Download"], Actions(Owner, v2, playbook));
+        Assert.Equal(["Download"], Actions(OtherAuthor, v2, playbook));
+        Assert.Equal(["Delete", "Download"], Actions(Admin, v2, playbook));
+        Assert.Equal(["Download"], Actions(Admin, v1, playbook));
+        Assert.Equal(["Download"], Actions(ReviewerOnly, v2, playbook));
+        Assert.Equal(["Delete", "Download"], Actions(OwnerWithoutAuthorRole, v2, playbook));
 
         playbook.Archive(Now);
-        Assert.Equal(["Download"], VersionPermissions.AllowedActions(Owner, v2, playbook));
-        Assert.Equal(["Download"], VersionPermissions.AllowedActions(Admin, v2, playbook));
+        Assert.Equal(["Download"], Actions(Owner, v2, playbook, "Passed"));
+        Assert.Equal(["Download"], Actions(Admin, v2, playbook));
+    }
+
+    [Fact]
+    public void Submit_needs_passed_at_least_one_task_and_no_archived_group()
+    {
+        var (playbook, _, v2) = Playbook();
+        WithOneTask(v2);
+
+        Assert.Equal(["Edit", "Validate", "Submit", "Delete", "Download"], Actions(Owner, v2, playbook, "Passed"));
+        Assert.DoesNotContain("Submit", Actions(Owner, v2, playbook, "Outdated"));
+        Assert.DoesNotContain("Submit", Actions(Owner, v2, playbook, "Failed"));
+        Assert.DoesNotContain("Submit", Actions(Owner, v2, playbook, "NotRun"));
+        Assert.DoesNotContain("Submit", Actions(Owner, v2, playbook, "Passed", archivedGroup: true));
+        Assert.Equal(["Download"], Actions(OtherAuthor, v2, playbook, "Passed"));
+        Assert.Equal(["Delete", "Download"], Actions(Admin, v2, playbook, "Passed")); // Admin cannot submit another's Draft
+        Assert.Equal(["Delete", "Download"], Actions(OwnerWithoutAuthorRole, v2, playbook, "Passed"));
+
+        var (playbook2, v1WithoutTasks, _) = Playbook();
+        Assert.Equal(["Edit", "Validate", "Download"], Actions(Owner, v1WithoutTasks, playbook2, "Passed")); // 0 tasks
+    }
+
+    [Fact]
+    public void Submitted_version_offers_only_download()
+    {
+        var (playbook, v1, _) = Playbook();
+        WithOneTask(v1).Submit("yaml", Now);
+
+        Assert.Equal(["Download"], Actions(Owner, v1, playbook, "Passed"));
     }
 
     [Fact]
@@ -112,6 +159,19 @@ public sealed class PlaybookRulesTests
         Assert.Equal("Outdated", State(Run(true, H, 1), Run(true, Other, 2)).Status);
         Assert.Equal("Outdated", State(Run(false, Other, 1), Run(false, Other, 2)).Status);
         Assert.Equal("Outdated", State(null, Run(true, H, 2)).Status);
+        Assert.Equal("Outdated", State(Run(true, Other, 1), Run(false, H, 2)).Status); // rule 3 needs S on the current YAML
+        Assert.Equal("Outdated", State(Run(false, Other, 1), Run(true, H, 2)).Status);
+    }
+
+    [Fact]
+    public void Rules_are_evaluated_in_order_and_checked_at_is_the_latest_run_of_either_tool()
+    {
+        // S failed on the current YAML wins over an older passing lint (rule 3 before rule 4).
+        Assert.Equal(new ValidationStateDto("Failed", Now.AddMinutes(3)), State(Run(false, H, 3), Run(true, Other, 2)));
+
+        // checkedAt = max(created_at) of S and L, also when the newer run is the lint run.
+        Assert.Equal(Now.AddMinutes(5), State(Run(true, H, 1), Run(false, H, 5)).CheckedAt);
+        Assert.Equal(Now.AddMinutes(4), State(Run(true, Other, 4), null).CheckedAt);
     }
 
     // ---- download file name ---------------------------------------------------------------------------------------
@@ -152,6 +212,26 @@ public sealed class PlaybookRulesTests
         Assert.Null(TriggerConflicts.Map(new DatabaseTriggerException("trg_pvtg_group_active"), cases));                   // no message
         Assert.Null(TriggerConflicts.Map(new DatabaseTriggerException(null, "Host group is archived"), cases));
     }
+
+    [Theory]
+    [InlineData("trg_playbook_versions_guard", "Cannot submit a version of an archived playbook", ErrorCodes.PlaybookArchived)]
+    [InlineData("trg_playbook_versions_guard", "A submitted version needs at least one task and one target group", ErrorCodes.ValidationRequired)]
+    [InlineData("trg_playbook_versions_guard", "No successful validation (syntax-check and ansible-lint) for the current YAML", ErrorCodes.ValidationRequired)]
+    [InlineData("trg_playbook_versions_guard", "A version in status InReview is immutable", ErrorCodes.VersionNotDraft)]
+    [InlineData("trg_validation_runs_check", "Only the author can validate a Draft", ErrorCodes.VersionNotDraft)]
+    public void B4_trigger_branches_map_by_function_and_message(string function, string message, string code)
+    {
+        var conflict = TriggerConflicts.Map(new DatabaseTriggerException(function, message), PlaybookTriggerCases.All);
+
+        Assert.NotNull(conflict);
+        Assert.Equal(code, conflict.Code);
+    }
+
+    [Fact]
+    public void Submit_message_of_another_function_is_not_mapped()
+        => Assert.Null(TriggerConflicts.Map(
+            new DatabaseTriggerException("trg_playbooks_guard", "No successful validation (syntax-check and ansible-lint) for the current YAML"),
+            PlaybookTriggerCases.All));
 
     [Fact]
     public void Role_branch_of_the_version_guard_is_not_mapped_by_any_case()

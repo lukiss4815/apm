@@ -25,7 +25,8 @@ public enum AuthMode
 /// Development seeding stays off (<c>Database:SeedDataOnStartup=false</c>) unless a test sets it, so tests start with no
 /// host groups and an empty module catalog (database.md §9). The tooling service is always the
 /// <see cref="StubToolingHandler"/> behind the real tooling client; modules.json is the committed backend/config copy
-/// unless <c>Modules:ConfigPath</c> is overridden. Test-only controllers are added as an application part.
+/// unless <c>Modules:ConfigPath</c> is overridden. Test-only controllers are added as an application part. The rate limits
+/// are raised far above api.md §9 unless <c>settings</c> sets them (RateLimitTests).
 /// </summary>
 public sealed class ApiFactory(
     string connectionString,
@@ -56,6 +57,11 @@ public sealed class ApiFactory(
         builder.UseSetting("Database:ApplyMigrationsOnStartup", applyMigrations ? "true" : "false");
         builder.UseSetting("Database:SeedDataOnStartup", "false");
         builder.UseSetting("Modules:ConfigPath", CommittedModulesConfig);
+
+        // Hosts are shared by many tests of one user; the real limits (api.md §9) are tested by RateLimitTests, which
+        // sets them through `settings`.
+        builder.UseSetting("RateLimiting:Validation:PermitLimit", "100000");
+        builder.UseSetting("RateLimiting:Preview:PermitLimit", "100000");
 
         if (authMode == AuthMode.Jwt)
         {

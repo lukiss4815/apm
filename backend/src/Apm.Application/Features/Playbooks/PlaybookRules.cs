@@ -28,6 +28,11 @@ internal static class PlaybookErrors
     public static AppException HasVersionInReview() =>
         new(ErrorCodes.PlaybookHasVersionInReview, "The playbook has a version in review and cannot be archived now.");
 
+    public static AppException HostGroupArchived() =>
+        new(ErrorCodes.HostGroupArchived, "A target group of this Draft is archived. Remove it, validate again and submit.");
+
+    public static AppException ValidationRequired() =>
+        new(ErrorCodes.ValidationRequired, "Validate the current content successfully before submitting.");
 }
 
 /// <summary>
@@ -65,10 +70,30 @@ public static class PlaybookTriggerCases
         TriggerConflicts.PlaybooksGuard, "Cannot archive a playbook with a version in review",
         ErrorCodes.PlaybookHasVersionInReview, "A version of the playbook was submitted for review in the meantime.");
 
+    // Submit (the Draft → InReview branch of the version guard): three messages, each with its own code (api.md §6.2).
+    public static readonly TriggerCase SubmitOfArchivedPlaybook = new(
+        TriggerConflicts.PlaybookVersionsGuard, "Cannot submit a version of an archived playbook",
+        ErrorCodes.PlaybookArchived, "The playbook was archived in the meantime.");
+
+    public static readonly TriggerCase SubmitWithoutTaskOrGroup = new(
+        TriggerConflicts.PlaybookVersionsGuard, "A submitted version needs at least one task and one target group",
+        ErrorCodes.ValidationRequired, "The Draft changed in the meantime; validate it again before submitting.");
+
+    public static readonly TriggerCase SubmitWithoutValidation = new(
+        TriggerConflicts.PlaybookVersionsGuard, "No successful validation (syntax-check and ansible-lint) for the current YAML",
+        ErrorCodes.ValidationRequired, "The validation changed in the meantime; validate the current content again.");
+
+    // Validate: storing a run for a version that is no longer a Draft. The same message covers "not the author", which the
+    // handler rules out before (the author of a version never changes), so it maps to version_not_draft (api.md §6.2).
+    public static readonly TriggerCase ValidationRunOfNonDraft = new(
+        TriggerConflicts.ValidationRunsCheck, "Only the author can validate a Draft",
+        ErrorCodes.VersionNotDraft, "The version is no longer a Draft.");
+
     public static IReadOnlyList<TriggerCase> All { get; } =
     [
         GroupArchived, VersionOfArchivedPlaybook, ChildrenOfNonDraft, UpdateOfNonDraft, DeleteOfNonDraft, DeleteOfFirstVersion,
-        ArchiveWithVersionInReview,
+        ArchiveWithVersionInReview, SubmitOfArchivedPlaybook, SubmitWithoutTaskOrGroup, SubmitWithoutValidation,
+        ValidationRunOfNonDraft,
     ];
 }
 

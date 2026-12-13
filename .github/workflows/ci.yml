@@ -59,9 +59,10 @@ jobs:
       - name: Build tooling test image
         run: docker build -f backend/docker/tooling.Dockerfile --target tests -t apm-tooling-tests backend
 
+      # --init: the same init process as `init: true` in compose (a safeguard that reaps orphaned processes, #16).
       - name: Run tooling tests in the image
         run: >-
-          docker run --rm --network none --user 10001:10001
+          docker run --rm --init --network none --user 10001:10001
           --tmpfs /tmp --tmpfs /tmp/home:uid=10001,gid=10001
           apm-tooling-tests
 
@@ -91,7 +92,7 @@ jobs:
       - name: Backend copies equal their agent-docs/reference sources
         run: |
           status=0
-          for pair in "modules.json:backend/config/modules.json" "ansible-lint.yml:backend/docker/tooling/ansible-lint.yml"; do
+          for pair in "modules.json:backend/config/modules.json" "ansible-lint.yml:backend/docker/tooling/ansible-lint.yml" "examples/install-nginx.yml:backend/tests/Fixtures/install-nginx.yml"; do
             source="agent-docs/reference/${pair%%:*}"; copy="${pair#*:}"
             if cmp -s "$source" "$copy"; then echo "OK $copy"; else echo "::error file=$copy::differs from $source – copy it in the same change"; status=1; fi
           done

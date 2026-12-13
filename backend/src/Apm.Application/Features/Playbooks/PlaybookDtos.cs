@@ -136,3 +136,21 @@ public sealed record VersionHead(Guid PlaybookId, Guid VersionId, int VersionNum
 
 /// <summary>Hash, result and time of the latest run of one tool (ansible-integration.md §6.5).</summary>
 public sealed record LatestRun(bool Success, string YamlSha256, DateTimeOffset CreatedAt);
+
+/// <summary>Schema <c>ValidationIssue</c>: 1-based <c>taskPosition</c> (null = the play), option name when known.</summary>
+public sealed record ValidationIssueDto(int? TaskPosition, string? Field, string Rule, string Message, string Severity);
+
+/// <summary>Schema <c>ValidationRun</c>.</summary>
+public sealed record ValidationRunDto(
+    Guid Id,
+    string Tool,
+    string? ToolVersion,
+    bool Success,
+    IReadOnlyList<ValidationIssueDto> Issues,
+    string Output,
+    string YamlSha256,
+    int? DurationMs,
+    DateTimeOffset CreatedAt);
+
+/// <summary>Schema <c>ValidationResult</c>: the state after this request and the runs it stored (one or two).</summary>
+public sealed record ValidationResultDto(ValidationStateDto State, IReadOnlyList<ValidationRunDto> Runs);

@@ -47,33 +47,55 @@ public static class PlaybookPermissions
 }
 
 /// <summary>
-/// <c>allowedActions</c> of a version (api.md §5, workflow.md §4). B3 computes Edit, Delete and Download; Validate and Submit
-/// come in B4, Review in B5. The handlers use the same predicates.
+/// <c>allowedActions</c> of a version (api.md §5, workflow.md §4): Edit, Validate, Submit, Delete and Download (Review comes
+/// in B5). The handlers use the same predicates.
 /// </summary>
 public static class VersionPermissions
 {
     public const string Edit = "Edit";
+    public const string Validate = "Validate";
+    public const string Submit = "Submit";
     public const string Delete = "Delete";
     public const string Download = "Download";
 
     public static bool IsVersionAuthor(ICurrentUser user, PlaybookVersion version) => version.CreatedBy == user.Id;
 
-    /// <summary>Edit (and later validate/submit): the version author who (still) has the Author role.</summary>
+    /// <summary>Edit, validate and submit: the version author who (still) has the Author role.</summary>
     public static bool CanEdit(ICurrentUser user, PlaybookVersion version) =>
         IsVersionAuthor(user, version) && user.HasRole(AppRoles.Author);
+
+    /// <summary>Validate: the same user rule as <see cref="CanEdit"/>.</summary>
+    public static bool CanValidate(ICurrentUser user, PlaybookVersion version) => CanEdit(user, version);
+
+    /// <summary>Submit: the same user rule as <see cref="CanEdit"/>.</summary>
+    public static bool CanSubmit(ICurrentUser user, PlaybookVersion version) => CanEdit(user, version);
 
     /// <summary>Discard: the version author or an Admin.</summary>
     public static bool CanDelete(ICurrentUser user, PlaybookVersion version) =>
         IsVersionAuthor(user, version) || user.HasRole(AppRoles.Admin);
 
-    /// <summary>In the order of the contract enum <c>VersionAction</c>.</summary>
-    public static IReadOnlyList<string> AllowedActions(ICurrentUser user, PlaybookVersion version, Playbook playbook)
+    /// <summary>
+    /// In the order of the contract enum <c>VersionAction</c>. <c>Submit</c> = as <c>Edit</c> ∧
+    /// <paramref name="validationStatus"/> = <c>Passed</c> ∧ ≥ 1 task ∧ no archived target group. It never runs level 1
+    /// (api.md §5), so a listed Submit can still end in 400.
+    /// </summary>
+    public static IReadOnlyList<string> AllowedActions(
+        ICurrentUser user,
+        PlaybookVersion version,
+        Playbook playbook,
+        string validationStatus,
+        bool hasArchivedTargetGroup)
     {
-        var actions = new List<string>(3);
+        var actions = new List<string>(5);
         var editable = version.IsDraft && !playbook.IsArchived;
         if (editable && CanEdit(user, version))
         {
             actions.Add(Edit);
+            actions.Add(Validate);
+            if (validationStatus == ValidationStateCalculator.Passed && version.Tasks.Count > 0 && !hasArchivedTargetGroup)
+            {
+                actions.Add(Submit);
+            }
         }
 
         if (editable && version.VersionNumber > 1 && CanDelete(user, version))

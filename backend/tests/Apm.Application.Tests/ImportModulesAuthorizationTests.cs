@@ -83,6 +83,9 @@ public sealed class ImportModulesAuthorizationTests
             Calls++;
             throw new InvalidOperationException("The tooling must not be called.");
         }
+
+        public Task<ToolValidation> ValidateAsync(string yaml, IReadOnlyList<string> groups, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("The tooling must not be called.");
     }
 
     private sealed class FakeUnitOfWork : IUnitOfWork

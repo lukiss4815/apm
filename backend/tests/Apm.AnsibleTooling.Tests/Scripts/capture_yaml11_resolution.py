@@ -1,4 +1,4 @@
-"""Captures how Ansible's loader reads !unsafe scalars (D-17, ansible-integration.md §5.2).
+"""Captures how Ansible's loader reads !unsafe scalars (D-17, ansible-integration.md section 5.2).
 
 Usage: python3 -I capture_yaml11_resolution.py <fixture.json>
 
@@ -9,7 +9,9 @@ the committed file byte by byte; to regenerate, write the output over the file (
 
 Styles: "double-quoted" (always); "literal-strip" (|-, a value without line breaks); "literal-clip" (|, exactly one
 trailing line break); "literal-keep" (|+, two or more trailing line breaks). A block style is skipped when the text
-would need an indentation indicator (it starts with a space or a tab) or has a line break before its end.
+would need an indentation indicator (it starts with a space or a tab), has a line break before its end, or contains
+another YAML line break (CR, NEL, U+2028, U+2029). Double-quoted text is escaped as YAML does (ASCII only;
+\\UXXXXXXXX outside the BMP).
 Results: str, bool, null, int, float, timestamp, or error (the document cannot be loaded).
 """
 
@@ -44,15 +46,44 @@ def category(value):
     return "other:" + type(value).__name__
 
 
+# Line breaks YAML recognizes besides "\n": a literal block would write them raw and they would end its line.
+OTHER_LINE_BREAKS = (chr(0x0D), chr(0x85), chr(0x2028), chr(0x2029))  # CR, NEL, LS, PS
+
+
+def double_quoted(value):
+    """A YAML double-quoted scalar, ASCII only. Characters outside the BMP are written as \\UXXXXXXXX: a JSON-style
+    surrogate pair (\\ud83d\\ude80) would be read by YAML as two lone surrogates."""
+    out = []
+    for char in value:
+        code = ord(char)
+        if char in ('"', "\\"):
+            out.append("\\" + char)
+        elif char == "\n":
+            out.append("\\n")
+        elif char == "\t":
+            out.append("\\t")
+        elif char == "\r":
+            out.append("\\r")
+        elif 0x20 <= code < 0x7F:
+            out.append(char)
+        elif code < 0x100:
+            out.append(f"\\x{code:02X}")
+        elif code < 0x10000:
+            out.append(f"\\u{code:04X}")
+        else:
+            out.append(f"\\U{code:08X}")
+    return '"' + "".join(out) + '"'
+
+
 def documents(value):
     """(style, YAML text) for every style that can represent the value exactly."""
-    # JSON string escapes are valid YAML double-quoted escapes; ensure_ascii keeps the document ASCII.
-    yield "double-quoted", "x: !unsafe " + json.dumps(value, ensure_ascii=True) + "\n"
+    yield "double-quoted", "x: !unsafe " + double_quoted(value) + "\n"
 
     body = value.rstrip("\n")
     trailing = len(value) - len(body)
-    if "\n" in body or body[:1] in (" ", "\t"):
+    if "\n" in body or body[:1] in (" ", "\t") or any(b in body for b in OTHER_LINE_BREAKS):
         return
+    # The block is written as UTF-8 text (the document is a str); non-ASCII is fine there.
     content = "  " + body + "\n" if body else ""
     if trailing == 0:
         yield "literal-strip", "x: !unsafe |-\n" + content

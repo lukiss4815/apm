@@ -27,6 +27,24 @@ internal sealed class HostGroupRepository(AppDbContext db) : IHostGroupRepositor
         return rows.SingleOrDefault();
     }
 
+    public async Task<IReadOnlyDictionary<Guid, HostGroup>> GetByIdsForShareAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        RowLocks.EnsureTransaction(db);
+        if (ids.Count == 0)
+        {
+            return new Dictionary<Guid, HostGroup>();
+        }
+
+        // ORDER BY id: a stable lock order. AsNoTracking: the locked read must not be answered from groups already tracked
+        // by this context (it returns the state after any archive that held the row).
+        var idArray = ids.ToArray();
+        var rows = await db.HostGroups
+            .FromSql($"SELECT * FROM host_groups WHERE id = ANY({idArray}) ORDER BY id FOR SHARE")
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+        return rows.ToDictionary(g => g.Id);
+    }
+
     public Task<bool> NameExistsAsync(string name, CancellationToken cancellationToken)
         => db.HostGroups.AnyAsync(g => g.Name == name, cancellationToken);
 

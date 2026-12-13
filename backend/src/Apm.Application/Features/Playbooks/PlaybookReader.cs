@@ -68,7 +68,12 @@ public sealed class PlaybookReader(
             version.SubmittedAt,
             review,
             validation,
-            VersionPermissions.AllowedActions(currentUser, version, playbook),
+            VersionPermissions.AllowedActions(
+                currentUser,
+                version,
+                playbook,
+                validation.Status,
+                groupIds.Any(id => groups.TryGetValue(id, out var group) && group.IsArchived)),
             version.RowVersion);
     }
 
@@ -134,12 +139,16 @@ public sealed class PlaybookReader(
             version.Tasks.Select(t => t.Id).ToHashSet());
     }
 
-    private async Task<ValidationStateDto> ValidationAsync(PlaybookVersion version, Playbook playbook, CancellationToken cancellationToken)
+    /// <summary>
+    /// <c>ValidationState</c> of a version loaded with its content (ansible-integration.md §6.5): the latest run per tool
+    /// against the hash of the frozen YAML, or of the YAML generated now from the stored Draft.
+    /// </summary>
+    public async Task<ValidationStateDto> ValidationAsync(PlaybookVersion version, Playbook playbook, CancellationToken cancellationToken)
     {
         var (syntaxCheck, lint) = await versions.GetLatestRunsAsync(version.Id, cancellationToken);
         if (syntaxCheck is null && lint is null)
         {
-            // Rule 1 needs no hash, so nothing is generated (always the case until B4 stores runs).
+            // Rule 1 needs no hash, so nothing is generated.
             return ValidationStateCalculator.Compute(null, null, () => string.Empty);
         }
 

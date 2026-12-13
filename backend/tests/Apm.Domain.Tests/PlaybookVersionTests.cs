@@ -145,4 +145,39 @@ public sealed class PlaybookVersionTests
         Assert.Throws<InvalidOperationException>(() => playbook.Touch(Now));
         Assert.Throws<InvalidOperationException>(() => playbook.Archive(Now));
     }
+
+    [Fact]
+    public void Submit_freezes_yaml_and_submission_time_together_and_keeps_updated_at()
+    {
+        var version = PlaybookVersion.CreateFirst(Guid.NewGuid(), Author, [G1], Now);
+
+        version.Submit("--- yaml", Now.AddMinutes(5));
+
+        Assert.Equal(VersionStatus.InReview, version.Status);
+        Assert.Equal("--- yaml", version.GeneratedYaml);
+        Assert.Equal(Now.AddMinutes(5), version.SubmittedAt);
+        Assert.Equal(Now, version.UpdatedAt);
+        Assert.Throws<InvalidOperationException>(() => version.Submit("--- yaml", Now)); // no longer a Draft
+    }
+
+    [Fact]
+    public void Submit_requires_yaml()
+        => Assert.Throws<ArgumentException>(() => PlaybookVersion.CreateFirst(Guid.NewGuid(), Author, [G1], Now).Submit("", Now));
+
+    [Fact]
+    public void Validation_run_is_created_with_all_values_and_rejects_a_negative_duration()
+    {
+        var versionId = Guid.NewGuid();
+        var run = ValidationRun.Create(versionId, ValidationTool.SyntaxCheck, "2.22.0", true, [], "playbook: playbook.yml", new string('a', 64), 12, Author, Now);
+
+        Assert.Equal(versionId, run.VersionId);
+        Assert.Equal(ValidationTool.SyntaxCheck, run.Tool);
+        Assert.Equal("2.22.0", run.ToolVersion);
+        Assert.True(run.Success);
+        Assert.Equal(12, run.DurationMs);
+        Assert.Equal(Now, run.CreatedAt);
+        Assert.NotEqual(Guid.Empty, run.Id);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ValidationRun.Create(versionId, ValidationTool.AnsibleLint, null, true, [], "", new string('a', 64), -1, Author, Now));
+    }
 }

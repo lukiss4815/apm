@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IModuleRepository, ModuleRepository>();
         services.AddScoped<IPlaybookRepository, PlaybookRepository>();
         services.AddScoped<IPlaybookVersionRepository, PlaybookVersionRepository>();
+        services.AddScoped<IValidationRunRepository, ValidationRunRepository>();
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<IModuleCatalogConfigSource, ModuleCatalogConfigSource>();
         services.AddSingleton<IPlaybookYamlGenerator, YamlPlaybookGenerator>();

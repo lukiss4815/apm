@@ -1,0 +1,74 @@
+{
+  "playbook": [
+    {
+      "name": "Numbers",
+      "hosts": "web",
+      "become": true,
+      "gather_facts": true,
+      "tasks": [
+        {
+          "name": "Small float",
+          "ansible.builtin.user": {
+            "name": "a",
+            "expires": 1e-05
+          }
+        },
+        {
+          "name": "Large float",
+          "ansible.builtin.user": {
+            "name": "b",
+            "expires": 1e30
+          }
+        },
+        {
+          "name": "Half",
+          "ansible.builtin.user": {
+            "name": "c",
+            "expires": 0.5
+          }
+        },
+        {
+          "name": "Integral float",
+          "ansible.builtin.user": {
+            "name": "d",
+            "expires": 3.0
+          }
+        },
+        {
+          "name": "Negative float",
+          "ansible.builtin.user": {
+            "name": "e",
+            "expires": -2.5
+          }
+        },
+        {
+          "name": "Integers and booleans",
+          "become": false,
+          "changed_when": true,
+          "ansible.builtin.wait_for": {
+            "timeout": 300,
+            "port": 8080,
+            "delay": 0,
+            "sleep": -1,
+            "active_connection_states": [
+              "ESTABLISHED"
+            ]
+          }
+        },
+        {
+          "name": "Booleans",
+          "ansible.builtin.apt": {
+            "name": [
+              "nginx"
+            ],
+            "update_cache": true,
+            "autoremove": false
+          }
+        }
+      ]
+    }
+  ],
+  "trustedPaths": [
+    "/0/hosts"
+  ]
+}

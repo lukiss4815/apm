@@ -139,6 +139,9 @@ services:
       context: ./backend
       dockerfile: docker/tooling.Dockerfile
       target: runtime   # explicit: the Dockerfile also has a tests stage (§6)
+    # Safeguard: an init process as PID 1 reaps any orphaned tool process after a timeout kills a process tree, so
+    # zombies can never count against pids_limit (§3, #16).
+    init: true
     user: "10001:10001"
     read_only: true
     tmpfs:
@@ -225,6 +228,7 @@ Service settings worth knowing:
 - **`api` hardening:** non-root (`USER $APP_UID` in the image), `read_only: true` with a `tmpfs` only for `/tmp` (the .NET runtime writes its diagnostics IPC socket and temporary files there; the API writes nothing else – no data-protection keys, no files), `cap_drop: [ALL]`, `no-new-privileges`. Expected at startup: three DataProtection warnings (`EphemeralXmlRepository[50]`, `XmlKeyManager[59]`, `XmlKeyManager[35]`) – ASP.NET Core loads a key ring although APM protects nothing (bearer tokens only, no cookies or antiforgery), and with no writable home directory it keeps the keys in memory. Harmless; they matter only if a feature that uses DataProtection is ever added.
 - **`api` healthcheck uses `/health/live` on purpose.** Compose already starts the API only after `postgres` and `keycloak` are healthy, and nothing depends on `api` being healthy. Readiness (`/health/ready`, database) would mark the container unhealthy whenever the database is briefly unavailable although the process is fine; `/health/ready` stays the endpoint for checking the database (§7.3).
 - **`ansible-tooling`** has `start_period: 20s`: the service reads the Ansible versions with a Python process before it listens (ansible-integration.md §7.1).
+- **`ansible-tooling` runs with `init: true`:** Docker's init process (`docker-init`) is PID 1 and the service its child. A timeout kills the whole tool process tree (ansible-integration.md §7.2). Observed in B4 (the #16 test, with and without `--init`): no process of the killed tree remains, not even as a zombie. `init: true` is kept as a safeguard: an init process as PID 1 reaps any orphan regardless of how the .NET runtime handles child processes, so zombies can never accumulate against `pids_limit`. The tooling tests run with `docker run --init` to match (§6).
 - **Development-only choices** (not hardened on purpose, §9): the API image contains `curl` only for its healthcheck; `api-mock` (Prism) runs as the image's default user on the default network without hardening or healthcheck – it serves only the contract examples on `127.0.0.1:4010`.
 
 The `tooling` network is internal. Only the API and Ansible Tooling are attached to it. Do not attach Ansible Tooling to the `backend` network.
@@ -343,7 +347,7 @@ Running the tooling tests inside the image (since B2; the CI `tooling` job does 
 
 ```bash
 docker build -f backend/docker/tooling.Dockerfile --target tests -t apm-tooling-tests backend
-MSYS_NO_PATHCONV=1 docker run --rm --network none --user 10001:10001 \
+MSYS_NO_PATHCONV=1 docker run --rm --init --network none --user 10001:10001 \
   --tmpfs /tmp --tmpfs /tmp/home:uid=10001,gid=10001 apm-tooling-tests
 ```
 

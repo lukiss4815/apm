@@ -23,5 +23,12 @@ public interface IHostGroupRepository
     /// <summary>Read-only groups with these ids (archived included), keyed by id; unknown ids are missing.</summary>
     Task<IReadOnlyDictionary<Guid, HostGroup>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Like <see cref="GetByIdsAsync"/>, but locks the rows <c>FOR SHARE</c> until the transaction ends and returns their
+    /// committed state: an archive of one of them (<see cref="FindForUpdateAsync"/>) waits for this transaction, and one in
+    /// progress is waited for and then seen. Used by submit for its archived-group check. Requires an open transaction.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, HostGroup>> GetByIdsForShareAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
     void Add(HostGroup group);
 }

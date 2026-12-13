@@ -525,6 +525,381 @@
         "double-quoted": "str",
         "literal-strip": "str"
       }
+    },
+    {
+      "value": "/tmp/{{ lookup('pipe','touch /tmp/apm-rt-param') }}",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Block",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Command",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Dict",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "echo {{ lookup('pipe','touch /tmp/apm-rt-cmd') }}",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "{# comment #}",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "{% for x in lookup('pipe','touch /tmp/apm-rt-block') %}\n{{ x }}\n{% endfor %}\n",
+      "results": {
+        "double-quoted": "str"
+      }
+    },
+    {
+      "value": "{{ lookup('pipe','touch /tmp/apm-rt-dict') }}",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "{{ lookup('pipe','touch /tmp/apm-rt-list') }}",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "{{ lookup('pipe','touch /tmp/apm-rt-play') }}",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "{{ lookup('pipe','touch /tmp/apm-rt-task') }}",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "\na\n",
+      "results": {
+        "double-quoted": "str"
+      }
+    },
+    {
+      "value": " a\nb\n",
+      "results": {
+        "double-quoted": "str"
+      }
+    },
+    {
+      "value": "/tmp/a",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "/tmp/b",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "/tmp/c",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "/tmp/d",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "/tmp/e",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "/tmp/f",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "/tmp/g",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "/tmp/h",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "/tmp/i",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Clip",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Gr\u00f6\u00dfe: \ud834\udd1e \"quoted\" \\ back\\slash: # not a comment",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Keep",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Leading line break",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Leading space",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Line separator in a block",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Non-ASCII \u2713 \ud83d\ude80",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Separators",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Strip",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Trailing space",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Whitespace-only line",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144 \ud83d\ude80",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "a\n\tb\n",
+      "results": {
+        "double-quoted": "str"
+      }
+    },
+    {
+      "value": "a\n  \nb\n",
+      "results": {
+        "double-quoted": "str"
+      }
+    },
+    {
+      "value": "a\nb",
+      "results": {
+        "double-quoted": "str"
+      }
+    },
+    {
+      "value": "a\nb\n\n\n",
+      "results": {
+        "double-quoted": "str"
+      }
+    },
+    {
+      "value": "a \nb\n",
+      "results": {
+        "double-quoted": "str"
+      }
+    },
+    {
+      "value": "a\u2028b\nc\n",
+      "results": {
+        "double-quoted": "str"
+      }
+    },
+    {
+      "value": "para\u2029graph\u0085next\rcr\ttab",
+      "results": {
+        "double-quoted": "str"
+      }
+    },
+    {
+      "value": "Booleans",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "ESTABLISHED",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Half",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Integers and booleans",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Integral float",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Large float",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Negative float",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Numbers",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "Small float",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "a",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "b",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "c",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "d",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
+    },
+    {
+      "value": "e",
+      "results": {
+        "double-quoted": "str",
+        "literal-strip": "str"
+      }
     }
   ]
 }

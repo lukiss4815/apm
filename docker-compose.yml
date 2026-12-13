@@ -57,6 +57,9 @@ services:
       context: ./backend
       dockerfile: docker/tooling.Dockerfile
       target: runtime   # explicit: the Dockerfile also has a tests stage (docker.md §6)
+    # Safeguard: an init process as PID 1 reaps any orphaned tool process after a timeout kills a process tree, so
+    # zombies can never count against pids_limit (docker.md §3, #16).
+    init: true
     user: "10001:10001"
     read_only: true
     tmpfs:
