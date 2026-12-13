@@ -157,6 +157,9 @@ public sealed class CreateDraftRaceTests
         Task<IReadOnlyDictionary<Guid, HostGroup>> IHostGroupRepository.GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
             => Task.FromResult<IReadOnlyDictionary<Guid, HostGroup>>(new Dictionary<Guid, HostGroup>());
 
+        Task<IReadOnlyDictionary<Guid, HostGroup>> IHostGroupRepository.GetByIdsForShareAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
         void IHostGroupRepository.Add(HostGroup group) => throw new NotSupportedException();
 
         // IModuleRepository

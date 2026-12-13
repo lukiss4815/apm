@@ -41,6 +41,9 @@ public static class DependencyInjection
         services.AddScoped<DeleteDraftHandler>();
         services.AddScoped<PreviewVersionYamlHandler>();
         services.AddScoped<DownloadVersionYamlHandler>();
+        services.AddScoped<ListValidationsHandler>();
+        services.AddScoped<ValidateVersionHandler>();
+        services.AddScoped<SubmitVersionHandler>();
 
         // Pure code over the generator port (registered by AddInfrastructure).
         services.AddSingleton<Level1Validator>();

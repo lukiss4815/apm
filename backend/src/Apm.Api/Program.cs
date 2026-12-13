@@ -1,6 +1,7 @@
 using System.Reflection;
 using Apm.Api.Auth;
 using Apm.Api.Errors;
+using Apm.Api.RateLimiting;
 using Apm.Api.Routing;
 using Apm.Api.Seeding;
 using Apm.Api.Users;
@@ -23,6 +24,7 @@ builder.Services.AddInfrastructure();
 
 builder.Services.AddApmProblemDetails();
 builder.Services.AddApmAuthentication(builder.Configuration);
+builder.Services.AddApmRateLimiting();
 builder.Services.AddScoped<CurrentUserContext>();
 builder.Services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUserContext>());
 // {fqcn:fqcn}: a malformed FQCN does not match the route (404, api.md §3).
@@ -59,6 +61,8 @@ app.UseRouting();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+// api.md §3 step 1c: after authorization (partitioned by the token's sub, 401/403 never count), before model binding.
+app.UseRateLimiter();
 app.UseMiddleware<UserProvisioningMiddleware>();
 
 // Health endpoints are anonymous and short-circuit right after routing: probes carry no token, and liveness must not

@@ -5,8 +5,9 @@ using static Apm.Api.IntegrationTests.Infrastructure.PlaybookApi;
 namespace Apm.Api.IntegrationTests;
 
 /// <summary>
-/// <c>allowedActions</c> of versions (Edit, Delete, Download) and playbooks (Update, Archive, CreateDraft) – B3b criterion 7,
-/// api.md §5. Users: author (Author), author2 (another Author), admin (Admin+Author+Reviewer), reviewer (Reviewer only).
+/// <c>allowedActions</c> of versions (Edit, Validate, Delete, Download; Submit since B4) and playbooks (Update, Archive,
+/// CreateDraft) – B3b criterion 7, api.md §5. Validate goes with Edit; Submit additionally needs Passed, ≥ 1 task and no
+/// archived target group (ValidationTests, SubmitTests). Users: author (Author), author2 (another Author), admin (Admin+Author+Reviewer), reviewer (Reviewer only).
 /// </summary>
 public sealed class AllowedActionsTests(PlaybookHostFixture host) : IClassFixture<PlaybookHostFixture>
 {
@@ -23,8 +24,8 @@ public sealed class AllowedActionsTests(PlaybookHostFixture host) : IClassFixtur
         var playbookId = playbook.GetProperty("id").GetGuid();
         var v1 = VersionIdOf(playbook);
 
-        // Version: v1 cannot be deleted, so the author gets Edit + Download only.
-        Assert.Equal(["Edit", "Download"], await VersionActionsAsync(v1, "author"));
+        // Version: v1 cannot be deleted, so the author gets Edit + Validate + Download only (no task → no Submit).
+        Assert.Equal(["Edit", "Validate", "Download"], await VersionActionsAsync(v1, "author"));
         Assert.Equal(["Download"], await VersionActionsAsync(v1, "author2"));
         Assert.Equal(["Download"], await VersionActionsAsync(v1, "admin"));
         Assert.Equal(["Download"], await VersionActionsAsync(v1, "reviewer"));
@@ -53,7 +54,7 @@ public sealed class AllowedActionsTests(PlaybookHostFixture host) : IClassFixtur
 
         var v2 = (await Api.CreateDraftAsync(playbookId, "author")).GetProperty("id").GetGuid();
 
-        Assert.Equal(["Edit", "Delete", "Download"], await VersionActionsAsync(v2, "author"));
+        Assert.Equal(["Edit", "Validate", "Delete", "Download"], await VersionActionsAsync(v2, "author"));
         Assert.Equal(["Download"], await VersionActionsAsync(v2, "author2"));
         Assert.Equal(["Delete", "Download"], await VersionActionsAsync(v2, "admin")); // Admin may discard, not edit
         Assert.Equal(["Download"], await VersionActionsAsync(v2, "reviewer"));
@@ -68,7 +69,7 @@ public sealed class AllowedActionsTests(PlaybookHostFixture host) : IClassFixtur
 
         var v2 = (await Api.CreateDraftAsync(playbookId, "author2")).GetProperty("id").GetGuid();
 
-        Assert.Equal(["Edit", "Delete", "Download"], await VersionActionsAsync(v2, "author2"));
+        Assert.Equal(["Edit", "Validate", "Delete", "Download"], await VersionActionsAsync(v2, "author2"));
         Assert.Equal(["Download"], await VersionActionsAsync(v2, "author")); // the playbook owner is not the version author
         Assert.Equal(["Update"], await PlaybookActionsAsync(playbookId, "author"));
         Assert.Empty(await PlaybookActionsAsync(playbookId, "author2"));

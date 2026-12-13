@@ -1,11 +1,16 @@
 using Apm.Api.Auth;
+using Apm.Api.RateLimiting;
 using Apm.Application.Features.Playbooks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Apm.Api.Controllers;
 
-/// <summary>One version: read, save, discard, preview and download (api.md §2). Resource rules are checked by the handlers.</summary>
+/// <summary>
+/// One version: read, save, discard, preview, download, validation history, validate and submit (api.md §2). Resource rules
+/// are checked by the handlers.
+/// </summary>
 [ApiController]
 [Authorize]
 [Route("api/v1/versions")]
@@ -42,6 +47,7 @@ public sealed class VersionsController : ControllerBase
 
     /// <summary>YAML of an unsaved editor state; level-1 problems come back in <c>errors</c> with 200.</summary>
     [HttpPost("{versionId:guid}/preview", Name = "previewVersionYaml")]
+    [EnableRateLimiting(RateLimitingSetup.PreviewPolicy)]
     [ProducesResponseType<YamlPreviewDto>(StatusCodes.Status200OK)]
     public Task<YamlPreviewDto> Preview(
         Guid versionId,
@@ -65,4 +71,33 @@ public sealed class VersionsController : ControllerBase
         Response.Headers[ContentSha256Header] = file.Sha256;
         return File(file.Content, YamlContentType);
     }
+
+    /// <summary>Validation history of a version, newest first (any role).</summary>
+    [HttpGet("{versionId:guid}/validations", Name = "listValidations")]
+    [Tags("Validation")]
+    [ProducesResponseType<IReadOnlyList<ValidationRunDto>>(StatusCodes.Status200OK)]
+    public Task<IReadOnlyList<ValidationRunDto>> ListValidations(
+        Guid versionId,
+        [FromServices] ListValidationsHandler handler,
+        CancellationToken cancellationToken)
+        => handler.HandleAsync(versionId, cancellationToken);
+
+    /// <summary>
+    /// Validate the saved Draft (version author): level 1, then syntax-check and ansible-lint in the tooling service. Tool
+    /// findings are data in the 200 body; a tooling failure or timeout is 503 and stores nothing.
+    /// </summary>
+    [HttpPost("{versionId:guid}/validations", Name = "validateVersion")]
+    [Tags("Validation")]
+    [Authorize(Policy = AuthPolicies.RequireAuthor)]
+    [EnableRateLimiting(RateLimitingSetup.ValidationPolicy)]
+    [ProducesResponseType<ValidationResultDto>(StatusCodes.Status200OK)]
+    public Task<ValidationResultDto> Validate(Guid versionId, [FromServices] ValidateVersionHandler handler, CancellationToken cancellationToken)
+        => handler.HandleAsync(versionId, cancellationToken);
+
+    /// <summary>Submit the Draft for review (version author): Draft → InReview, the YAML is frozen.</summary>
+    [HttpPost("{versionId:guid}/submit", Name = "submitVersion")]
+    [Authorize(Policy = AuthPolicies.RequireAuthor)]
+    [ProducesResponseType<PlaybookVersionDto>(StatusCodes.Status200OK)]
+    public Task<PlaybookVersionDto> Submit(Guid versionId, [FromServices] SubmitVersionHandler handler, CancellationToken cancellationToken)
+        => handler.HandleAsync(versionId, cancellationToken);
 }
