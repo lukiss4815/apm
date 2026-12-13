@@ -271,6 +271,7 @@ Najczęstsze sprawdzenia:
 | Agent nie otwiera PR | Brak `gh` albo brak logowania | `winget install GitHub.cli` → `gh auth login` |
 | GitHub Desktop/przeglądarka: niezaufany certyfikat | Sieć/DNS podmienia ruch | **Nigdy** nie akceptuj certyfikatu; Anuluj, sprawdź inną sieć (hotspot) |
 | Docker: `500 Internal Server Error … _ping` | Silnik Dockera nie działa | Zamknij Docker Desktop, `wsl --shutdown`, uruchom ponownie |
+| Dependabot otwiera łatkę .NET jako kilka PR-ów (`global.json`/SDK, obrazy `sdk`/`aspnet`, pakiety NuGet) i żaden osobno nie przechodzi `check-pins` | Jedna łatka .NET zmienia naraz trzy ekosystemy, których Dependabot nie grupuje razem | Comiesięczny serwis .NET = **jeden ręczny PR** z `main` (`chore/dotnet-<wersja>`: SDK + obrazy + pakiety Microsoft razem), PR-y Dependabota zamknięte jako zastąpione – tak zrobiono w #38 (PROGRESS #25) |
 | Po `docker compose up -d --build` nadal działa stary kod (zaobserwowane przed B2) | Zwykłe `up -d --build` zbudowało nowe obrazy, ale nie odtworzyło działających kontenerów | `docker compose up -d --build --force-recreate <usługi>`; sprawdź nowy `IMAGE ID` i `CREATED` w `docker compose images` |
 
 ## 9. Git – ściąga

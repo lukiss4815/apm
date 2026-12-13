@@ -88,16 +88,16 @@ processes, cancels it, and asserts no process remains. Show the output.
 
 Wspólna lista: [WORKFLOW §4](../WORKFLOW.md#4-lista-po-każdym-etapie). Dodatkowo:
 
-- [ ] Złoty playbook → `Passed`; zmiana jednej wartości (`dest` w `copy`, **nie** `state` w `apt`) → `Outdated`; ponowna walidacja → `Passed`.
-- [ ] `command` bez `changedWhen` → `Failed`, `no-changed-when` przy właściwym zadaniu.
-- [ ] `name[casing]` to tylko ostrzeżenie; wysłanie nadal możliwe.
-- [ ] Wysłanie bez Passed → 409 `validation_required`; z Passed → `InReview`, hash zamrożonego YAML = hash walidowanego.
-- [ ] Tooling zatrzymany → 503 `ansible_service_unavailable`, **brak** zapisanej walidacji, przeglądanie/pobieranie działa, `/health/ready` OK.
-- [ ] Długi proces zabity po timeoucie; brak procesów potomnych.
-- [ ] Brak ścieżek `/work/...` w odpowiedziach.
-- [ ] Follow-up bezpieczeństwa czysty.
-- [ ] 11. walidacja w minucie → 429 z `Retry-After`.
-- [ ] `/security-review` zrobiony.
+- [x] Złoty playbook → `Passed`; zmiana jednej wartości (`dest` w `copy`, **nie** `state` w `apt`) → `Outdated`; ponowna walidacja → `Passed`.
+- [x] `command` bez `changedWhen` → `Failed`, `no-changed-when` przy właściwym zadaniu.
+- [x] `name[casing]` to tylko ostrzeżenie; wysłanie nadal możliwe.
+- [x] Wysłanie bez Passed → 409 `validation_required`; z Passed → `InReview`, hash zamrożonego YAML = hash walidowanego.
+- [x] Tooling zatrzymany → 503 `ansible_service_unavailable`, **brak** zapisanej walidacji, przeglądanie/pobieranie działa, `/health/ready` OK.
+- [x] Długi proces zabity po timeoucie; brak procesów potomnych.
+- [x] Brak ścieżek `/work/...` w odpowiedziach.
+- [x] Follow-up bezpieczeństwa czysty.
+- [x] 11. walidacja w minucie → 429 z `Retry-After`.
+- [x] `/security-review` zrobiony.
 
 ## Weryfikacja ręczna (Ty)
 
@@ -120,10 +120,18 @@ $task.changedWhen = $false
 $v = Invoke-Apm author "/api/v1/versions/$vid" PUT @{ targetGroupIds = @($web); become = $true; gatherFacts = $false; tasks = @($task); rowVersion = $v.rowVersion }
 Invoke-Apm author "/api/v1/versions/$vid/validations" POST          # Passed
 Invoke-Apm author "/api/v1/versions/$vid/submit" POST               # InReview
-
+```
+```powershell
+# tooling zatrzymany – na NOWYM szkicu: walidacja wersji, która nie jest Draftem, kończy się 409 version_not_draft,
+# bo stan sprawdzany jest przed wywołaniem tooling (api.md §3) – na wysłanej $vid 503 nie da się zobaczyć
+$vid3 = (Invoke-Apm author /api/v1/playbooks POST @{ name = "Down $(Get-Date -Format HHmmss)"; targetGroupIds = @($web) }).draftVersionId
+$v3   = Invoke-Apm author "/api/v1/versions/$vid3"
+$v3   = Invoke-Apm author "/api/v1/versions/$vid3" PUT @{ targetGroupIds = @($web); become = $true; gatherFacts = $false; tasks = @($task); rowVersion = $v3.rowVersion }
 docker compose stop ansible-tooling
-Invoke-Apm author "/api/v1/versions/$vid/validations" POST          # 503 ansible_service_unavailable
-curl.exe -s http://127.0.0.1:5080/health/ready                       # nadal OK
+Invoke-Apm author "/api/v1/versions/$vid3/validations" POST         # 503 ansible_service_unavailable
+@(Invoke-Apm author "/api/v1/versions/$vid3/validations").Count      # 0 – nic nie zapisano
+Invoke-Apm author "/api/v1/versions/$vid/yaml"                       # HTTP 200 – pobranie wersji InReview działa
+curl.exe -s http://127.0.0.1:5080/health/ready                       # nadal Healthy
 docker compose start ansible-tooling
 ```
 ```powershell
@@ -164,9 +172,47 @@ wywołaniu – przy pętlach z limitem zapytań to nie przeszkadza, bo liczy si�
 
 ## Wynik (wypełnij przed scaleniem)
 
-- **Sesje:** 
+- **Sesje:** 3 sesje agenta: G9 → D-16 (`docs/b4-spec`, 2026-12-03); B4a – tooling `POST /v1/validate`,
+  #7, #16, #17, #26, #27 i D-17 (2026-12-03 – 12-04); B4b – API (walidacja, wysłanie, historia, limity),
+  `/code-review`, `/security-review`, PR serwisowy #38, scalenie `main`, weryfikacja (2026-12-04 – 12-13).
 - **PR:** #
 - **Data scalenia:** 
-- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** 
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
-- **Otwarte sprawy (→ `PROGRESS.md`):**
+- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):**
+  - D-16 (PR #29, `contract-v1.6`): doprecyzowanie specyfikacji B4 po G9 – SARIF z pełnego stdout lint,
+    limity tooling `yaml` 1 MiB / treść 4 MB (zamiast „≤ 1 MB” z #17), blokada i ponowny odczyt przy zapisie
+    walidacji, jedno `created_at` na żądanie, 429 po sprawdzeniu roli.
+  - D-17 (PR #30, `contract-v1.7`): `!unsafe` a rozpoznawanie typów YAML 1.1 – znalezione przez test #27.
+  - Żądanie API → tooling `/v1/validate` serializowane z `JavaScriptEncoder.UnsafeRelaxedJsonEscaping`
+    (domyślny koder zapisuje `<`, `>`, `&`, `'`, `+` jako `\u00XX` – 6×, więc YAML 1 MiB przekraczał limit 4 MB
+    → 413 → 500; teraz najgorszy przypadek 3×); ansible-integration.md §7.1, test YAML 1 048 576 B
+    w `AnsibleToolingClientTests` (`/code-review` #1, AD-19). Tooling 400 i 413 → błąd w logu i 500 (także dla
+    dokumentacji modułów).
+  - Wysłanie blokuje grupy docelowe szkicu `FOR SHARE` (`HostGroupRepository.GetByIdsForShareAsync`) przed
+    sprawdzeniem `host_group_archived` – równoległa archiwizacja grupy czeka; bez zmiany schematu; test z
+    trzymaną blokadą w `SubmitTests` (`/code-review` #2, AD-17).
+  - Tooling `SarifParser`: wynik bez `ruleId` lub z pustym → reguła `"ansible-lint"`, pusty `level` → `warning`
+    (domyślny SARIF); API zostaje rygorystyczne (`ValidationOutputTests`, `/code-review` #3, AD-18).
+  - Zaakceptowany wyścig (`/code-review` #4): przy dwóch walidacjach jednego szkicu w toku ta, która zapisze
+    się później (np. starsza treść), wygrywa – szkic pokazuje `Outdated` mimo aktualnego `Passed`. Zgodne z
+    §6.3 i D-16(6), nic błędnego się nie zapisuje, autor waliduje ponownie → `PROGRESS.md` #33.
+  - Limity żądań konfigurowalne (`RateLimiting:*`, wartości domyślne z api.md §9, sprawdzane przy starcie);
+    `Retry-After` przy 429 według okna danej polityki.
+  - WORKFLOW §7: helpery na `127.0.0.1` zamiast `localhost` (~2 s na żądanie przez IPv6).
+  - W trakcie etapu: PR serwisowy #38 z `main` (.NET 10.0.16, CVE-2026-128145 / GHSA-jhxf-6qff-p2jg –
+    NuGet Audit NU1903 blokował restore) i Dependabot #39; oba scalone do B4 (82ea99e).
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** na działającym stosie (82ea99e), wszystko zgodnie z oczekiwaniem:
+  - `command` bez `changedWhen` → `Failed`, `no-changed-when` przy `taskPosition` 1; wysłanie → 409 `validation_required`.
+  - `changedWhen = false` → `Passed`; wysłanie → 200 `InReview`, `allowedActions` `[Download]`; historia od najnowszych.
+  - Tooling zatrzymany, NOWY szkic → 503 `ansible_service_unavailable`, historia walidacji pusta (0), `GET /yaml`
+    wersji `InReview` → 200, `/health/ready` `Healthy`.
+  - Złoty playbook → `Passed`; zmiana `dest` → `Outdated`; ponowna walidacja → `Passed`.
+  - author2: 3 × 200 + 7 × 404, 11. żądanie → 429, `Retry-After` 60.
+  - Błąd w tym pliku: krok 503 szedł po wysłaniu, więc dawał 409 `version_not_draft` (stan sprawdzany przed
+    tooling – zachowanie poprawne) – poprawione, osobny blok na nowym szkicu.
+  - Agent (audyt NuGet włączony): build 0 ostrzeżeń; testy hosta 1481 (1442 OK, 0 błędów, 39 pominiętych –
+    testy Ansible tylko w obrazie); testy w obrazie tooling 199 (0 błędów, 2 pominięte); compose – 4 usługi
+    *healthy*; próba z prawdziwymi tokenami Keycloak (walidacja, historia, wysłanie, 429, brak `/work`);
+    follow-up bezpieczeństwa (lookup nie wykonany, YAML z `!unsafe`, tooling bez internetu) i `name[casing]`
+    jako ostrzeżenie z wysłaniem 200 – PASS.
+- **Otwarte sprawy (→ `PROGRESS.md`):** zamknięte #7, #16, #17, #25, #26, #27; nowe #32 (izolacja żądań w
+  tooling, z `/security-review` B4a, B6) i #33 (zaakceptowany wyścig walidacji, `/code-review` #4).

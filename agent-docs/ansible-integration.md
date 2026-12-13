@@ -299,7 +299,7 @@ So a stored passing syntax-check run always has a lint run with the same hash ne
 `ValidationIssue { taskPosition, field, rule, message, severity }`:
 - `taskPosition` = the task whose line range contains the issue line; `null` for play-level issues.
 - `field` = the param whose key is on the issue line; otherwise, for an issue inside a task, best-effort from the message (`value of (\S+) must be`, `Unsupported parameters for .*?: (.+)`, `missing required arguments: (.+)`); otherwise `null`. The `Unsupported parameters` pattern is **lazy** (`.*?`): Ansible appends `Supported parameters include: …`, which a greedy `.*: ` would capture instead of the bad option. Of a captured list (`pkg_name, foo. Supported parameters include: …`) only the first name is taken, and only when it is a plain option name (`[A-Za-z0-9_]+`, optionally quoted), so `field` never carries message text.
-- `rule` = the SARIF `ruleId`; `"syntax-check"` for every syntax-check issue.
+- `rule` = the SARIF `ruleId`; `"syntax-check"` for every syntax-check issue. A SARIF result with a missing or empty `ruleId` gets the rule `"ansible-lint"` in the tooling service, so the API never receives an empty rule ([architecture.md AD-18](architecture.md#4-key-architectural-decisions)).
 - `severity` = `error` for SARIF `error` and for all syntax-check issues; `warning` for SARIF `warning`/`note`.
 
 ### 6.5 `ValidationState` (computed, never stored)
