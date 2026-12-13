@@ -862,6 +862,7 @@ Rate limiting must not interfere with legitimate application workflows.
 NuGet Audit (`backend/Directory.Build.props`) checks every restore – direct and transitive packages (`NuGetAuditMode=all`):
 
 - An advisory of severity **moderate or higher** (NU1902–NU1904) is an error through `TreatWarningsAsErrors`, so `dotnet restore` / `dotnet build` fail – locally and in the CI `backend` job. Fix it by updating the package (a Dependabot PR usually exists), not by suppressing the warning.
+- If the advisory is in a package that is only a **transitive** dependency, pin the fixed version with a `PackageVersion` in `backend/Directory.Packages.props` (`CentralPackageTransitivePinningEnabled` is on, so the pin applies where the package is not referenced directly) and add a comment saying when to remove the pin – once the package that pulls it in depends on the fixed version itself. Example: `Microsoft.Bcl.Cryptography` 10.0.16 (CVE-2026-128145, via JwtBearer → `Microsoft.IdentityModel.*`).
 - **Low** advisories are not reported by the build (`NuGetAuditLevel=moderate`); Dependabot (`.github/dependabot.yml`) proposes those updates.
 - **NU1900** (the vulnerability data could not be downloaded) stays a warning (`WarningsNotAsErrors`), so an unreachable feed never blocks a build.
 - The Dockerfiles publish with `-p:NuGetAudit=false`: CI has already audited the same code, and a newly published advisory must not stop `docker compose up` (docker.md §6).
