@@ -187,6 +187,34 @@ public sealed class ValidationOutputTests
         Assert.Equal((3, 5, "warning"), (issues[0].Line, issues[0].Column, issues[0].Level));
     }
 
+    // B4b review finding 3: the API rejects an issue with an empty rule or level as an inconsistent response (503), so
+    // the service must never send one for a result SARIF allows (ruleId is optional; level may be absent).
+    [Theory]
+    [InlineData("")]                                    // no ruleId
+    [InlineData("\"ruleId\": null, ")]
+    [InlineData("\"ruleId\": \"\", ")]
+    [InlineData("\"ruleId\": \"  \", ")]
+    [InlineData("\"ruleId\": 7, ")]                     // not a string
+    public void A_result_without_a_rule_id_gets_the_ansible_lint_rule(string ruleId)
+    {
+        var sarif = "{\"runs\": [{\"results\": [{" + ruleId + "\"rule\": {\"id\": \"x\"}, \"level\": \"error\", \"message\": {\"text\": \"m\"}}]}]}";
+
+        Assert.True(SarifParser.TryParse(sarif, out var issues));
+        Assert.Equal(SarifParser.FallbackRule, Assert.Single(issues).Rule);
+    }
+
+    [Theory]
+    [InlineData("\"level\": \"\", ")]
+    [InlineData("\"level\": \"  \", ")]
+    [InlineData("\"level\": null, ")]
+    public void An_empty_level_gets_the_sarif_default(string level)
+    {
+        var sarif = "{\"runs\": [{\"results\": [{\"ruleId\": \"r\", " + level + "\"message\": {\"text\": \"m\"}}]}]}";
+
+        Assert.True(SarifParser.TryParse(sarif, out var issues));
+        Assert.Equal(SarifParser.DefaultLevel, Assert.Single(issues).Level);
+    }
+
     [Theory]
     [InlineData("""{"runs": [{"tool": {}}]}""")]
     [InlineData("""{"runs": [{"results": []}]}""")]

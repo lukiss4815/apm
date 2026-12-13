@@ -13,7 +13,7 @@ public static class SarifParser
     /// <summary>The SARIF default when a result has no <c>level</c>.</summary>
     public const string DefaultLevel = "warning";
 
-    /// <summary>Rule of the fallback issue of a failed lint run without results.</summary>
+    /// <summary>Rule of the fallback issue of a failed lint run without results, and of a result without <c>ruleId</c>.</summary>
     public const string FallbackRule = "ansible-lint";
 
     /// <summary>Used when lint failed (exit 2) without a SARIF result, so a failed run always has an issue.</summary>
@@ -60,11 +60,13 @@ public static class SarifParser
                 list.Add(new ToolIssue(
                     line,
                     column,
-                    GetString(result, "ruleId") ?? string.Empty,
+                    // ruleId is optional in SARIF; the API requires a non-empty rule and level (an issue without one is an
+                    // inconsistent response → 503), so a missing, empty or blank value gets a fixed fallback.
+                    NonBlank(GetString(result, "ruleId")) ?? FallbackRule,
                     result.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.Object
                         ? GetString(message, "text") ?? string.Empty
                         : string.Empty,
-                    GetString(result, "level") ?? DefaultLevel));
+                    NonBlank(GetString(result, "level")) ?? DefaultLevel));
             }
 
             issues = list;
@@ -102,6 +104,8 @@ public static class SarifParser
 
     private static string? GetString(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static string? NonBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static int? GetInt(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
