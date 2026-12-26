@@ -239,7 +239,7 @@ describe('editor form', () => {
       moduleFqcn: `ansible.builtin.${module}`,
       params,
     });
-    // Keys in the order of jsonb (length, then bytes), which is not the order of the form.
+    // Keys in the order of jsonb (length, then bytes), like the API returns them.
     const STORED: PlaybookTask[] = [
       stored(1, 'copy', { dest: '/etc/a', mode: '0644', content: 'a {{ b }}\n  c\n' }),
       stored(2, 'apt', { name: ['nginx', 'curl'], state: 'present', update_cache: false }),
@@ -263,6 +263,18 @@ describe('editor form', () => {
       expect(form.controls.tasks.controls.flatMap((t) => t.controls.params.keptParams())).toEqual(
         [],
       );
+    });
+
+    it('is unchanged when the form has its params in another order', () => {
+      // A kept option comes after the fields; in the stored order it is the first one.
+      const params = { gone: 'x', msg: 'y', verbosity: 1 };
+      const form = buildEditorForm(draft([stored(1, 'debug', params)]));
+      const snapshot = snapshotOf(form);
+      form.controls.tasks.at(0).controls.params.attach(MODULES['ansible.builtin.debug']);
+      const sent = serializeEditor(form).tasks[0].params;
+      expect(Object.keys(sent)).not.toEqual(Object.keys(params));
+      expect(sent).toEqual(params);
+      expect(snapshotOf(form)).toBe(snapshot);
     });
 
     it.each([
