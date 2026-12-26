@@ -1,0 +1,61 @@
+<h2 mat-dialog-title>Add task</h2>
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <mat-dialog-content class="fields">
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>Search modules</mat-label>
+      <input
+        matInput
+        #searchInput
+        type="search"
+        (input)="search.set(searchInput.value)"
+        (keydown.enter)="$event.preventDefault()"
+        data-testid="module-search"
+      />
+    </mat-form-field>
+
+    @if (loadFailed()) {
+      <p class="error" data-testid="modules-failed">The modules could not be loaded.</p>
+      <button mat-stroked-button type="button" (click)="load()" data-testid="modules-retry">
+        Retry
+      </button>
+    } @else if (modules() === null) {
+      <p class="muted">Loading modules…</p>
+    } @else {
+      <fieldset class="modules">
+        <legend>Module</legend>
+        @for (module of filtered(); track module.fqcn) {
+          <label class="module" data-testid="module-option">
+            <input
+              type="radio"
+              name="moduleFqcn"
+              formControlName="moduleFqcn"
+              [value]="module.fqcn"
+            />
+            <span>
+              <code>{{ module.fqcn }}</code>
+              <span class="description">{{ module.shortDescription }}</span>
+            </span>
+          </label>
+        } @empty {
+          <p class="muted" data-testid="no-modules">No modules found.</p>
+        }
+      </fieldset>
+    }
+    <p class="muted" aria-live="polite" data-testid="selected-module">
+      Selected module: {{ form.controls.moduleFqcn.value || 'none' }}
+    </p>
+    @if (form.controls.moduleFqcn.touched && form.controls.moduleFqcn.invalid) {
+      <p class="error" data-testid="module-error">Choose a module.</p>
+    }
+
+    <mat-form-field>
+      <mat-label>Task name</mat-label>
+      <input matInput formControlName="name" data-testid="new-task-name" />
+      <mat-error>{{ nameError(form.controls.name) }}</mat-error>
+    </mat-form-field>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Cancel</button>
+    <button mat-flat-button type="submit" data-testid="add-task-confirm">Add</button>
+  </mat-dialog-actions>
+</form>

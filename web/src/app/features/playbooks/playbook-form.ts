@@ -1,17 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { AbstractControl, FormGroup, ValidationErrors, Validators } from '@angular/forms';
+import { FormGroup, Validators } from '@angular/forms';
 import { toProblemDetails } from '../../core/http/problem-details';
+import { nonBlank } from '../../shared/form-validators/form-validators';
 
 /** Contract limits of `PlaybookCreate` / `PlaybookUpdate` (openapi.yaml). */
 export const NAME_MAX_LENGTH = 200;
 export const DESCRIPTION_MAX_LENGTH = 2000;
-export const TARGET_GROUPS_MIN = 1;
-export const TARGET_GROUPS_MAX = 10;
-
-/** Required and not only whitespace. */
-export function nonBlank(control: AbstractControl<string>): ValidationErrors | null {
-  return control.value.trim().length > 0 ? null : { required: true };
-}
 
 export const nameValidators = [nonBlank, Validators.maxLength(NAME_MAX_LENGTH)];
 export const descriptionValidators = [Validators.maxLength(DESCRIPTION_MAX_LENGTH)];

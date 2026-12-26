@@ -1,0 +1,48 @@
+.back {
+  color: var(--mat-sys-primary);
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.groups {
+  flex: 1;
+  min-width: 260px;
+  max-width: 480px;
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr);
+  gap: 24px;
+}
+
+@media (max-width: 1000px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.name {
+  width: 100%;
+}
+
+.placeholder {
+  padding: 24px;
+  border: 1px dashed var(--mat-sys-outline-variant);
+  border-radius: 8px;
+}
+
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}

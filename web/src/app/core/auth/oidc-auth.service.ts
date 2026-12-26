@@ -5,6 +5,9 @@ import { catchError, finalize, map, Observable, of, share, take } from 'rxjs';
 import { AuthService } from './auth.service';
 import { saveReturnUrl } from './return-url';
 
+/** How long a started login redirect blocks another one (see `redirecting`). */
+const REDIRECT_TIMEOUT_MS = 5000;
+
 /** Keycloak session through angular-auth-oidc-client (code flow + PKCE, refresh tokens). */
 @Injectable()
 export class OidcAuthService extends AuthService {
@@ -14,7 +17,9 @@ export class OidcAuthService extends AuthService {
   private refreshInFlight: Observable<boolean> | null = null;
   /**
    * Set by the first login(): every authorize() writes a new state and PKCE verifier, so a second
-   * call before the redirect would make the callback fail ("incorrect state").
+   * call before the redirect would make the callback fail ("incorrect state"). Reset when the page is
+   * still open after a while: the user cancelled the redirect in the browser prompt of the editor
+   * (`beforeunload`), and a later 401 must be able to start the login again.
    */
   private redirecting = false;
 
@@ -34,6 +39,7 @@ export class OidcAuthService extends AuthService {
     // Validated again when it is read after the callback (return-url.ts).
     saveReturnUrl(returnUrl ?? `${pathname}${search}${hash}`, this.window.sessionStorage);
     this.oidc.authorize();
+    setTimeout(() => (this.redirecting = false), REDIRECT_TIMEOUT_MS);
   }
 
   logout(): void {

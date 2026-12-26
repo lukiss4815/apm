@@ -32,6 +32,27 @@ describe('OidcAuthService', () => {
     expect(sessionStorage.getItem(RETURN_URL_KEY)).toBe('/admin/audit');
   });
 
+  it('allows a new login when the page is still open after 5 s (redirect cancelled)', () => {
+    vi.useFakeTimers();
+    try {
+      service.login('/versions/a/edit');
+      vi.advanceTimersByTime(4999);
+      service.login('/reviews');
+      expect(authorize).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(1);
+      service.login('/versions/b/edit');
+      expect(authorize).toHaveBeenCalledTimes(2);
+      expect(sessionStorage.getItem(RETURN_URL_KEY)).toBe('/versions/b/edit');
+
+      // The new redirect blocks further calls again.
+      service.login('/reviews');
+      expect(authorize).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('saves the current in-app URL when no return URL is given', () => {
     const { pathname, search, hash } = TestBed.inject(DOCUMENT).defaultView!.location;
     service.login();

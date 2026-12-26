@@ -1,0 +1,79 @@
+<div class="title">
+  <h2>Tasks ({{ tasks().length }})</h2>
+  <button
+    mat-stroked-button
+    type="button"
+    (click)="addRequested.emit()"
+    data-action="add"
+    data-testid="add-task"
+  >
+    <mat-icon>add</mat-icon>
+    Add task
+  </button>
+</div>
+
+@if (tasks().length === 0) {
+  <p class="muted" data-testid="no-tasks">No tasks yet.</p>
+}
+<ol class="list" cdkDropList (cdkDropListDropped)="drop($event)" data-testid="task-list">
+  @for (task of tasks(); track task.key; let i = $index, first = $first, last = $last) {
+    <li
+      class="row"
+      cdkDrag
+      cdkDragLockAxis="y"
+      [class.selected]="task.key === selectedKey()"
+      [attr.data-key]="task.key"
+      data-testid="task-row"
+    >
+      <span class="handle" cdkDragHandle aria-hidden="true" data-testid="drag-handle">
+        <mat-icon>drag_indicator</mat-icon>
+      </span>
+      <button
+        type="button"
+        class="select"
+        [attr.aria-current]="task.key === selectedKey() ? 'true' : null"
+        (click)="taskSelected.emit(task.key)"
+        data-action="select"
+      >
+        <span class="name" data-testid="task-row-name"
+          >{{ i + 1 }}. {{ task.name || 'Unnamed task' }}</span
+        >
+        <code>{{ task.moduleFqcn }}</code>
+      </button>
+      <span class="actions">
+        <button
+          mat-button
+          type="button"
+          class="action"
+          [disabled]="first"
+          [attr.aria-label]="'Move task ' + (i + 1) + ' up: ' + task.name"
+          (click)="moveBy(task.key, i, 'up')"
+          data-action="up"
+        >
+          <mat-icon>arrow_upward</mat-icon>
+        </button>
+        <button
+          mat-button
+          type="button"
+          class="action"
+          [disabled]="last"
+          [attr.aria-label]="'Move task ' + (i + 1) + ' down: ' + task.name"
+          (click)="moveBy(task.key, i, 'down')"
+          data-action="down"
+        >
+          <mat-icon>arrow_downward</mat-icon>
+        </button>
+        <button
+          mat-button
+          type="button"
+          class="action"
+          [attr.aria-label]="'Remove task ' + (i + 1) + ': ' + task.name"
+          (click)="taskRemoved.emit(task.key)"
+          data-action="remove"
+        >
+          <mat-icon>delete</mat-icon>
+        </button>
+      </span>
+    </li>
+  }
+</ol>

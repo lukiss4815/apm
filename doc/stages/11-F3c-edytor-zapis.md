@@ -44,6 +44,9 @@ Work on the current branch feat/f3c-editor-save (check with `git branch --show-c
 - 409 concurrency_conflict, 403 and any other 409 on save → one dialog: reload latest (local changes
   lost) or keep editing; never reload automatically. 413 / status 0 on save: the summary adds that a
   very large draft (over 1 MB) can cause this; local state kept (open item #12).
+- Expired session (frontend.md §6 "Unsaved changes", known limit): when the user chose "stay" at the login
+  redirect, a save fails with 401. The editor keeps the changes and its summary says that they cannot be
+  saved until the next login, which reloads the page (the changes are lost, so copy them first). Add a test.
 - Discard via deleteDraft when Delete is allowed (confirm, then /playbooks/:playbookId, no leave dialog).
 - Entry links: Create draft and "Open draft" on /playbooks/:id open /versions/:id/edit; on /versions/:id
   add "Edit draft" (Edit) and "Discard draft" (Delete, with confirmation).
@@ -88,6 +91,9 @@ z `url` `https://u:p@example.com` → zapisz → błąd przy `url`.
 DevTools → *Network*: szybkie pisanie daje anulowane żądania `preview`; przy limicie (120/min) brak
 snackbara, podgląd wraca po `Retry-After`.
 Jako `admin` (nie autor) otwórz `/versions/<id>` szkicu w wersji > 1: „Discard draft” jest, „Edit draft” nie ma.
+Wygasła sesja: zmień zadanie, zepsuj oba tokeny fragmentem 2) z `web/README.md` (*Manual check: forced 401*,
+bez przeładowania strony) i kliknij Save → przeglądarka pyta o wyjście → zostań. Zmiany zostają, a edytor
+pisze, że nie da się ich zapisać do ponownego logowania. Po ponad 5 s kliknij Save jeszcze raz → pytanie wraca.
 
 ## Wynik (wypełnij przed scaleniem)
 
