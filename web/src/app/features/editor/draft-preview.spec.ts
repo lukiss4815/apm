@@ -224,6 +224,18 @@ describe('DraftPreview', () => {
     expect(request().request.body.tasks[0].params).toEqual({ host: 'b' });
   });
 
+  it('refresh() requests the same state again, once', () => {
+    started();
+    vi.advanceTimersByTime(1000);
+    backend.expectNone(URL);
+    preview.refresh();
+    vi.advanceTimersByTime(300);
+    answer('renamed');
+    expect(preview.yaml()).toBe('renamed');
+    vi.advanceTimersByTime(1000);
+    backend.expectNone(URL);
+  });
+
   it('close() cancels the request and the retry; open() starts again', () => {
     started();
     rename('Two');

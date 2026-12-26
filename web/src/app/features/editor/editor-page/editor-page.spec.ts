@@ -235,14 +235,17 @@ describe('EditorPage', () => {
     });
   });
 
-  it('renders the buttons from allowedActions; Validate and Submit wait for F4', async () => {
+  it('renders the buttons from allowedActions; unsaved changes disable Validate and Submit', async () => {
     await open('A', { allowedActions: ['Edit', 'Validate', 'Submit', 'Delete', 'Download'] });
-    for (const id of ['save', 'discard']) {
-      expect(byId<HTMLButtonElement>(id)?.disabled).toBe(false);
-    }
-    for (const id of ['validate', 'submit']) {
-      expect(byId<HTMLButtonElement>(id)?.disabled).toBe(true);
-    }
+    const disabled = () =>
+      ['save', 'discard', 'validate', 'submit'].map((id) => byId<HTMLButtonElement>(id)?.disabled);
+    expect(disabled()).toEqual([false, false, false, false]);
+    expect(byId('action-block')).toBeNull();
+    await type('task-name', 'Changed');
+    expect(disabled()).toEqual([false, false, true, true]);
+    expect(byId('action-block')?.textContent).toContain('Save your changes first.');
+    await type('task-name', 'One');
+    expect(disabled()).toEqual([false, false, false, false]);
   });
 
   it('hides the buttons of actions that are not allowed', async () => {

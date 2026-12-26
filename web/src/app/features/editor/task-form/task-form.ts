@@ -1,4 +1,16 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
@@ -38,11 +50,17 @@ const COMMAND_MODULES = ['ansible.builtin.command', 'ansible.builtin.shell'];
 })
 export class TaskFormPanel {
   private readonly definitions = inject(ModuleDefinitions);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly task = input.required<TaskForm>();
   readonly gatherFacts = input.required<boolean>();
   /** Messages of the server about this task. */
   readonly problems = input<Problem[]>([]);
+  /** An option that must get the focus as soon as it is rendered. */
+  readonly focusOption = input<string | null>(null);
+  /** The request above is done; `false` = this task has no such option. */
+  readonly optionFocused = output<boolean>();
 
   protected readonly loadFailed = signal(false);
   protected readonly advancedOpen = signal(false);
@@ -136,6 +154,22 @@ export class TaskFormPanel {
         this.advancedOpen.set(true);
       }
     });
+    effect(() => {
+      const name = this.focusOption();
+      if (name === null) {
+        return;
+      }
+      if (this.definition()) {
+        if (this.advanced().some((spec) => spec.name === name)) {
+          this.advancedOpen.set(true);
+        }
+        afterNextRender(() => this.optionFocused.emit(this.focus(name)), {
+          injector: this.injector,
+        });
+      } else if (this.loadFailed()) {
+        this.optionFocused.emit(false);
+      }
+    });
     // A disabled group keeps its values; the serializer reads them with getRawValue().
     effect(() => {
       const condition = this.task().controls.condition;
@@ -145,6 +179,27 @@ export class TaskFormPanel {
         condition.disable({ emitEvent: false });
       }
     });
+  }
+
+  /** Focuses the control of an option, or its row when it has none (e.g. a kept value). */
+  private focus(name: string): boolean {
+    const rows = this.host.nativeElement.querySelectorAll<HTMLElement>(
+      '[data-option], [data-kept]',
+    );
+    const row = [...rows].find((r) => r.dataset['option'] === name || r.dataset['kept'] === name);
+    if (!row) {
+      return false;
+    }
+    // A kept value only has a Remove button, which must not be one key press away.
+    const isKept = row.matches('[data-kept]') || row.querySelector('[data-kept]') !== null;
+    const control = isKept
+      ? null
+      : row.querySelector<HTMLElement>('input, textarea, mat-select, button');
+    if (!control) {
+      row.tabIndex = -1;
+    }
+    (control ?? row).focus();
+    return true;
   }
 
   protected load(): void {

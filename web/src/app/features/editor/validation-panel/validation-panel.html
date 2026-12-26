@@ -1,0 +1,81 @@
+<section aria-label="Validation" data-testid="validation-panel">
+  <h2>Validation <app-validation-badge [status]="state().status" /></h2>
+  @if (dirty() && state().status !== 'NotRun') {
+    <p class="muted" data-testid="validation-dirty">
+      For the saved draft; your changes are not validated.
+    </p>
+  }
+  @if (results(); as r) {
+    @if (!r.verified) {
+      <p class="error" data-testid="validation-unverified">
+        These results may belong to another content of this draft than the one shown here.
+      </p>
+    }
+    @if (newer()) {
+      <p class="muted" data-testid="validation-newer">
+        A newer validation exists; see the
+        <a [routerLink]="['/versions', versionId()]">validation history</a>.
+      </p>
+    } @else if (outdated()) {
+      <p class="muted" data-testid="validation-outdated">
+        These results are older than the saved draft. Validate again.
+      </p>
+    }
+    <div class="results">
+      @for (run of r.runs; track run.id) {
+        <app-validation-run [run]="run" />
+      }
+      @if (lintSkipped()) {
+        <p class="muted" data-testid="lint-skipped">
+          <strong>ansible-lint</strong> was not run, because the syntax check failed.
+        </p>
+      }
+      <p role="status" data-testid="validation-counts">
+        {{ counts() || (lintSkipped() ? '' : 'No problems were listed.') }}
+      </p>
+      @for (group of groups(); track group.title + $index) {
+        <div data-testid="issue-group">
+          <h3>{{ group.title }}</h3>
+          <ul>
+            @for (issue of group.issues; track $index) {
+              <li data-testid="issue">
+                <span class="severity" [class.error]="!isWarning(issue)">{{
+                  isWarning(issue) ? 'Warning' : 'Error'
+                }}</span>
+                @if (group.taskKey; as key) {
+                  <button
+                    type="button"
+                    (click)="issueSelected.emit({ taskKey: key, field: issue.field })"
+                  >
+                    {{ issue.field ? issue.field + ': ' : '' }}{{ issue.message }}
+                  </button>
+                } @else {
+                  {{ issue.field ? issue.field + ': ' : '' }}{{ issue.message }}
+                }
+                <code>{{ issue.rule }}</code>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+  } @else {
+    @switch (state().status) {
+      @case ('NotRun') {
+        <p class="muted" data-testid="validation-hint">This draft has not been validated yet.</p>
+      }
+      @case ('Outdated') {
+        <p class="muted" data-testid="validation-hint">
+          The draft has changed since the last validation. Validate again.
+        </p>
+      }
+      @default {
+        <p class="muted" data-testid="validation-hint">
+          Checked {{ state().checkedAt | date: 'yyyy-MM-dd HH:mm' }}. The results are in the
+          <a [routerLink]="['/versions', versionId()]">validation history</a>; validate again to see
+          the problems here.
+        </p>
+      }
+    }
+  }
+</section>
