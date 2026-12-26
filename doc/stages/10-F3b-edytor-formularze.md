@@ -112,11 +112,13 @@ ustaw warunek, wyłącz `gather_facts` – warunek zablokowany, ale widoczny, �
   - Cztery uwagi z `/code-review` (wszystkie *important*), poprawione, każda z testem, który bez poprawki nie przechodzi:
     1. Linki w opisach używały `URL.parse`, którego nie ma w Safari 17 → `new URL` w `try/catch`.
     2. Zapisana, zaokrąglona liczba całkowita w opcji `float` przestawała blokować Save po otwarciu zadania.
-    3. Wpisana w opcji `float` liczba całkowita poza ±(2^53 − 1) była po cichu zaokrąglana → błąd przy polu.
+    3. Wpisana w opcji `float` liczba całkowita poza ±(2^53 − 1) była po cichu zaokrąglana → błąd przy polu
+       (reguła dopisana do frontend.md §6).
     4. Tekst wpisany w liście bez Enter ginął bez pytania przy wyjściu → od pierwszego znaku należy do stanu formularza.
 - **Weryfikacja ręczna – co sprawdziłem i wynik:** 
-  - Agent: lint i build – PASS; testy 466/467 (jedyny błąd to timeout testu z F3a, #35); 21 mutacji kodu, każda
+  - Agent: lint, 467 testów i build – PASS; 21 mutacji kodu, każda
     wykryta przez test; headless Chrome na backendzie 56/56: 21 modułów, niepełny warunek przez
     `POST /versions/{id}/preview`, zapisany szkic otwarty bez zmian i po zmianie tam i z powrotem.
   - Tylko w testach, nie w Chrome: moduł wyłączony i opcja, która już nie istnieje.
-- **Otwarte sprawy (→ `PROGRESS.md`):** #35 (limit czasu testu z F3a). #14 zamknięte; #30 zostaje do F3c.
+- **Otwarte sprawy (→ `PROGRESS.md`):** brak nowych. #14 i #35 (jawny limit 20 s dla testu z F3a, asercje bez zmian) zamknięte;
+  #30 zostaje do F3c.
