@@ -16,10 +16,11 @@ export class OidcAuthService extends AuthService {
   /** One refresh at a time: concurrent 401s share the same refresh-token request. */
   private refreshInFlight: Observable<boolean> | null = null;
   /**
-   * Set by the first login(): every authorize() writes a new state and PKCE verifier, so a second
-   * call before the redirect would make the callback fail ("incorrect state"). Reset when the page is
-   * still open after a while: the user cancelled the redirect in the browser prompt of the editor
-   * (`beforeunload`), and a later 401 must be able to start the login again.
+   * Set by the first login(): every authorize() writes a new nonce and PKCE verifier (the stored
+   * state is reused), so after a second call the callback of the first redirect no longer matches
+   * them and the login fails. Reset when the page is still open after a while: the user cancelled
+   * the redirect in the browser prompt of the editor (`beforeunload`), and a later 401 must be able
+   * to start the login again.
    */
   private redirecting = false;
 
