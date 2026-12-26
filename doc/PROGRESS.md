@@ -27,7 +27,7 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 | 9 | F3a Edytor – struktura | [09-F3a](stages/09-F3a-edytor-struktura.md) | F2 | `feat/f3a-editor-structure` | ☑ | #51 | 2026-12-26 | |
 | 10 | F3b Edytor – formularze modułów | [10-F3b](stages/10-F3b-edytor-formularze.md) | F3a, B2 | `feat/f3b-editor-forms` | ☑ | #52 | 2026-12-26 | |
 | 11 | F3c Edytor – podgląd, zapis, błędy | [11-F3c](stages/11-F3c-edytor-zapis.md) | F3b, B3 | `feat/f3c-editor-save` | ☑ | #53 | 2026-12-26 | |
-| 12 | F4 Web: walidacja i wysłanie | [12-F4](stages/12-F4-web-walidacja.md) | F3c, B4 | `feat/f4-web-validation` | ☐ | | | |
+| 12 | F4 Web: walidacja i wysłanie | [12-F4](stages/12-F4-web-walidacja.md) | F3c, B4 | `feat/f4-web-validation` | ◐ | | | |
 | 13 | B5 Recenzja, kolejka, audyt, E2E | [13-B5](stages/13-B5-recenzja-audyt.md) | B4 | `feat/b5-review-audit` | ☐ | | | |
 | 14 | F5 Web: recenzje | [14-F5](stages/14-F5-web-recenzje.md) | F4, B5 | `feat/f5-web-reviews` | ☐ | | | |
 | 15 | F6 Web: administracja | [15-F6](stages/15-F6-web-admin.md) | F5 | `feat/f6-web-admin` | ☐ | | | |
@@ -85,6 +85,7 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
+- 2026-12-26 – Start F4 (gałąź `feat/f4-web-validation`); rozmiar initial przed etapem: 661,66 kB.
 - 2026-12-26 – Weryfikacja ręczna F3c na backendzie – PASS; PR #53. Następny etap: F4.
 - 2026-12-26 – F3c zaimplementowany, czeka na weryfikację ręczną i PR: `/code-review` 3 uwagi *important*, poprawione z testami (23c6284); headless Chrome na backendzie 65/65; 48 mutacji kodu wykrytych przez testy; initial 661,66 kB (+0,16 kB). Zamknięte #12 i #30, testy 578/578.
 - 2026-12-26 – Start F3c (gałąź `feat/f3c-editor-save`); rozmiar initial przed etapem: 661,50 kB (#30).
