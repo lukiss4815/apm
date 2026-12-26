@@ -102,7 +102,7 @@ From the module's `doc` object only `short_description` and `options` are used; 
 
 Storage: the normalized option map (denied options removed) is stored in `module_definitions.options_schema` and served unchanged as `ModuleDefinition.options`. `constraints` do not come from ansible-doc and are not part of that map: they are stored in the separate column `module_definitions.constraints` (`{}` when the module has none) and served as `ModuleDefinition.constraints`.
 
-Types present in the imported catalog of the 21 modules **(verified in the database after the import)**: `str`, `bool`, `int`, `float` (only `user.expires`), `path`, `raw` (`mode`, `directory_mode`, `git.umask`), `list` (always with `elements: str`). The only `dict` option of the 21 modules is `get_url.headers`, which is denied and therefore removed, so no imported option has type `dict` and none has `suboptions`; level-1 rules for `dict` values and `suboptions` are tested with synthetic module definitions. Option descriptions **and** `short_description` may contain Ansible markup (`O(opt)`, `V(value)`, `C(code)`, `I()`, `B()`, `U()`, `L(text,url)`, `M(module)`; e.g. dnf: `Manages packages with the I(dnf) package manager`); the API passes it through unchanged (also in `ModuleSummary.shortDescription`), the client renders it safely ([frontend.md](frontend.md)).
+Types present in the imported catalog of the 21 modules **(verified in the database after the import)**: `str`, `bool`, `int`, `float` (only `user.expires`), `path`, `raw` (`mode`, `directory_mode`, `git.umask`), `list` (always with `elements: str`). The only `dict` option of the 21 modules is `get_url.headers`, which is denied and therefore removed, so no imported option has type `dict` and none has `suboptions`; level-1 rules for `dict` values and `suboptions` are tested with synthetic module definitions. Option descriptions **and** `short_description` may contain Ansible markup (`O(opt)` – also `O(opt=value)`, `V(value)`, `RV(value)`, `E(ENV_VAR)`, `C(code)`, `I()`, `B()`, `U()`, `L(text,url)`, `M(module)`; e.g. dnf: `Manages packages with the I(dnf) package manager`; **(verified)** the 21 modules use `E()` 10× and `RV()` 2×); the API passes it through unchanged (also in `ModuleSummary.shortDescription`), the client renders it safely and shows unknown markers as plain text ([frontend.md §6](frontend.md#6-draft-editor)). Map-shaped `choices` keep their order only in the `choices` list: `choiceDescriptions` is a `jsonb` object, whose key order PostgreSQL does not keep – the client takes the order from `choices` (`doc/PROGRESS.md` #14).
 
 ## 4. From module definition to form and back
 
@@ -113,8 +113,8 @@ Types present in the imported catalog of the 21 modules **(verified in the datab
 | `str` with `choices` | select (+ *not set* unless required); `choiceDescriptions` as hints | string from `choices` |
 | `str` | text input (multi-line for long-text options, see [frontend.md](frontend.md)) | string |
 | `path` | text input, monospace | string |
-| `int` / `float` | number input (integer-only for `int`) | JSON number |
-| `raw` | text input (hint for `mode`: write `0644`, quoted) | string |
+| `int` / `float` | number entry (integer-only for `int`) – a text input with `inputmode` and the client's own parsing, not `<input type="number">` ([frontend.md §6](frontend.md#6-draft-editor)) | JSON number |
+| `raw` | text input (hint for `mode`/`directory_mode`: "octal as text, e.g. 0644, or symbolic, e.g. u=rw,g=r,o=r – no quotes"; typed quotes would become part of the value, which level 1 accepts as a string and only Ansible rejects at runtime) | string |
 | `list` (`elements: str`; every list of the 21 modules) | chip/tag input | JSON array of values of the `elements` type |
 | `dict` | key/value rows | JSON object with string values |
 | anything else / an option with `suboptions` | not rendered; shown as "not supported in APM" | – (level 1 rejects any value, §4.3) |
