@@ -134,8 +134,8 @@ Zaloguj się jako `admin` i otwórz ten sam adres – przekierowanie na `/versio
 ## Wynik (wypełnij przed scaleniem)
 
 - **Sesje:** 1 sesja agenta (2026-12-26): plan, implementacja, `/code-review`, trzy poprawki, `/security-review`.
-- **PR:** #
-- **Data scalenia:** 
+- **PR:** #51
+- **Data scalenia:** 2026-12-26
 - **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** bez nowych wierszy AD/D i bez nowych zależności.
   - Nazwa zadania jest edytowalna już w F3a: pole w środkowym panelu (wymagane, jedna linia, maks. 200 znaków,
     z błędami przy polu), FQCN tylko do odczytu (dokumenty nie mówiły, do której części należy; frontend.md §6).
