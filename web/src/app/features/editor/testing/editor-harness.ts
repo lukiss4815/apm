@@ -162,7 +162,9 @@ export async function editorHarness() {
   /** Bodies of the previews that were answered. */
   const previewed: unknown[] = [];
   const answerPreviews = () => {
-    for (const request of backend.match((r) => r.url.endsWith('/preview'))) {
+    // On a slow machine a newer state may already have cancelled a request.
+    const previews = backend.match((r) => r.url.endsWith('/preview'));
+    for (const request of previews.filter((r) => !r.cancelled)) {
       previewed.push(request.request.body);
       request.flush({ yaml: 'yaml', errors: {} });
     }

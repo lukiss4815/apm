@@ -358,6 +358,21 @@ describe('EditorPage: validate', () => {
       expect(ui.texts('task-row-name')[0]).toBe('1. Mine');
     });
 
+    it('"Reload latest" also asks for a typed value that is not in the state', async () => {
+      await ui.open({ tasks: [WAIT_FOR] });
+      ui.validate().flush(result());
+      await ui.settle();
+      await ui.latest({ rowVersion: 7, tasks: [WAIT_FOR] });
+      await ui.click('confirm-dialog-cancel');
+      await ui.typeIn(option('port'), 'abc');
+      expect(ui.page().isDirty()).toBe(false);
+      await ui.click('reload-stale');
+      ui.noVersionRequest();
+      expect(ui.dialog()).toContain('lose your local changes');
+      await ui.click('confirm-dialog-cancel');
+      expect(option('port')?.value).toBe('abc');
+    });
+
     it('a rename is no other content of the form: name and preview are updated', async () => {
       await ui.open();
       await vi.waitFor(async () => {

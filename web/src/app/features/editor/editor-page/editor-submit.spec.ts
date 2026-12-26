@@ -1,3 +1,5 @@
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { PlaybookVersion } from '../../../api/generated/models/playbook-version';
 import {
   draft,
@@ -215,6 +217,44 @@ describe('EditorPage: submit', () => {
       expect(ui.text('missing-submit')).toContain('cannot be submitted now');
     });
 
+    it.each([
+      ['saved after opening', true],
+      ['not saved yet', false],
+    ])('a group that was added, %s, and then archived can be removed', async (_, saved) => {
+      await ui.open({}, [group('g-web', 'web'), group('g-db', 'db')]);
+      const groups = ui.form().controls.targetGroupIds;
+      if (saved) {
+        groups.setValue(['g-web', 'g-db']);
+        await ui.settle();
+        await ui.save({ validation: { status: 'NotRun', checkedAt: null } });
+      }
+      const request = ui.validate();
+      if (!saved) {
+        groups.setValue(['g-web', 'g-db']);
+        await ui.settle();
+      }
+      request.flush(result());
+      await ui.settle();
+      await ui.latest({
+        rowVersion: saved ? 2 : 1,
+        validation: { status: 'Passed', checkedAt: T2 },
+      });
+      ui.groupsRequest().flush([group('g-web', 'web'), group('g-db', 'db', true)]);
+      await ui.settle();
+
+      const select = await TestbedHarnessEnvironment.documentRootLoader(
+        ui.harness.fixture,
+      ).getHarness(MatSelectHarness.with({ selector: '[data-testid="target-groups"]' }));
+      expect(await select.getValueText()).toBe('web, db (archived)');
+      await select.open();
+      await (await select.getOptions({ text: 'db (archived)' }))[0].click();
+      expect(groups.value).toEqual(['g-web']);
+      // While it is still in the saved draft it stays in the list, but cannot be added again.
+      const left = await select.getOptions({ text: 'db (archived)' });
+      expect(await Promise.all(left.map((o) => o.isDisabled()))).toEqual(saved ? [true] : []);
+      await select.close();
+    });
+
     it('after a validation and after a save', async () => {
       await ui.open();
       await ui.validated(result());
@@ -314,6 +354,20 @@ describe('EditorPage: submit', () => {
       expect(ui.router.url).toBe('/versions/A/edit');
       expect(ui.dialog()).toContain('already been submitted');
       expect(ui.dialog()).toContain('lose your local changes');
+    });
+
+    it('it was submitted, but a typed value is not in the state: asks', async () => {
+      const tasks = [task(1, 'Wait', { moduleFqcn: 'ansible.builtin.wait_for', params: {} })];
+      await ui.open({ ...READY, tasks });
+      await ui.confirmSubmit();
+      await ui.latest({ ...READY, tasks });
+      await ui.fail(ui.submitRequest(), 0);
+      await ui.typeIn(document.querySelector('[data-option="port"] input'), 'abc');
+      expect(ui.page().isDirty()).toBe(false);
+      await ui.click('check-status');
+      await ui.latest(IN_REVIEW);
+      expect(ui.router.url).toBe('/versions/A/edit');
+      expect(ui.dialog()).toContain('already been submitted');
     });
 
     it('the check fails: it can be repeated', async () => {

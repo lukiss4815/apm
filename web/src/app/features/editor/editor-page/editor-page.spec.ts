@@ -123,7 +123,8 @@ describe('EditorPage', () => {
   };
   const settle = async () => {
     await harness.fixture.whenStable();
-    for (const request of previews()) {
+    // On a slow machine a newer state may already have cancelled a request.
+    for (const request of previews().filter((r) => !r.cancelled)) {
       request.flush({ yaml: 'yaml', errors: {} });
     }
     if (answerModules()) {

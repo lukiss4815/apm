@@ -279,6 +279,12 @@ export class EditorPage {
   });
 
   /**
+   * Anything that would be lost, also typed text that is left out of the serialized state because it
+   * cannot be sent.
+   */
+  private readonly hasLocalChanges = computed(() => this.dirty() || this.blockingTasks() !== '');
+
+  /**
    * Why Validate and Submit are disabled. Both work on the stored draft, so it must be exactly what
    * the form shows. A value that cannot be sent is left out of the serialized state: with it the
    * form can differ from the stored draft without being dirty.
@@ -309,10 +315,10 @@ export class EditorPage {
   });
 
   /**
-   * Active groups plus every group stored in the Draft. A stored group must always have an option:
+   * Active groups plus every group that the Draft had when it was opened, has now, or that is
+   * selected: a group can be archived while the editor is open. Each of them must have an option:
    * MatSelect drops ids without one from its value on the next selection. An archived group can be
-   * removed, but not added again. After a save these are still the groups of the opened version, so
-   * a group that was removed and saved stays in the list.
+   * removed, but not added again.
    */
   protected readonly groupOptions = computed<GroupOption[]>(() => {
     this.revision();
@@ -323,8 +329,9 @@ export class EditorPage {
     const selected = editor.form.controls.targetGroupIds.value;
     const all = this.hostGroups() ?? [];
     const stored = editor.version.targetGroups;
+    const kept = [...stored.map((s) => s.id), ...editor.stored.targetGroupIds, ...selected];
     return [
-      ...all.filter((g) => !g.isArchived || stored.some((s) => s.id === g.id)),
+      ...all.filter((g) => !g.isArchived || kept.includes(g.id)),
       ...stored
         .filter((s) => !all.some((g) => g.id === s.id))
         .map((s) => ({ ...s, isArchived: false })),
@@ -756,7 +763,12 @@ export class EditorPage {
       this.notice.set(texts.same(latest));
       return;
     }
-    if (outcome === 'closed' && this.submitUnknown && latest.status !== 'Draft' && !this.dirty()) {
+    if (
+      outcome === 'closed' &&
+      this.submitUnknown &&
+      latest.status !== 'Draft' &&
+      !this.hasLocalChanges()
+    ) {
       this.submitted(latest);
       return;
     }
@@ -791,7 +803,7 @@ export class EditorPage {
     if (!editor || this.busy()) {
       return;
     }
-    if (this.dirty()) {
+    if (this.hasLocalChanges()) {
       this.offerReload(editor, 'Reload the latest version', SAVED_ELSEWHERE, KEPT);
     } else {
       this.reloadLatest(editor);
