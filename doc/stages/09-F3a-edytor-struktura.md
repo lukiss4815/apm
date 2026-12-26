@@ -76,13 +76,13 @@ code from features/ or shared/.
 
 Wspólna lista: [WORKFLOW §4](../WORKFLOW.md#4-lista-po-każdym-etapie). Dodatkowo:
 
-- [ ] Otwieram szkic, dodaję/usuwam/zmieniam kolejność zadań myszą **i** klawiaturą (przyciski).
-- [ ] Wyjście z niezapisanymi zmianami pyta o potwierdzenie; przestawienie zadania tam i z powrotem nie liczy się jako zmiana; zamknięcie karty ostrzega (`beforeunload`).
-- [ ] Wybór modułu pokazuje tylko włączone moduły.
-- [ ] Grupy: kolejność zachowana, nowa grupa na końcu; zarchiwizowana grupa w szkicu widoczna i oznaczona, nie da się jej dodać ponownie.
-- [ ] Przyciski Save/Validate/Submit/Discard zgodne z `allowedActions`, wszystkie wyłączone.
-- [ ] Bez `Edit` (np. wersja InReview albo Admin, który nie jest autorem) `/versions/<id>/edit` przekierowuje na `/versions/<id>`.
-- [ ] Rozmiar initial przed/po w raporcie; F3a dodaje ≤ 10 kB – inaczej decyzja z #30 przed dalszą pracą. Zapisz wynik w #30 (`PROGRESS.md`).
+- [x] Otwieram szkic, dodaję/usuwam/zmieniam kolejność zadań myszą **i** klawiaturą (przyciski).
+- [x] Wyjście z niezapisanymi zmianami pyta o potwierdzenie; przestawienie zadania tam i z powrotem nie liczy się jako zmiana; zamknięcie karty ostrzega (`beforeunload`).
+- [x] Wybór modułu pokazuje tylko włączone moduły.
+- [x] Grupy: kolejność zachowana, nowa grupa na końcu; zarchiwizowana grupa w szkicu widoczna i oznaczona, nie da się jej dodać ponownie.
+- [x] Przyciski Save/Validate/Submit/Discard zgodne z `allowedActions`, wszystkie wyłączone.
+- [x] Bez `Edit` (np. wersja InReview albo Admin, który nie jest autorem) `/versions/<id>/edit` przekierowuje na `/versions/<id>`.
+- [x] Rozmiar initial przed/po w raporcie; F3a dodaje ≤ 10 kB – inaczej decyzja z #30 przed dalszą pracą. Zapisz wynik w #30 (`PROGRESS.md`).
 
 ## Weryfikacja ręczna (Ty)
 
@@ -133,9 +133,36 @@ Zaloguj się jako `admin` i otwórz ten sam adres – przekierowanie na `/versio
 
 ## Wynik (wypełnij przed scaleniem)
 
-- **Sesje:** 
+- **Sesje:** 1 sesja agenta (2026-12-26): plan, implementacja, `/code-review`, trzy poprawki, `/security-review`.
 - **PR:** #
 - **Data scalenia:** 
-- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** 
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
+- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** bez nowych wierszy AD/D i bez nowych zależności.
+  - Nazwa zadania jest edytowalna już w F3a: pole w środkowym panelu (wymagane, jedna linia, maks. 200 znaków,
+    z błędami przy polu), FQCN tylko do odczytu (dokumenty nie mówiły, do której części należy; frontend.md §6).
+  - `nonBlank` i limity grup przeniesione z `features/playbooks` do `shared/form-validators` (F2 działa bez zmian).
+  - Trzy uwagi z `/code-review` (wszystkie *important*), poprawione, każda z testem, który bez poprawki nie przechodzi:
+    1. Logowanie: po „zostań” przy przekierowaniu do logowania kolejne `login()` było zablokowane do przeładowania
+       strony → blokada znika po 5 s (`OidcAuthService`, authentication.md §5).
+    2. Wylogowanie: biblioteka kasuje tokeny także po „zostań” → powłoka najpierw przechodzi na `/playbooks`, więc
+       pyta strażnik edytora; tylko „zostań” zatrzymuje wylogowanie (`Shell.logout`, frontend.md §6).
+    3. Historia: Wstecz + Cancel nadpisywało wpis strony playbooka → `canceledNavigationResolution: 'computed'`
+       (`app.config.ts`, frontend.md §3).
+  - Zaakceptowany przypadek brzegowy wylogowania: gdy przy niezapisanych zmianach nie da się wczytać kodu listy
+    playbooków, nawigacja kończy się błędem przed pytaniem strażnika i wylogowanie idzie dalej. Pyta wtedy tylko
+    przeglądarka, a „zostań” i tak kończy sesję.
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** na backendzie, wszystko PASS:
+  - zmiana kolejności myszą i klawiaturą; dodanie zadania z wyszukiwaniem modułu; zmiana nazwy tam i z powrotem;
+  - dialog przy wyjściu z niezapisanymi zmianami, brak dialogu bez zmian, ostrzeżenie przy zamknięciu karty;
+  - grupa zarchiwizowana; przyciski wyłączone; `admin` przekierowany na `/versions/<id>`.
+  - Agent: lint, 232 testy i build – PASS; headless Chrome: edytor na backendzie 25/25 i na mocku 20/20 (przed
+    trzema poprawkami), nawigacja, logowanie i wylogowanie na backendzie 20/20 (po poprawkach).
+  - Tylko włączone moduły: edytor nie wysyła `includeDisabled` (test), a API pomija wyłączone moduły (test B2
+    `List_is_sorted_by_fqcn_and_include_disabled_is_honoured_only_for_admin`); na backendzie lista ma 21 modułów.
+  - Initial: 659,93 → 661,48 kB (+1,55 kB); `--stats-json`: brak kodu z `features/` i `shared/` w `main`.
+  - `/security-review` (gałąź względem `main`): bez uwag.
 - **Otwarte sprawy (→ `PROGRESS.md`):**
+  - #30 zostaje otwarte do F3c (wynik F3a wpisany).
+  - Znane ograniczenie dla F3c: po „zostań” z wygasłą sesją zmian nie da się zapisać do ponownego logowania, a ono
+    przeładowuje stronę – dopisane do promptu i weryfikacji ręcznej w [11-F3c](11-F3c-edytor-zapis.md).
+  - Drobne, bez wpływu na działanie: komentarz przy `redirecting` w `oidc-auth.service.ts` mówi, że każde
+    `authorize()` zapisuje nowy `state`; biblioteka używa zapisanego `state` ponownie, a nowy jest weryfikator PKCE.
