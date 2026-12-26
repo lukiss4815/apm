@@ -99,8 +99,8 @@ ustaw warunek, wyłącz `gather_facts` – warunek zablokowany, ale widoczny, �
 ## Wynik (wypełnij przed scaleniem)
 
 - **Sesje:** 1 sesja agenta (2026-12-26): plan, implementacja, `/code-review`, cztery poprawki, `/security-review`.
-- **PR:** #
-- **Data scalenia:** 
+- **PR:** #52
+- **Data scalenia:** 2026-12-26
 - **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** bez nowych wierszy AD/D i bez nowych zależności.
   - Reguły, których dokumenty nie podawały, zatwierdzone w planie i dopisane do frontend.md §6: wartość zapisana,
     której kontrolka nie odda dokładnie, zostaje jako wiersz tylko do odczytu z Remove; zapisana liczba całkowita
@@ -115,7 +115,9 @@ ustaw warunek, wyłącz `gather_facts` – warunek zablokowany, ale widoczny, �
     3. Wpisana w opcji `float` liczba całkowita poza ±(2^53 − 1) była po cichu zaokrąglana → błąd przy polu
        (reguła dopisana do frontend.md §6).
     4. Tekst wpisany w liście bez Enter ginął bez pytania przy wyjściu → od pierwszego znaku należy do stanu formularza.
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** na backendzie, autor, 2026-12-26, wszystkie kroki PASS:
+  - formularze modułów; kolejność `state` w `file`; „Advanced options” w `apt`; `abc` w `wait_for.port`;
+  - warunek przy wyłączonym `gather_facts`; wylogowanie z niezapisanymi zmianami.
   - Agent: lint, 467 testów i build – PASS; 21 mutacji kodu, każda
     wykryta przez test; headless Chrome na backendzie 56/56: 21 modułów, niepełny warunek przez
     `POST /versions/{id}/preview`, zapisany szkic otwarty bez zmian i po zmianie tam i z powrotem.

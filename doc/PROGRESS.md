@@ -4,8 +4,8 @@
 (`WORKFLOW.md` §2): na starcie etapu (ten etap → ◐, poprzedni → ☑ z numerem PR i datą) oraz gdy
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
-> **Teraz:** F3b – Edytor – formularze modułów · **Następny:** F3c;
-> **Ostatnia aktualizacja:** 2026-12-26 (F3a – PR #51)
+> **Teraz:** F3c – Edytor – podgląd, zapis, błędy · **Następny:** F4;
+> **Ostatnia aktualizacja:** 2026-12-26 (F3b – PR #52)
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
 
@@ -25,7 +25,7 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 | 7 | F2 Web: listy i widoki playbooków | [07-F2](stages/07-F2-web-playbooki.md) | F1, B3 | `feat/f2-web-playbooks` | ☑ | #28 | 2026-12-03 | poprzedzony #27 (D-15) |
 | 8 | B4 Walidacja i wysłanie do recenzji | [08-B4](stages/08-B4-walidacja.md) | B3 | `feat/b4-validation-submit` | ☑ | #41 | 2026-12-13 | poprzedzony #29 (D-16) i #30 (D-17); w gałęzi #38 i #39 |
 | 9 | F3a Edytor – struktura | [09-F3a](stages/09-F3a-edytor-struktura.md) | F2 | `feat/f3a-editor-structure` | ☑ | #51 | 2026-12-26 | |
-| 10 | F3b Edytor – formularze modułów | [10-F3b](stages/10-F3b-edytor-formularze.md) | F3a, B2 | `feat/f3b-editor-forms` | ◐ | | | |
+| 10 | F3b Edytor – formularze modułów | [10-F3b](stages/10-F3b-edytor-formularze.md) | F3a, B2 | `feat/f3b-editor-forms` | ☑ | #52 | 2026-12-26 | |
 | 11 | F3c Edytor – podgląd, zapis, błędy | [11-F3c](stages/11-F3c-edytor-zapis.md) | F3b, B3 | `feat/f3c-editor-save` | ☐ | | | |
 | 12 | F4 Web: walidacja i wysłanie | [12-F4](stages/12-F4-web-walidacja.md) | F3c, B4 | `feat/f4-web-validation` | ☐ | | | |
 | 13 | B5 Recenzja, kolejka, audyt, E2E | [13-B5](stages/13-B5-recenzja-audyt.md) | B4 | `feat/b5-review-audit` | ☐ | | | |
@@ -85,6 +85,7 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
+- 2026-12-26 – Weryfikacja ręczna F3b na backendzie – PASS; PR #52. Następny etap: F3c.
 - 2026-12-26 – F3b zaimplementowany, czeka na weryfikację ręczną i PR: `/code-review` 4 uwagi *important*, poprawione z testami (4d20306); `/security-review` bez uwag; headless Chrome na backendzie 56/56; initial 661,50 kB (+0,02 kB). Zamknięte #14 i #35 (limit czasu testu z F3a), testy 467/467.
 - 2026-12-26 – Start F3b (gałąź `feat/f3b-editor-forms`); rozmiar initial przed etapem: 661,48 kB (#30).
 - 2026-12-26 – Weryfikacja ręczna F3a na backendzie – PASS; `/security-review` bez uwag; initial 661,48 kB (+1,55 kB, #30 zostaje do F3c). F3a gotowy do PR.
