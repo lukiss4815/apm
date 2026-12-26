@@ -65,7 +65,7 @@ The test users cover separation of duties: `lead` can review `author`'s version 
 
 ### Realm file structure (`realm-apm.json`)
 
-- **Client scopes:** Keycloak creates its built-in client scopes only when the import has no `clientScopes` array. Because the file must define `apm-api`, it lists **all built-in client scopes exported from Keycloak 26.8.2**, with ids removed, plus `apm-api`. The 16 built-in scopes are `acr`, `basic`, `email`, `profile`, `roles`, `web-origins`, `address`, `phone`, `offline_access`, `microprofile-jwt`, `organization`, `service_account`, `kc-admin-api`, `role_list`, `saml_organization` and `AuthnContextClassRef`.
+- **Client scopes:** Keycloak creates its built-in client scopes only when the import has no `clientScopes` array. Because the file must define `apm-api`, it lists **all built-in client scopes exported from Keycloak 26.8.4**, with ids removed, plus `apm-api`. The 16 built-in scopes are `acr`, `basic`, `email`, `profile`, `roles`, `web-origins`, `address`, `phone`, `offline_access`, `microprofile-jwt`, `organization`, `service_account`, `kc-admin-api`, `role_list`, `saml_organization` and `AuthnContextClassRef`.
   - Without them, tokens lose claims. In particular, `sub` comes from the `basic` scope and `realm_access.roles` from `roles`.
 - **Keycloak upgrades:** when the Keycloak image version changes, re-export the built-in scopes and update the file in the same PR.
   1. Start the new image with `start-dev`.
