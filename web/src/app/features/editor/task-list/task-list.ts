@@ -15,6 +15,8 @@ export interface TaskRow {
   key: string;
   name: string;
   moduleFqcn: string;
+  /** Number of messages of the server about this task. */
+  problems: number;
 }
 
 export interface TaskMove {

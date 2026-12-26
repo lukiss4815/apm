@@ -104,12 +104,14 @@ describe('EditorPage', () => {
   // Reset even when verify() throws, so one failing test does not break the next ones.
   afterEach(() => {
     try {
+      previews(); // sent by a timer, see editor-save.spec.ts; everything else is verified
       backend.verify();
     } finally {
       TestBed.resetTestingModule();
     }
   });
 
+  const previews = () => backend.match((r) => r.url.endsWith('/preview'));
   /** Answers the module definitions that the selected task asks for. */
   const answerModules = () => {
     const requests = backend.match((r) => r.url.startsWith(`${API}/modules/`));
@@ -121,6 +123,9 @@ describe('EditorPage', () => {
   };
   const settle = async () => {
     await harness.fixture.whenStable();
+    for (const request of previews()) {
+      request.flush({ yaml: 'yaml', errors: {} });
+    }
     if (answerModules()) {
       await harness.fixture.whenStable();
     }
@@ -230,9 +235,12 @@ describe('EditorPage', () => {
     });
   });
 
-  it('renders the buttons from allowedActions, all disabled', async () => {
+  it('renders the buttons from allowedActions; Validate and Submit wait for F4', async () => {
     await open('A', { allowedActions: ['Edit', 'Validate', 'Submit', 'Delete', 'Download'] });
-    for (const id of ['save', 'validate', 'submit', 'discard']) {
+    for (const id of ['save', 'discard']) {
+      expect(byId<HTMLButtonElement>(id)?.disabled).toBe(false);
+    }
+    for (const id of ['validate', 'submit']) {
       expect(byId<HTMLButtonElement>(id)?.disabled).toBe(true);
     }
   });

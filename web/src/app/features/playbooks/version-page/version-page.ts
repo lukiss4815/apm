@@ -3,13 +3,15 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { finalize, from, map, Subscription, switchMap } from 'rxjs';
 import { ApiConfiguration } from '../../../api/generated/api-configuration';
 import { getVersion } from '../../../api/generated/fn/versions/get-version';
 import { PlaybookTask } from '../../../api/generated/models/playbook-task';
 import { PlaybookVersion } from '../../../api/generated/models/playbook-version';
 import { ValidationState } from '../../../api/generated/models/validation-state';
+import { VersionAction } from '../../../api/generated/models/version-action';
+import { DraftDiscard } from '../../../shared/draft-discard/draft-discard';
 import { StatusChip } from '../../../shared/status-chip/status-chip';
 import { VersionYamlFile, VersionYamlService } from '../../../shared/version-yaml/version-yaml';
 import { YamlViewer } from '../../../shared/yaml-viewer/yaml-viewer';
@@ -35,6 +37,9 @@ interface LoadedYaml {
 export class VersionPage {
   private readonly http = inject(HttpClient);
   private readonly config = inject(ApiConfiguration);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly draftDiscard = inject(DraftDiscard);
   private readonly yamlService = inject(VersionYamlService);
 
   /** Route parameter `:id`. */
@@ -45,6 +50,7 @@ export class VersionPage {
   protected readonly yamlLoading = signal(false);
   protected readonly yamlFailed = signal(false);
   protected readonly downloading = signal(false);
+  protected readonly discarding = signal(false);
   protected readonly loadFailed = signal(false);
   protected readonly validationLabels: Record<ValidationState['status'], string> = {
     NotRun: 'Not run',
@@ -60,7 +66,7 @@ export class VersionPage {
       const id = this.id();
       untracked(() => this.load(id));
     });
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       this.versionRequest?.unsubscribe();
       this.yamlRequest?.unsubscribe();
     });
@@ -70,8 +76,45 @@ export class VersionPage {
     this.load(this.id());
   }
 
+  protected can(action: VersionAction): boolean {
+    return this.version()?.allowedActions.includes(action) ?? false;
+  }
+
   protected canDownload(): boolean {
-    return this.version()?.allowedActions.includes('Download') ?? false;
+    return this.can('Download');
+  }
+
+  /** Also for an Admin who is not the author: `Delete` without `Edit` (frontend.md §5). */
+  protected discard(): void {
+    const version = this.version();
+    if (!version) {
+      return;
+    }
+    // The user may have gone to another page or version while the dialog or the request was open.
+    const isShown = () => !this.destroyRef.destroyed && this.version()?.id === version.id;
+    this.draftDiscard.confirm(version).subscribe((confirmed) => {
+      if (!confirmed || !isShown()) {
+        return;
+      }
+      this.discarding.set(true);
+      this.draftDiscard
+        .delete(version.id)
+        .pipe(finalize(() => this.discarding.set(false)))
+        .subscribe({
+          // Back must not return to the deleted draft.
+          next: () => {
+            if (isShown()) {
+              void this.router.navigate(['/playbooks', version.playbookId], { replaceUrl: true });
+            }
+          },
+          // Shown by the interceptor; allowedActions may have changed.
+          error: () => {
+            if (isShown()) {
+              this.load(version.id);
+            }
+          },
+        });
+    });
   }
 
   /** Approved: explicit "Show YAML" (counts as a download). */

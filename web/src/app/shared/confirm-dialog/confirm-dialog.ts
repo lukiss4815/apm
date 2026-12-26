@@ -12,6 +12,8 @@ export interface ConfirmDialogData {
   title: string;
   message: string;
   confirmLabel: string;
+  /** Default: "Cancel". */
+  cancelLabel?: string;
 }
 
 /** Yes/no dialog; closes with `true` on confirm. */
@@ -22,7 +24,14 @@ export interface ConfirmDialogData {
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>{{ data.message }}</mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button type="button" [mat-dialog-close]="false">Cancel</button>
+      <button
+        mat-button
+        type="button"
+        [mat-dialog-close]="false"
+        data-testid="confirm-dialog-cancel"
+      >
+        {{ data.cancelLabel ?? 'Cancel' }}
+      </button>
       <button
         mat-flat-button
         type="button"

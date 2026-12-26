@@ -20,7 +20,7 @@ const ANSIBLE_RETRY_AFTER_FALLBACK = 10;
  * Default for 429 when `Retry-After` is missing. Our own choice: api.md fixes no value (the API
  * always sends the header); 60 s = the length of both rate-limit windows (api.md §9).
  */
-const RATE_LIMIT_RETRY_AFTER_FALLBACK = 60;
+export const RATE_LIMIT_RETRY_AFTER_FALLBACK = 60;
 
 /**
  * Opt-out of the not-found page (frontend.md §7, D-15). Set it on secondary requests of a view
@@ -28,6 +28,12 @@ const RATE_LIMIT_RETRY_AFTER_FALLBACK = 60;
  * caller. Only the main resource of a route opens the not-found page.
  */
 export const SKIP_NOT_FOUND_PAGE = new HttpContextToken<boolean>(() => false);
+
+/**
+ * Opt-out of the message (frontend.md §7): no snackbar for any status, the caller shows the error
+ * itself. The 401 refresh-and-retry still runs; the not-found page follows only the token above.
+ */
+export const SKIP_ERROR_NOTIFICATION = new HttpContextToken<boolean>(() => false);
 
 /**
  * Error handling for API requests (frontend.md §7). Must be the first (outermost) interceptor,
@@ -103,27 +109,33 @@ function refreshAndRetryOnce(
  */
 function withParsedBody(err: HttpErrorResponse): Observable<HttpErrorResponse> {
   const body: unknown = err.error;
+  if (typeof body === 'string') {
+    return of(withJsonBody(err, body));
+  }
   if (!(body instanceof Blob)) {
     return of(err);
   }
   return from(
     body.text().then(
-      (text) => {
-        try {
-          return new HttpErrorResponse({
-            error: JSON.parse(text) as unknown,
-            headers: err.headers,
-            status: err.status,
-            statusText: err.statusText,
-            url: err.url ?? undefined,
-          });
-        } catch {
-          return err;
-        }
-      },
+      (text) => withJsonBody(err, text),
       () => err,
     ),
   );
+}
+
+/** The same error with the parsed `text` as body; unchanged if it is not JSON. */
+function withJsonBody(err: HttpErrorResponse, text: string): HttpErrorResponse {
+  try {
+    return new HttpErrorResponse({
+      error: JSON.parse(text) as unknown,
+      headers: err.headers,
+      status: err.status,
+      statusText: err.statusText,
+      url: err.url ?? undefined,
+    });
+  } catch {
+    return err;
+  }
 }
 
 function handleError(
@@ -133,7 +145,16 @@ function handleError(
   router: Router,
 ): void {
   const problem = toProblemDetails(err);
+  const notify = (message: string) => {
+    if (!req.context.get(SKIP_ERROR_NOTIFICATION)) {
+      notifications.error(message);
+    }
+  };
   switch (err.status) {
+    case 0:
+      // No response: network error, or the server closed the connection on a too large body.
+      notify('Connection failed. Please try again.');
+      return;
     case 400:
       // validation_failed: the caller maps `errors` onto its form fields (frontend.md §6).
       if (problem?.code === 'validation_failed') {
@@ -141,7 +162,7 @@ function handleError(
       }
       break;
     case 403:
-      notifications.error(withDetail('You are not allowed to do this.', problem?.detail));
+      notify(withDetail('You are not allowed to do this.', problem?.detail));
       return;
     case 404:
       // Secondary requests handle their 404 themselves (SKIP_NOT_FOUND_PAGE).
@@ -150,23 +171,26 @@ function handleError(
       }
       return;
     case 409:
-      // concurrency_conflict: the editor shows its own dialog (F3).
+      // concurrency_conflict: the editor shows its own dialog (frontend.md §6).
       if (problem?.code !== 'concurrency_conflict') {
-        notifications.error(problem?.detail ?? 'The request conflicts with the current state.');
+        notify(problem?.detail ?? 'The request conflicts with the current state.');
       }
       return;
+    case 413:
+      notify('The request is too large (limit 1 MB).');
+      return;
     case 429:
-      notifications.error(
+      notify(
         `Too many requests, try again in ${retryAfterSeconds(err, RATE_LIMIT_RETRY_AFTER_FALLBACK)} s.`,
       );
       return;
     case 503:
-      notifications.error(
+      notify(
         `The Ansible service is unavailable, try again in ${retryAfterSeconds(err, ANSIBLE_RETRY_AFTER_FALLBACK)} s.`,
       );
       return;
   }
-  notifications.error(
+  notify(
     problem?.traceId
       ? `Something went wrong. Trace ID: ${problem.traceId}`
       : 'Something went wrong. Please try again.',

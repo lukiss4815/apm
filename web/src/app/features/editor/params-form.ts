@@ -311,8 +311,11 @@ export class ParamsForm extends FormGroup<{
     return Object.hasOwn(this.toParams(), name) || this.isUnconvertible(name);
   }
 
-  /** The `params` of the request: unset and unconvertible options are omitted. */
-  toParams(): TaskParams {
+  /**
+   * The `params` of the request: unset and unconvertible options are omitted. `exactOnly` (preview)
+   * also omits stored values with an integer that the browser has already rounded.
+   */
+  toParams(exactOnly = false): TaskParams {
     const entries: [string, unknown][] = [];
     for (const [name, control] of Object.entries(this.controls.fields.controls)) {
       const converted = convert(this.specs.get(name)?.kind ?? 'unsupported', control.value);
@@ -321,7 +324,10 @@ export class ParamsForm extends FormGroup<{
       }
     }
     // A kept value wins over the (hidden) control of the same option.
-    return Object.fromEntries([...entries, ...Object.entries(this.controls.kept.value)]);
+    const kept = Object.entries(this.controls.kept.value).filter(
+      ([, value]) => !exactOnly || !hasInexactInteger(value),
+    );
+    return Object.fromEntries([...entries, ...kept]);
   }
 
   /** A value that cannot be sent as its JSON type (frontend.md §6). Other errors do not block. */

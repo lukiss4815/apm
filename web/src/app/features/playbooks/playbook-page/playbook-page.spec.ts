@@ -56,7 +56,7 @@ describe('PlaybookPage', () => {
   let backend: HttpTestingController;
   let fixture: ComponentFixture<PlaybookPage>;
 
-  async function render(actions: PlaybookAction[]) {
+  async function render(actions: PlaybookAction[], overrides: Partial<Playbook> = {}) {
     TestBed.configureTestingModule({
       imports: [PlaybookPage],
       providers: [
@@ -71,7 +71,9 @@ describe('PlaybookPage', () => {
     fixture = TestBed.createComponent(PlaybookPage);
     fixture.componentRef.setInput('id', ID);
     fixture.detectChanges();
-    backend.expectOne(`${API}/api/v1/playbooks/${ID}`).flush(playbook(actions));
+    backend
+      .expectOne(`${API}/api/v1/playbooks/${ID}`)
+      .flush({ ...playbook(actions), ...overrides });
     const list = backend.expectOne(`${API}/api/v1/playbooks/${ID}/versions`);
     expect(list.request.context.get(SKIP_NOT_FOUND_PAGE)).toBe(true);
     list.flush(versions);
@@ -201,7 +203,7 @@ describe('PlaybookPage', () => {
     expect(el.querySelectorAll('[data-testid="download-version"]').length).toBe(versions.length);
   });
 
-  it('Create draft opens the new version in the version view', async () => {
+  it('Create draft opens the new version in the editor', async () => {
     const el = await render(['CreateDraft']);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     (el.querySelector('[data-testid="action-create-draft"]') as HTMLButtonElement).click();
@@ -209,7 +211,13 @@ describe('PlaybookPage', () => {
     expect(req.request.method).toBe('POST');
     req.flush({ id: 'c3' });
 
-    expect(navigate).toHaveBeenCalledWith(['/versions', 'c3']);
+    expect(navigate).toHaveBeenCalledWith(['/versions', 'c3', 'edit']);
+  });
+
+  it('"Open draft" links to the editor', async () => {
+    const el = await render([], { draftVersionId: 'c3' });
+    const link = el.querySelector<HTMLAnchorElement>('[data-testid="draft-link"]');
+    expect(link?.getAttribute('href')).toBe('/versions/c3/edit');
   });
 
   it('reloads the playbook when Create draft fails (allowedActions may have changed)', async () => {

@@ -42,6 +42,8 @@ export class OptionField {
   readonly kept = input<KeptParam | undefined>();
   readonly removed = output<string>();
   readonly hints = input<string[]>([]);
+  /** Messages of the server about this option. */
+  readonly problems = input<string[]>([]);
   /** Unique on the page (the same option exists in many tasks). */
   readonly helpId = input.required<string>();
 
@@ -71,8 +73,13 @@ export class OptionField {
   /** Text that cannot be sent is an error at once (it blocks Save), the others after a visit. */
   protected readonly errorMatcher: ErrorStateMatcher = {
     isErrorState: (control) =>
-      !!control?.invalid && (control.touched || control.hasError('unconvertible')),
+      this.problems().length > 0 ||
+      (!!control?.invalid && (control.touched || control.hasError('unconvertible'))),
   };
+
+  protected showsError(control: FieldControl): boolean {
+    return this.errorMatcher.isErrorState(control, null) && this.error(control) !== null;
+  }
 
   protected error(control: FieldControl): string | null {
     const unconvertible = control.getError('unconvertible') as string | null;

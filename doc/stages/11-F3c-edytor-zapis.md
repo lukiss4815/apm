@@ -97,9 +97,33 @@ pisze, że nie da się ich zapisać do ponownego logowania. Po ponad 5 s kliknij
 
 ## Wynik (wypełnij przed scaleniem)
 
-- **Sesje:** 
-- **PR:** #
-- **Data scalenia:** 
-- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** 
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
-- **Otwarte sprawy (→ `PROGRESS.md`):**
+- **Sesje:** 1 sesja agenta (2026-12-26): plan (dwie poprawki autora), implementacja, `/code-review`, trzy poprawki.
+- **PR:** #53
+- **Data scalenia:** 2026-12-26
+- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** bez nowych wierszy AD/D i bez nowych zależności.
+  - Reguły, których dokumenty nie podawały, zatwierdzone w planie i dopisane do frontend.md §6:
+    status 0 i 5xx przy zapisie = wynik nieznany (nigdy „nie zapisano”), a następny 409 `concurrency_conflict`
+    mówi, że to może być własny wcześniejszy zapis; „Reload latest” podmienia formularz dopiero po nadejściu
+    nowej wersji; nowy snapshot = wysłany stan plus nowe id zadań; podgląd staje po 401; 404 przy odrzuceniu
+    szkicu = odrzucony; zapisana, zaokrąglona liczba całkowita nie trafia do podglądu.
+  - Zmienione istniejące testy (wszystkie zapowiedziane w planie): cel linku Create draft, aktywne Save i Discard,
+    test ogólnego komunikatu interceptora używa 502 zamiast 0; pomocnicze funkcje `editor-page.spec.ts`
+    odpowiadają też na podgląd.
+  - Trzy uwagi z `/code-review` (wszystkie *important*), poprawione, każda z testem, który bez poprawki nie przechodzi:
+    1. Błąd odrzucenia szkicu gubił `detail` i `traceId`: wygenerowany `deleteDraft` prosi o tekst → interceptor
+       czyta JSON także z tekstu (dotyczy też archiwizacji playbooka i grupy hostów).
+    2. Spóźniony 400 przywracał błędy, które nowszy podgląd już usunął.
+    3. Wyjście z edytora po cichu przerywało potwierdzone odrzucenie szkicu.
+  - Znalezione w Chrome i poprawione z testem: po 401 przy zapisie następna edycja wysyłała jeszcze podgląd,
+    który mógł znowu wywołać logowanie.
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** na backendzie, autor, 2026-12-26, wszystkie kroki PASS:
+  - podgląd; zapis i ponowne wczytanie; błędy przy `copy.content` i `get_url.url`;
+  - dialog konfliktu w dwóch kartach, oba wybory; odrzucenie szkicu w edytorze i jako `admin`;
+  - linki wejścia; wygasła sesja.
+  - Anulowanie żądań podglądu i prawdziwe 429 sprawdził agent w headless Chrome.
+  - Agent: lint, 578 testów i build – PASS; 48 mutacji kodu, każda wykryta przez test; headless Chrome na
+    backendzie 65/65: podgląd i anulowanie, `copy`, `get_url`, zapis ze zmianami w trakcie, dwie karty, zgubiona
+    odpowiedź zapisu, nieudane i udane „Reload latest”, prawdziwe 429, treść > 1 MB, wygasła sesja, odrzucenie
+    w edytorze i jako `admin`, linki wejścia.
+  - W Chrome z odpowiedzią symulowaną: 403 przy zapisie. Tylko w testach: 5xx i 404 przy zapisie.
+- **Otwarte sprawy (→ `PROGRESS.md`):** brak nowych; zamknięte #12 i #30.
