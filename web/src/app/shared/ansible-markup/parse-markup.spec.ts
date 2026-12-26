@@ -4,6 +4,21 @@ const text = (value: string): MarkupToken => ({ type: 'text', text: value });
 const code = (value: string): MarkupToken => ({ type: 'code', text: value });
 
 describe('parseMarkup', () => {
+  it('does not need URL.parse (missing in Safari 17)', () => {
+    const parse = Object.getOwnPropertyDescriptor(URL, 'parse');
+    Reflect.deleteProperty(URL, 'parse');
+    try {
+      expect(parseMarkup('U(https://example.com/a)')).toEqual([
+        { type: 'link', text: 'https://example.com/a', href: 'https://example.com/a' },
+      ]);
+      expect(parseMarkup('U(no address)')).toEqual([{ type: 'text', text: 'U(no address)' }]);
+    } finally {
+      if (parse) {
+        Object.defineProperty(URL, 'parse', parse);
+      }
+    }
+  });
+
   it.each(['O', 'V', 'C', 'M', 'E', 'RV'])('%s() is code', (marker) => {
     expect(parseMarkup(`see ${marker}(some.value) here`)).toEqual([
       text('see '),

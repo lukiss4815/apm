@@ -95,11 +95,14 @@ function convertInt(text: string): Converted {
   if (!INTEGER.test(text)) {
     return { error: 'Enter a whole number.' };
   }
-  const value = Number(text);
-  // Never rounded: a larger integer would reach the API as another number.
-  return Number.isSafeInteger(value)
-    ? { value: value + 0 } // no -0
-    : { error: `The number must be between -${MAX_INT} and ${MAX_INT}.` };
+  return exactNumber(Number(text));
+}
+
+/** Never rounded: a larger integer would reach the API as another number. */
+function exactNumber(value: number): Converted {
+  return hasInexactInteger(value)
+    ? { error: `A whole number must be between -${MAX_INT} and ${MAX_INT}.` }
+    : { value: value + 0 }; // no -0
 }
 const MAX_INT = Number.MAX_SAFE_INTEGER;
 
@@ -109,7 +112,7 @@ function convertFloat(text: string): Converted {
   }
   const value = DECIMAL.test(text) ? Number(text) : NaN;
   return Number.isFinite(value)
-    ? { value: value + 0 }
+    ? exactNumber(value)
     : { error: 'Enter a decimal number, for example 1.5.' };
 }
 

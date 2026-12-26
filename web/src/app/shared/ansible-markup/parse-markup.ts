@@ -56,8 +56,13 @@ function formatToken(marker: string, content: string): MarkupToken | null {
 
 /** Absolute http/https addresses only: `javascript:`, `data:`, `//host` and relative ones are none. */
 function linkToken(text: string, address: string): MarkupToken | null {
-  const url = URL.parse(address.trim());
-  return url && (url.protocol === 'http:' || url.protocol === 'https:')
+  let url: URL;
+  try {
+    url = new URL(address.trim()); // not URL.parse: Safari has it only from 18
+  } catch {
+    return null;
+  }
+  return url.protocol === 'http:' || url.protocol === 'https:'
     ? { type: 'link', text: text.trim(), href: url.href }
     : null;
 }

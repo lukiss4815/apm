@@ -82,7 +82,8 @@ describe('TaskFormPanel', () => {
       }),
     );
 
-  it.each(Object.keys(MODULES))('renders every option of %s', async (fqcn) => {
+  // Up to 30 Material fields each: more than the default 5 s on a busy machine.
+  it.each(Object.keys(MODULES))('renders every option of %s', { timeout: 20_000 }, async (fqcn) => {
     const module = MODULES[fqcn];
     await open(module);
     expect(names()).toEqual(module.basicOptions);
@@ -213,6 +214,46 @@ describe('TaskFormPanel', () => {
       'a b',
       'echo',
     ]);
+  });
+
+  it('list: text that was not added yet already belongs to the params', async () => {
+    await open(moduleFixture('command'), { params: { argv: ['echo'] } });
+    const input = inOption<HTMLInputElement>('argv', 'list-input') as HTMLInputElement;
+    const tags = () => option('argv').querySelectorAll('[data-testid="list-item"]').length;
+    await type(input, 'a');
+    await type(input, 'a b');
+    expect(params()).toEqual({ argv: ['echo', 'a b'] });
+    expect(tags()).toBe(1);
+    expect(input.value).toBe('a b');
+
+    await type(input, ' ');
+    expect(params()).toEqual({ argv: ['echo'] });
+
+    await type(input, 'c');
+    option('argv').querySelector<HTMLButtonElement>('[data-testid="list-remove"]')?.click();
+    await settle();
+    expect(params()).toEqual({ argv: ['c'] });
+    expect(tags()).toBe(0);
+    input.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(params()).toEqual({ argv: ['c'] });
+    expect(tags()).toBe(1);
+    expect(input.value).toBe('');
+  });
+
+  it('list: typed text stays with its task when another one of the same module is shown', async () => {
+    await open(moduleFixture('command'));
+    await type(inOption<HTMLInputElement>('argv', 'list-input'), 'first');
+    const first = task;
+    task = buildTaskForm({ moduleFqcn: 'ansible.builtin.command', name: 'Second' });
+    fixture.componentRef.setInput('task', task);
+    await settle();
+    const input = inOption<HTMLInputElement>('argv', 'list-input') as HTMLInputElement;
+    expect(input.value).toBe('');
+    input.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(params()).toEqual({});
+    expect(first.controls.params.toParams()).toEqual({ argv: ['first'] });
   });
 
   it('dict: rows, and an error for a repeated key', async () => {

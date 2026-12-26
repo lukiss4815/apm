@@ -448,6 +448,21 @@ describe('EditorPage', () => {
       expect(page().isDirty()).toBe(false);
     });
 
+    it('typed list text is an unsaved change before Enter or blur', async () => {
+      await open('A', { tasks: [task(1, 'apt', { state: 'present' })] });
+      const input = document.querySelector<HTMLInputElement>(
+        '[data-option="name"] [data-testid="list-input"]',
+      ) as HTMLInputElement;
+      input.value = 'nginx';
+      input.dispatchEvent(new Event('input'));
+      await settle();
+      expect(page().isDirty()).toBe(true);
+      input.value = '';
+      input.dispatchEvent(new Event('input'));
+      await settle();
+      expect(page().isDirty()).toBe(false);
+    });
+
     it('turning gather_facts off disables the condition of the task and keeps it', async () => {
       const condition = { fact: 'os_family', operator: '==', value: 'Debian' } as const;
       await open('A', { tasks: [{ ...TASKS[1], position: 1, condition }] });

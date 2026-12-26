@@ -91,6 +91,8 @@ describe('conversion to params', () => {
     ['float', '1.5', 1.5],
     ['float', '-.5', -0.5],
     ['float', '1e3', 1000],
+    ['float', '9007199254740991', 9007199254740991],
+    ['float', '-0', 0],
     ['float', '1.', 1],
     ['list', ['a', 'a', ' b'], ['a', 'a', ' b']],
     ['dict', [{ key: 'a', value: '1' }], { a: '1' }],
@@ -135,6 +137,9 @@ describe('conversion to params', () => {
     ['float', 'abc'],
     ['float', '1,5'],
     ['float', '0x10'],
+    ['float', '9007199254740993'],
+    ['float', '-9007199254740992.0'],
+    ['float', '1e300'],
     ['float', '1e400'],
     ['float', 'Infinity'],
     ['float', 'NaN'],
@@ -288,6 +293,18 @@ describe('ParamsForm', () => {
     form.removeKept('uid');
     expect(form.blocksSave()).toBe(false);
     expect(form.toParams()).toEqual({ name: 'a' });
+  });
+
+  it('the same in a float option', () => {
+    const form = attached(
+      moduleFixture('user'),
+      JSON.parse('{"expires": 9007199254740993}') as TaskParams,
+    );
+    expect(form.spec('expires')?.kind).toBe('float');
+    expect(form.keptParams()).toEqual([
+      { name: 'expires', reason: 'misfit', text: '9007199254740992', inexact: true },
+    ]);
+    expect(form.blocksSave()).toBe(true);
   });
 
   it('has no control for unsupported options, but keeps their stored values', () => {
