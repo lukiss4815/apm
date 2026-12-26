@@ -98,8 +98,8 @@ pisze, że nie da się ich zapisać do ponownego logowania. Po ponad 5 s kliknij
 ## Wynik (wypełnij przed scaleniem)
 
 - **Sesje:** 1 sesja agenta (2026-12-26): plan (dwie poprawki autora), implementacja, `/code-review`, trzy poprawki.
-- **PR:** #
-- **Data scalenia:** 
+- **PR:** #53
+- **Data scalenia:** 2026-12-26
 - **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** bez nowych wierszy AD/D i bez nowych zależności.
   - Reguły, których dokumenty nie podawały, zatwierdzone w planie i dopisane do frontend.md §6:
     status 0 i 5xx przy zapisie = wynik nieznany (nigdy „nie zapisano”), a następny 409 `concurrency_conflict`
@@ -116,7 +116,11 @@ pisze, że nie da się ich zapisać do ponownego logowania. Po ponad 5 s kliknij
     3. Wyjście z edytora po cichu przerywało potwierdzone odrzucenie szkicu.
   - Znalezione w Chrome i poprawione z testem: po 401 przy zapisie następna edycja wysyłała jeszcze podgląd,
     który mógł znowu wywołać logowanie.
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** na backendzie, autor, 2026-12-26, wszystkie kroki PASS:
+  - podgląd; zapis i ponowne wczytanie; błędy przy `copy.content` i `get_url.url`;
+  - dialog konfliktu w dwóch kartach, oba wybory; odrzucenie szkicu w edytorze i jako `admin`;
+  - linki wejścia; wygasła sesja.
+  - Anulowanie żądań podglądu i prawdziwe 429 sprawdził agent w headless Chrome.
   - Agent: lint, 578 testów i build – PASS; 48 mutacji kodu, każda wykryta przez test; headless Chrome na
     backendzie 65/65: podgląd i anulowanie, `copy`, `get_url`, zapis ze zmianami w trakcie, dwie karty, zgubiona
     odpowiedź zapisu, nieudane i udane „Reload latest”, prawdziwe 429, treść > 1 MB, wygasła sesja, odrzucenie
