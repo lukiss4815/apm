@@ -1,0 +1,150 @@
+<div class="option" [attr.data-option]="spec().name" data-testid="option">
+  @if (kept(); as param) {
+    <app-kept-value [param]="param" (removed)="removed.emit($event)" />
+  } @else if (control(); as c) {
+    @switch (spec().kind) {
+      @case ('bool') {
+        @if (required()) {
+          <mat-slide-toggle [formControl]="c" [aria-describedby]="helpId()">{{
+            spec().name
+          }}</mat-slide-toggle>
+        } @else {
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>{{ spec().name }}</mat-label>
+            <mat-select
+              [formControl]="c"
+              canSelectNullableOptions
+              [aria-describedby]="helpId()"
+              data-testid="option-select"
+            >
+              <mat-option [value]="null">Not set</mat-option>
+              <mat-option [value]="true">yes</mat-option>
+              <mat-option [value]="false">no</mat-option>
+            </mat-select>
+          </mat-form-field>
+        }
+      }
+      @case ('choice') {
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>{{ spec().name }}</mat-label>
+          <mat-select
+            [formControl]="c"
+            [canSelectNullableOptions]="!required()"
+            [errorStateMatcher]="errorMatcher"
+            [aria-describedby]="helpId()"
+            data-testid="option-select"
+          >
+            @if (!required()) {
+              <mat-option [value]="null">Not set</mat-option>
+            }
+            @for (choice of choices(); track choice.value) {
+              <mat-option [value]="choice.value">{{ choice.label }}</mat-option>
+            }
+          </mat-select>
+          <mat-error>{{ error(c) }}</mat-error>
+        </mat-form-field>
+      }
+      @case ('list') {
+        <app-list-field
+          [control]="c"
+          [label]="spec().name"
+          [required]="required()"
+          [describedBy]="helpId()"
+        />
+        @if (c.touched && c.invalid) {
+          <p class="error" data-testid="option-error">{{ error(c) }}</p>
+        }
+      }
+      @case ('dict') {
+        <app-dict-field
+          [control]="c"
+          [label]="spec().name"
+          [required]="required()"
+          [describedBy]="helpId()"
+        />
+        @if (errorMatcher.isErrorState(c, null)) {
+          <p class="error" data-testid="option-error">{{ error(c) }}</p>
+        }
+      }
+      @default {
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>{{ spec().name }}</mat-label>
+          @if (spec().multiline) {
+            <textarea
+              matInput
+              rows="8"
+              class="mono"
+              spellcheck="false"
+              [formControl]="c"
+              [errorStateMatcher]="errorMatcher"
+              [aria-describedby]="helpId()"
+              data-testid="option-input"
+            ></textarea>
+          } @else {
+            <!-- Numbers too: type="number" would report letters as an empty value. -->
+            <input
+              matInput
+              autocomplete="off"
+              spellcheck="false"
+              [class.mono]="spec().option.type === 'path' || spec().option.type === 'raw'"
+              [attr.inputmode]="
+                spec().kind === 'int' ? 'numeric' : spec().kind === 'float' ? 'decimal' : null
+              "
+              [formControl]="c"
+              [errorStateMatcher]="errorMatcher"
+              [aria-describedby]="helpId()"
+              data-testid="option-input"
+            />
+          }
+          <mat-error data-testid="option-error">{{ error(c) }}</mat-error>
+        </mat-form-field>
+      }
+    }
+  } @else {
+    <p class="unsupported" data-testid="option-unsupported">
+      <code>{{ spec().name }}</code> – not supported in APM
+    </p>
+  }
+
+  <div class="help" [id]="helpId()">
+    @if (summary(); as text) {
+      <p><app-ansible-markup [text]="text" /></p>
+    }
+    @if (default(); as text) {
+      <p data-testid="option-default">
+        Default: <code>{{ text }}</code>
+      </p>
+    }
+    @if (modeHint()) {
+      <p data-testid="mode-hint">
+        Octal as text, e.g. 0644, or symbolic, e.g. u=rw,g=r,o=r – no quotes.
+      </p>
+    }
+    @if (spec().kind === 'list' && choices().length) {
+      <p>Allowed values: {{ choiceLabels() }}</p>
+    }
+    @for (hint of hints(); track $index) {
+      <p class="constraint" data-testid="option-constraint">{{ hint }}</p>
+    }
+  </div>
+  @if (details().length || describedChoices().length) {
+    <details class="help">
+      <summary>More about {{ spec().name }}</summary>
+      @for (paragraph of details(); track $index) {
+        <p><app-ansible-markup [text]="paragraph" /></p>
+      }
+      @if (describedChoices().length) {
+        <dl>
+          @for (choice of describedChoices(); track choice.value) {
+            <dt>
+              <code>{{ choice.label }}</code>
+            </dt>
+            <dd data-testid="choice-description">
+              <app-ansible-markup [text]="choice.description ?? ''" />
+            </dd>
+          }
+        </dl>
+      }
+    </details>
+  }
+</div>

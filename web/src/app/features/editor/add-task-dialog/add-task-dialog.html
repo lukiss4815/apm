@@ -33,7 +33,7 @@
             />
             <span>
               <code>{{ module.fqcn }}</code>
-              <span class="description">{{ module.shortDescription }}</span>
+              <app-ansible-markup class="description" [text]="module.shortDescription" />
             </span>
           </label>
         } @empty {
