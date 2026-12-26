@@ -19,9 +19,14 @@ export const routes: Routes = [
       },
       {
         // One top-level `versions` route (frontend.md §3): `:id` (read-only view) from
-        // features/playbooks; `:id/edit` (draft editor) is added from features/editor in F3.
+        // features/playbooks, `:id/edit` (draft editor) from features/editor.
         path: 'versions',
         children: [
+          {
+            path: ':id/edit',
+            loadChildren: () =>
+              import('./features/editor/editor.routes').then((m) => m.editorRoutes),
+          },
           {
             path: ':id',
             loadComponent: () =>

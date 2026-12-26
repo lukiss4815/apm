@@ -18,14 +18,16 @@ import { createPlaybook } from '../../../api/generated/fn/playbooks/create-playb
 import { HostGroup } from '../../../api/generated/models/host-group';
 import { Playbook } from '../../../api/generated/models/playbook';
 import {
+  TARGET_GROUPS_MAX,
+  TARGET_GROUPS_MIN,
+} from '../../../shared/form-validators/form-validators';
+import {
   applyServerErrors,
   DESCRIPTION_MAX_LENGTH,
   descriptionOrNull,
   descriptionValidators,
   NAME_MAX_LENGTH,
   nameValidators,
-  TARGET_GROUPS_MAX,
-  TARGET_GROUPS_MIN,
 } from '../playbook-form';
 
 /** "New playbook": name, description, target groups → `createPlaybook` (creates Draft v1). */

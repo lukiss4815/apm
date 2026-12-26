@@ -1,0 +1,96 @@
+@if (editor(); as e) {
+  <a [routerLink]="['/playbooks', e.version.playbookId]" class="back" data-testid="playbook-link"
+    >← {{ e.version.playbookName }}</a
+  >
+  <h1>
+    {{ e.version.playbookName }} – v{{ e.version.versionNumber }}
+    <app-status-chip [status]="e.version.status" />
+  </h1>
+
+  <div class="top-bar" [formGroup]="e.form">
+    <mat-form-field class="groups">
+      <mat-label>Target groups</mat-label>
+      <mat-select
+        formControlName="targetGroupIds"
+        multiple
+        [sortComparator]="keepOrder"
+        data-testid="target-groups"
+      >
+        @for (group of groupOptions(); track group.id) {
+          <mat-option [value]="group.id" [disabled]="group.disabled">{{ group.label }}</mat-option>
+        }
+      </mat-select>
+      @if (e.form.controls.targetGroupIds.hasError('required')) {
+        <mat-error>Select at least one target group.</mat-error>
+      } @else if (e.form.controls.targetGroupIds.hasError('maxlength')) {
+        <mat-error>Select at most {{ groupsMax }} target groups.</mat-error>
+      }
+    </mat-form-field>
+    <mat-slide-toggle formControlName="become" data-testid="become">become</mat-slide-toggle>
+    <mat-slide-toggle formControlName="gatherFacts" data-testid="gather-facts"
+      >gather_facts</mat-slide-toggle
+    >
+
+    <!-- Rendered from allowedActions; Save and Discard start working in F3c, the others in F4. -->
+    <div class="buttons">
+      @if (can('Edit')) {
+        <button mat-flat-button type="button" disabled data-testid="save">Save</button>
+      }
+      @if (can('Validate')) {
+        <button mat-stroked-button type="button" disabled data-testid="validate">Validate</button>
+      }
+      @if (can('Submit')) {
+        <button mat-stroked-button type="button" disabled data-testid="submit">Submit</button>
+      }
+      @if (can('Delete')) {
+        <button mat-stroked-button type="button" disabled data-testid="discard">Discard</button>
+      }
+    </div>
+  </div>
+  @if (groupsFailed()) {
+    <p class="muted" data-testid="groups-failed">
+      The host groups could not be loaded; only the groups of this draft are listed.
+      <button mat-button type="button" (click)="loadGroups()" data-testid="groups-retry">
+        Retry
+      </button>
+    </p>
+  }
+
+  <div class="columns">
+    <app-task-list
+      [tasks]="rows()"
+      [selectedKey]="selectedKey()"
+      (taskSelected)="selectedKey.set($event)"
+      (taskMoved)="move($event)"
+      (taskRemoved)="removeTask($event)"
+      (addRequested)="addTask()"
+    />
+
+    <section aria-label="Task" data-testid="task-panel">
+      <h2>Task</h2>
+      @for (task of selectedTasks(); track task.controls.key.value) {
+        <mat-form-field class="name">
+          <mat-label>Task name</mat-label>
+          <input matInput required [formControl]="task.controls.name" data-testid="task-name" />
+          <mat-error>{{ nameError(task.controls.name) }}</mat-error>
+        </mat-form-field>
+        <p>
+          Module: <code data-testid="task-module">{{ task.controls.moduleFqcn.value }}</code>
+        </p>
+        <p class="muted placeholder">The module options will be edited here.</p>
+      } @empty {
+        <p class="muted" data-testid="no-task-selected">Select or add a task.</p>
+      }
+    </section>
+
+    <section aria-label="YAML preview">
+      <h2>YAML preview</h2>
+      <p class="muted placeholder">The preview will be shown here.</p>
+    </section>
+  </div>
+} @else if (loadFailed()) {
+  <p class="muted" data-testid="load-failed">The version could not be loaded.</p>
+  <button mat-stroked-button type="button" (click)="retry()" data-testid="retry">Retry</button>
+} @else {
+  <p class="muted">Loading…</p>
+}

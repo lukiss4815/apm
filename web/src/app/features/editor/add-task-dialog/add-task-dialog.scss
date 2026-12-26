@@ -1,0 +1,40 @@
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modules {
+  height: 280px;
+  margin: 0;
+  padding: 4px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 4px;
+}
+
+.module {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.description {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.muted,
+.error {
+  margin: 0;
+}
+
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
