@@ -203,9 +203,9 @@ The local identity mapping and profile model are defined in `database.md`.
 |Storage|In memory / `sessionStorage` (library default); never `localStorage` for refresh tokens|Platform secure storage (Keychain / Keystore)|
 |Attaching tokens|Library interceptor, only for the API base URL: `secureRoutes: ['<apiBaseUrl>/']` **with a trailing slash** (the library matches by prefix, so `http://localhost:5080` would also match `http://localhost:50800`)|Single fetch wrapper that adds the header|
 |Renewal|Refresh token grant before expiry (`useRefreshToken: true`, silent renew)|Refresh token grant on 401 / before expiry|
-|401 from API|The library does **not** retry on 401 – the app does. The error interceptor, once per request and only for API URLs (never Keycloak URLs), calls `forceRefreshSession()` and retries the request once with the new token; if the refresh or the retried request fails with 401 → `authorize()` (login).|Refresh once and retry once; then login|
+|401 from API|The library does **not** retry on 401 – the app does. The error interceptor, once per request and only for API URLs (never Keycloak URLs), calls `forceRefreshSession()` and retries the request once with the new token; if the refresh or the retried request fails with 401 → `authorize()` (login). Only one login redirect at a time: further calls are ignored for 5 s; if the page is still open then (the user cancelled the redirect in the editor's unsaved-changes prompt, [frontend.md §6](frontend.md#6-draft-editor)), a later 401 starts the login again.|Refresh once and retry once; then login|
 |403 from API|Show "not allowed" – never retry with another token|Same|
-|Logout|RP-initiated logout (`end_session_endpoint` with `id_token_hint`)|Same + delete stored tokens|
+|Logout|RP-initiated logout (`end_session_endpoint` with `id_token_hint`). The library clears the local tokens as soon as it starts the redirect, so the shell leaves the current page first and calls `logoff()` only if the editor's unsaved-changes guard did not refuse ([frontend.md §6](frontend.md#6-draft-editor))|RP-initiated logout + delete stored tokens|
 
 Clients read roles only from `GET /api/v1/me` (for navigation, e.g. showing the Admin menu). What a user may do with a specific object always comes from `allowedActions` in API responses.
 
