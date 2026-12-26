@@ -31,12 +31,12 @@ flowchart LR
 | Service | Image / build | Responsibility | Host port | Depends on (healthy) |
 |---|---|---|---|---|
 | `postgres` | `postgres:18.7` | Databases `apm` and `keycloak` | `127.0.0.1:5432` | – |
-| `keycloak` | `quay.io/keycloak/keycloak:26.8.2` | Identity, realm `apm` imported on first start | `127.0.0.1:8080` | postgres |
+| `keycloak` | `quay.io/keycloak/keycloak:26.8.4` | Identity, realm `apm` imported on first start | `127.0.0.1:8080` | postgres |
 | `ansible-tooling` | build `backend/docker/tooling.Dockerfile` | Runs ansible-doc / syntax-check / ansible-lint | none | – |
 | `api` | build `backend/docker/api.Dockerfile` | APM backend; applies EF migrations on startup (Development only) | `127.0.0.1:5080` | postgres, keycloak (tooling is **not** a dependency, AD-15) |
 | `api-mock` (profile `mock`) | `stoplight/prism:5.15.10` (pinned, `--multiprocess=false`) | Mock API from the reference contract | `127.0.0.1:4010` | – |
 
-**Image versions are pinned to patch releases** – `postgres:18.7`, Keycloak `26.8.2`, Prism `5.15.10`, and in the Dockerfiles `mcr.microsoft.com/dotnet/sdk:10.0.405`, `mcr.microsoft.com/dotnet/aspnet:10.0.16` (= the 10.0.x framework packages of `Directory.Packages.props`) and `python:3.13.18-slim`. The SDK version is also in `backend/global.json` (`rollForward: latestFeature` – the minimum for local builds; CI and the images use exactly 10.0.405). The Testcontainers fixtures in `backend/tests` use the same `postgres:18.7` tag. Dependabot (`.github/dependabot.yml`) proposes updates weekly, one file per PR; pins that live in several files must change in the same PR – the postgres tag (compose + both fixtures), the SDK (`global.json` + both Dockerfiles), and the aspnet tag (= the `Microsoft.AspNetCore.*` / `Microsoft.Extensions.*` versions). The CI `config` job (`.github/scripts/check-pins.mjs`) fails until they agree, so such a Dependabot PR is completed by hand. Major upgrades are planned changes, not Dependabot updates: Dependabot ignores majors in every ecosystem, and the `python` base image and npm `typescript` get patch updates only.
+**Image versions are pinned to patch releases** – `postgres:18.7`, Keycloak `26.8.4`, Prism `5.15.10`, and in the Dockerfiles `mcr.microsoft.com/dotnet/sdk:10.0.405`, `mcr.microsoft.com/dotnet/aspnet:10.0.16` (= the 10.0.x framework packages of `Directory.Packages.props`) and `python:3.13.18-slim`. The SDK version is also in `backend/global.json` (`rollForward: latestFeature` – the minimum for local builds; CI and the images use exactly 10.0.405). The Testcontainers fixtures in `backend/tests` use the same `postgres:18.7` tag. Dependabot (`.github/dependabot.yml`) proposes updates weekly, one file per PR; pins that live in several files must change in the same PR – the postgres tag (compose + both fixtures), the SDK (`global.json` + both Dockerfiles), and the aspnet tag (= the `Microsoft.AspNetCore.*` / `Microsoft.Extensions.*` versions). The CI `config` job (`.github/scripts/check-pins.mjs`) fails until they agree, so such a Dependabot PR is completed by hand. Major upgrades are planned changes, not Dependabot updates: Dependabot ignores majors in every ecosystem, and the `python` base image and npm `typescript` get patch updates only.
 
 The Angular app runs on the host with `ng serve` (fast reload). Ports are bound to `127.0.0.1` so nothing is exposed to the local network. Android emulators reach host ports through `adb reverse tcp:8080 tcp:8080` and `adb reverse tcp:5080 tcp:5080` (see [mobile.md](mobile.md)).
 
@@ -105,7 +105,7 @@ services:
     networks: [backend]
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.4
     command: ["start-dev", "--import-realm"]
     environment:
       KC_DB: postgres
