@@ -33,7 +33,9 @@ frontend.md §6 assigns to F3b. Work on the current branch feat/f3b-editor-forms
 Build the form from GET /modules/{fqcn} (cached per FQCN, SKIP_NOT_FOUND_PAGE) following the mapping table exactly:
 bool tri-state, choices as select in the order of `choices` (choiceDescriptions only looked up as hints,
 never iterated – open item #14), str/path/raw text (multi-line for copy.content, blockinfile.block,
-debug.msg), int/float as a text input with inputmode and own parsing (not <input type="number">),
+debug.msg), int/float as a text input with inputmode and own parsing (not <input type="number">;
+an int outside Number.isSafeInteger is unconvertible, never rounded – stricter than the backend's
+64-bit rule on purpose),
 list as chips, dict as key/value rows, unsupported types shown as "not supported in APM".
 basicOptions first, the rest under "Advanced options" alphabetically; default shown as hint, never
 pre-filled; unset controls omitted from params; constraints as hints; mode hint without quotes.
@@ -52,7 +54,8 @@ literally and is not a variable.
 Tests (frontend.md §8): form builds for all 21 modules from saved fixtures of GET /modules/{fqcn}
 (record them from the running backend into a test fixtures folder), choice order of
 ansible.builtin.file state, params serializer ("abc" in an int option → error on the field and Save
-blocked; empty → option omitted without an error; condition kept while disabled; unknown stored option
+blocked; 9007199254740993 in an int option → error on the field and Save blocked, not rounded;
+empty → option omitted without an error; condition kept while disabled; unknown stored option
 kept), markup renderer incl. HTML shown as text, E()/RV(), TMP(S) as text and dropped javascript: links.
 Bundle (frontend.md §2): report the initial size before and after.
 The mock returns the copy definition for every module: verify the forms against the backend.
@@ -77,7 +80,7 @@ Wspólna lista: [WORKFLOW §4](../WORKFLOW.md#4-lista-po-każdym-etapie). Dodatk
 - [ ] Formularz renderuje się dla wszystkich 21 modułów (test na fixtures).
 - [ ] Wartości domyślne jako podpowiedź, nie wstępnie wypełnione; puste pola nie są wysyłane.
 - [ ] `file.state`: opcje w kolejności `absent, directory, file, hard, link, touch` – zamykam #14 w `PROGRESS.md`.
-- [ ] `abc` w polu liczbowym → błąd przy polu, Save zablokowany; puste pole liczbowe → bez błędu, opcja pominięta.
+- [ ] `abc` w polu liczbowym → błąd przy polu, Save zablokowany; `9007199254740993` w polu `int` → błąd przy polu, bez zaokrąglenia; puste pole liczbowe → bez błędu, opcja pominięta.
 - [ ] Opisy opcji: znaczniki renderowane (też `E()`, `RV()`), HTML escapowany, linki `javascript:` usunięte, nieznane znaczniki jako tekst.
 - [ ] Edytor warunku wyłączony, gdy `gather_facts` wyłączone; warunek zostaje, „Clear condition” działa.
 - [ ] Podpowiedź `mode` bez cudzysłowów.

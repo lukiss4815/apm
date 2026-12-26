@@ -87,12 +87,48 @@ Wspólna lista: [WORKFLOW §4](../WORKFLOW.md#4-lista-po-każdym-etapie). Dodatk
 
 Funkcje `Get-ApmToken`, `Show-Jwt`, `Invoke-Apm`: [WORKFLOW §7](../WORKFLOW.md#7-weryfikacja-ręczna-powershell).
 
-Utwórz szkic (`Invoke-Apm author /api/v1/playbooks POST …`), otwórz `/versions/<id>/edit`,
-dodaj 3 zadania, przeciągnij, użyj przycisków góra/dół (Tab + Enter), spróbuj wyjść – dialog.
-Dodaj do szkicu grupę `monitoring`, zapisz przez API (`Invoke-Apm author /api/v1/versions/<id> PUT …`),
-zarchiwizuj ją jako `admin` (`DELETE /api/v1/host-groups/<id>`) – w edytorze widoczna jako archived,
-nie da się jej dodać po usunięciu. Zaloguj się jako `admin` i otwórz `/versions/<id>/edit` szkicu
-autora – przekierowanie na `/versions/<id>`.
+Archiwizacji grupy hostów nie da się cofnąć przez API – **nie archiwizuj grup z seedu** (`web`,
+`database`, `monitoring`). Do sprawdzenia grupy zarchiwizowanej utwórz grupę tymczasową
+(nazwa wg wzorca `^[a-z][a-z0-9_]{0,62}$`, np. `tmp_archived_<HHmmss>`):
+
+```powershell
+# 1. Szkic v1 z grupą web (autor: author)
+$web = (Invoke-Apm author /api/v1/host-groups | Where-Object name -eq 'web').id
+$pb = Invoke-Apm author /api/v1/playbooks POST @{
+  name           = "F3a check $(Get-Date -Format HHmmss)"
+  description    = $null
+  targetGroupIds = @($web)
+}                                                   # HTTP 201
+$draftId = $pb.draftVersionId
+
+# 2. Grupa tymczasowa (admin)
+$tmp = Invoke-Apm admin /api/v1/host-groups POST @{
+  name        = "tmp_archived_$(Get-Date -Format HHmmss)"
+  description = 'F3a manual check (temporary)'
+}                                                   # HTTP 201
+
+# 3. Dodanie grupy do szkicu: pełny zapis (PUT zastępuje grupy i zadania) z aktualnym rowVersion
+$v = Invoke-Apm author "/api/v1/versions/$draftId"   # HTTP 200
+$body = @{
+  targetGroupIds = @($v.targetGroups | ForEach-Object { $_.id }) + $tmp.id
+  become         = $v.become
+  gatherFacts    = $v.gatherFacts
+  tasks          = @($v.tasks | Where-Object { $_ })  # bez zadań → [] (nie [null])
+  rowVersion     = $v.rowVersion
+}
+$v = Invoke-Apm author "/api/v1/versions/$draftId" PUT $body   # HTTP 200
+$v.targetGroups | Format-Table id, name                       # web, potem tmp_archived_…
+
+# 4. Archiwizacja grupy tymczasowej (admin) – szkic zachowuje ją
+Invoke-Apm admin "/api/v1/host-groups/$($tmp.id)" DELETE      # HTTP 204
+
+"http://localhost:4200/versions/$draftId/edit"
+```
+
+Otwórz ten adres jako `author`: dodaj 3 zadania, przeciągnij, użyj przycisków góra/dół (Tab + Enter),
+spróbuj wyjść – dialog. Grupa `tmp_archived_…` jest widoczna i oznaczona jako archived, po jej
+usunięciu z wyboru nie da się jej dodać ponownie; kolejność `web`, `tmp_archived_…` zachowana.
+Zaloguj się jako `admin` i otwórz ten sam adres – przekierowanie na `/versions/<id>`.
 
 ## Wynik (wypełnij przed scaleniem)
 
