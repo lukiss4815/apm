@@ -11,33 +11,49 @@ Kryteria akceptacji: `agent-docs/implementation-stages.md` → etap **F3**.
 ## Co robi
 
 Podgląd YAML na żywo, zapis z `rowVersion`, błędy serwera przy właściwych polach, dialog
-konfliktu, odrzucenie szkicu.
+konfliktu, odrzucenie szkicu, linki wejścia do edytora.
 
 ## Przed
 
 Wspólna lista: [WORKFLOW §3](../WORKFLOW.md#3-lista-przed-każdym-etapem). Dodatkowo:
 
-- [ ] Backend z B3 działa.
+- [ ] Backend z B3 i B4 działa (limit 429 podglądu jest z B4).
 
 ## Prompt (nowa sesja, tryb planowania)
 
 ```text
-Implement part F3c of stage F3 (Draft editor) of APM: preview, save, error mapping, conflict dialog.
+Implement part F3c of stage F3 (Draft editor) of APM: preview, save, error mapping, conflict dialog,
+discard and the entry links.
 
-Read first: AGENTS.md, frontend.md §6 and §7, api.md §3, §4 and §6.
+Read first: AGENTS.md, frontend.md §2, §5, §6, §7 and §8, api.md §3, §4, §5, §6 and §9.
 
-Scope: only ./web, inside the existing editor (F3a and F3b are merged).
+Scope: only ./web, inside the existing editor (F3a and F3b are merged), and only the parts that
+frontend.md §6 assigns to F3c.
 Work on the current branch feat/f3c-editor-save (check with `git branch --show-current`; stop if it differs).
-- Live preview: on every change, 300 ms debounce, switchMap to previewVersionYaml, show YAML in the
-  shared viewer with a copy button, show returned `errors` inline. Handle 429 on preview quietly
-  (keep the last preview, retry after Retry-After).
-- Save: send the full state with rowVersion via updateDraft. Map 400 error keys to controls
-  (tasks[i].params.x → task i, control x; tasks[i].condition; targetGroupIds; tasks) and show a summary.
-- 409 concurrency_conflict → dialog: reload latest (local changes lost) or keep editing.
-- Discard via deleteDraft when allowed.
-Tests: error-key mapper (frontend.md §8). Verify against the B3 backend: a save with a wrong param
-shows the error on that field; two browser tabs produce the conflict dialog. Lint, test, build pass.
-Report PASS/FAIL. Stop on contradictions.
+- Interceptor: add the HttpContextToken SKIP_ERROR_NOTIFICATION (no snackbar for any status, the
+  401 refresh-and-retry stays) and the 413 and status 0 messages of frontend.md §7.
+- Live preview: on every change, 300 ms debounce, switchMap to previewVersionYaml with
+  SKIP_ERROR_NOTIFICATION and SKIP_NOT_FOUND_PAGE; show YAML in the shared viewer with a copy button and
+  the returned `errors` inline; on any error "Preview unavailable" in the panel, keep the last YAML;
+  429: retry once after Retry-After, a newer change cancels the retry.
+- Save: send the full state with rowVersion via updateDraft; allowed while client validators fail
+  except unconvertible values (F3b). Keep the sent snapshot with the client keys: map 400 error keys,
+  new task ids and the new rowVersion through it (not through the current index) – keys per
+  frontend.md §6 – and show a summary. After success the sent snapshot is the new snapshot (not the
+  response); do not rebuild the form.
+- 409 concurrency_conflict, 403 and any other 409 on save → one dialog: reload latest (local changes
+  lost) or keep editing; never reload automatically. 413 / status 0 on save: the summary adds that a
+  very large draft (over 1 MB) can cause this; local state kept (open item #12).
+- Discard via deleteDraft when Delete is allowed (confirm, then /playbooks/:playbookId, no leave dialog).
+- Entry links: Create draft and "Open draft" on /playbooks/:id open /versions/:id/edit; on /versions/:id
+  add "Edit draft" (Edit) and "Discard draft" (Delete, with confirmation).
+The mock returns a placeholder for updateDraft and a fixed preview: verify save and preview against the
+backend only.
+Tests (frontend.md §8): error-key mapper incl. mapping through the sent snapshot, interceptor token
+and 413/0 texts, preview error handling. Verify against the backend: copy with both content and src
+shows the error on content; get_url url https://u:p@example.com shows the error on url; two browser
+tabs produce the conflict dialog. Bundle (frontend.md §2): report the initial size before and after;
+at ≥ 680 kB stop and report (open item #30). Lint, test, build pass. Report PASS/FAIL. Stop on contradictions.
 
 If documentation is contradictory, stop and describe the problem. Finish with the AGENTS.md §4.8 report.
 ```
@@ -53,9 +69,13 @@ Brak dodatkowych follow-upów dla tego etapu.
 Wspólna lista: [WORKFLOW §4](../WORKFLOW.md#4-lista-po-każdym-etapie). Dodatkowo:
 
 - [ ] Podgląd odświeża się ~300 ms po wpisaniu; starsze żądania anulowane (DevTools → *canceled*).
-- [ ] Zły parametr → błąd przy tym konkretnym polu po zapisie.
-- [ ] Dwie karty edytujące ten sam szkic → dialog konfliktu przy drugim zapisie.
-- [ ] Odrzucenie szkicu działa tylko, gdy `Delete` jest w `allowedActions`.
+- [ ] Błąd podglądu (np. 429) bez snackbara: „Preview unavailable”, ostatni YAML zostaje.
+- [ ] Błąd serwera przy konkretnym polu po zapisie (`copy` z `content` i `src` → `content`; `get_url.url` z danymi logowania → `url`).
+- [ ] Dwie karty edytujące ten sam szkic → dialog konfliktu przy drugim zapisie; bez automatycznego przeładowania.
+- [ ] Odrzucenie szkicu działa tylko, gdy `Delete` jest w `allowedActions` – w edytorze i na `/versions/<id>`.
+- [ ] Create draft / Open draft / Edit draft prowadzą do `/versions/<id>/edit`.
+- [ ] 413 / brak połączenia: komunikat, stan lokalny zostaje – zamykam #12 w `PROGRESS.md`.
+- [ ] Rozmiar initial po F3c w raporcie i w #30 (`PROGRESS.md`); < 680 kB → zamykam #30, inaczej wiersz AD przed F4.
 - [ ] Spełnione całe kryterium F3 z `implementation-stages.md` §4.
 
 ## Weryfikacja ręczna (Ty)
@@ -63,8 +83,11 @@ Wspólna lista: [WORKFLOW §4](../WORKFLOW.md#4-lista-po-każdym-etapie). Dodatk
 Funkcje `Get-ApmToken`, `Show-Jwt`, `Invoke-Apm`: [WORKFLOW §7](../WORKFLOW.md#7-weryfikacja-ręczna-powershell).
 
 Dwie karty z tym samym `/versions/<id>/edit`: zapisz w pierwszej, potem w drugiej → dialog.
-Wpisz w `file.mode` coś niepoprawnego (albo usuń wymagany parametr) → zapisz → błąd przy polu.
-DevTools → *Network*: szybkie pisanie daje anulowane żądania `preview`.
+Zadanie `copy` z ustawionymi `content` **i** `src` → zapisz → błąd przy `content`. Zadanie `get_url`
+z `url` `https://u:p@example.com` → zapisz → błąd przy `url`.
+DevTools → *Network*: szybkie pisanie daje anulowane żądania `preview`; przy limicie (120/min) brak
+snackbara, podgląd wraca po `Retry-After`.
+Jako `admin` (nie autor) otwórz `/versions/<id>` szkicu w wersji > 1: „Discard draft” jest, „Edit draft” nie ma.
 
 ## Wynik (wypełnij przed scaleniem)
 
