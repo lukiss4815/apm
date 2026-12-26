@@ -14,6 +14,7 @@
             <mat-select
               [formControl]="c"
               canSelectNullableOptions
+              [errorStateMatcher]="errorMatcher"
               [aria-describedby]="helpId()"
               data-testid="option-select"
             >
@@ -51,7 +52,7 @@
           [required]="required()"
           [describedBy]="helpId()"
         />
-        @if (c.touched && c.invalid) {
+        @if (showsError(c)) {
           <p class="error" data-testid="option-error">{{ error(c) }}</p>
         }
       }
@@ -62,7 +63,7 @@
           [required]="required()"
           [describedBy]="helpId()"
         />
-        @if (errorMatcher.isErrorState(c, null)) {
+        @if (showsError(c)) {
           <p class="error" data-testid="option-error">{{ error(c) }}</p>
         }
       }
@@ -107,6 +108,14 @@
   }
 
   <div class="help" [id]="helpId()">
+    @if (control(); as c) {
+      <!-- An error of the client about the same field comes first. -->
+      @if (!kept() && !showsError(c)) {
+        @for (problem of problems(); track $index) {
+          <p class="problem" data-testid="server-error">{{ problem }}</p>
+        }
+      }
+    }
     @if (summary(); as text) {
       <p><app-ansible-markup [text]="text" /></p>
     }

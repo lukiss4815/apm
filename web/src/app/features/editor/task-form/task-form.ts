@@ -11,6 +11,7 @@ import { ModuleDefinitions } from '../module-definitions';
 import { OptionField } from '../option-field/option-field';
 import { constraintHints } from '../option-hints';
 import { FieldSpec } from '../params-form';
+import { Problem } from '../server-errors';
 
 const COMMAND_MODULES = ['ansible.builtin.command', 'ansible.builtin.shell'];
 
@@ -40,6 +41,8 @@ export class TaskFormPanel {
 
   readonly task = input.required<TaskForm>();
   readonly gatherFacts = input.required<boolean>();
+  /** Messages of the server about this task. */
+  readonly problems = input<Problem[]>([]);
 
   protected readonly loadFailed = signal(false);
   protected readonly advancedOpen = signal(false);
@@ -86,6 +89,35 @@ export class TaskFormPanel {
       : 'Choose a fact, or clear the condition.';
   });
 
+  private readonly paramProblems = computed(() =>
+    this.problems().filter((problem) => problem.place === 'param'),
+  );
+  private readonly messages = computed(() => {
+    const messages = new Map<string, string[]>();
+    for (const { option, message } of this.paramProblems()) {
+      messages.set(option ?? '', [...(messages.get(option ?? '') ?? []), message]);
+    }
+    return messages;
+  });
+  /** Problems of options without a control here: kept values, and all until the form is built. */
+  protected readonly otherProblems = computed(() => {
+    this.revision();
+    const controls = this.params().controls.fields.controls;
+    return this.paramProblems().filter(
+      ({ option }) => !option || !Object.hasOwn(controls, option) || this.kept().has(option),
+    );
+  });
+  protected readonly conditionProblems = computed(() =>
+    this.problems().filter((problem) => problem.place === 'condition'),
+  );
+  /** Names of the advanced options with a problem, as one comparable value. */
+  private readonly advancedProblems = computed(() =>
+    this.advanced()
+      .map((spec) => spec.name)
+      .filter((name) => this.messages().has(name))
+      .join(),
+  );
+
   private request: Subscription | null = null;
 
   constructor() {
@@ -97,6 +129,12 @@ export class TaskFormPanel {
         changes.unsubscribe();
         this.request?.unsubscribe();
       });
+    });
+    // A new problem must not stay hidden in the closed section.
+    effect(() => {
+      if (this.advancedProblems()) {
+        this.advancedOpen.set(true);
+      }
     });
     // A disabled group keeps its values; the serializer reads them with getRawValue().
     effect(() => {
@@ -117,7 +155,7 @@ export class TaskFormPanel {
       next: (definition) => {
         params.attach(definition);
         this.revision.update((n) => n + 1);
-        this.advancedOpen.set(this.advancedSet() > 0);
+        this.advancedOpen.set(this.advancedSet() > 0 || this.advancedProblems() !== '');
       },
       error: () => this.loadFailed.set(true),
     });
@@ -133,6 +171,10 @@ export class TaskFormPanel {
 
   protected hintsOf(spec: FieldSpec): string[] {
     return this.hints().get(spec.name) ?? [];
+  }
+
+  protected problemsOf(spec: FieldSpec): string[] {
+    return this.messages().get(spec.name) ?? [];
   }
 
   protected helpId(name: string): string {

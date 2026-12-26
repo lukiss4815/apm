@@ -85,7 +85,9 @@
     @if (p.draftVersionId) {
       <dt>Current draft</dt>
       <dd>
-        <a [routerLink]="['/versions', p.draftVersionId]" data-testid="draft-link">Open draft</a>
+        <a [routerLink]="['/versions', p.draftVersionId, 'edit']" data-testid="draft-link"
+          >Open draft</a
+        >
       </dd>
     }
     <dt>Created</dt>

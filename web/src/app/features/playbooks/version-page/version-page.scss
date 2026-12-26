@@ -10,6 +10,12 @@
   flex-wrap: wrap;
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .facts,
 .params {
   display: grid;

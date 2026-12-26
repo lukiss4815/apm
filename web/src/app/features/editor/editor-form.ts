@@ -114,7 +114,7 @@ export function moveTask(tasks: FormArray<TaskForm>, from: number, to: number): 
 }
 
 /** `getRawValue()`: a disabled control must not disappear from the body (frontend.md §6). */
-export function serializeEditor(form: EditorForm): EditorState {
+export function serializeEditor(form: EditorForm, exactOnly = false): EditorState {
   const value = form.getRawValue();
   return {
     targetGroupIds: value.targetGroupIds,
@@ -125,7 +125,7 @@ export function serializeEditor(form: EditorForm): EditorState {
       position: index + 1,
       name: task.name,
       moduleFqcn: task.moduleFqcn,
-      params: form.controls.tasks.at(index).controls.params.toParams(),
+      params: form.controls.tasks.at(index).controls.params.toParams(exactOnly),
       condition: toCondition(form.controls.tasks.at(index).controls.condition),
       become: task.become,
       changedWhen: task.changedWhen,
@@ -139,6 +139,52 @@ export function serializeEditor(form: EditorForm): EditorState {
  */
 export function snapshotOf(form: EditorForm): string {
   return canonicalJson(serializeEditor(form));
+}
+
+/**
+ * A request body together with the client keys of its tasks. Answers (error keys, new ids) are
+ * mapped through it, because the form can change while the request runs (frontend.md §6).
+ */
+export interface SentState {
+  body: EditorState;
+  /** Client key of `body.tasks[i]`. */
+  keys: string[];
+  /** Comparable form of `body`, see `snapshotOf`. */
+  json: string;
+  /** Increases with every capture: tells which of two states is newer. */
+  order: number;
+}
+
+let lastOrder = 0;
+
+export function captureState(form: EditorForm, exactOnly = false): SentState {
+  const body = serializeEditor(form, exactOnly);
+  return {
+    body,
+    keys: form.controls.tasks.controls.map((task) => task.controls.key.value),
+    json: canonicalJson(body),
+    order: ++lastOrder,
+  };
+}
+
+/**
+ * Applies the ids of a successful save: sent index → client key → task, if it still exists. Returns
+ * the new snapshot: the sent state (not the response, which the server normalizes) with these ids,
+ * otherwise a draft with a new task would stay dirty.
+ */
+export function applySaved(form: EditorForm, sent: SentState, saved: PlaybookTask[]): string {
+  const ids = new Map(saved.map((task) => [task.position, task.id]));
+  const tasks = sent.body.tasks.map((task, index) => {
+    const id = ids.get(task.position) ?? task.id;
+    const current = form.controls.tasks.controls.find(
+      (t) => t.controls.key.value === sent.keys[index],
+    );
+    if (id !== undefined) {
+      current?.controls.id.setValue(id, { emitEvent: false });
+    }
+    return id === undefined ? task : { ...task, id };
+  });
+  return canonicalJson({ ...sent.body, tasks });
 }
 
 /**

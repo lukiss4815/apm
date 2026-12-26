@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { ApiConfiguration } from '../../../api/generated/api-configuration';
 import { PlaybookVersion } from '../../../api/generated/models/playbook-version';
 import { VersionAction } from '../../../api/generated/models/version-action';
@@ -164,6 +165,79 @@ describe('VersionPage', () => {
     backend.expectOne(VERSION_URL).flush(version('Approved'));
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('v2');
+  });
+
+  describe('draft actions', () => {
+    const byId = <T extends HTMLElement>(id: string) =>
+      document.querySelector<T>(`[data-testid="${id}"]`);
+    const discard = async () => {
+      byId('discard-draft')?.click();
+      await fixture.whenStable();
+      expect(document.querySelector('mat-dialog-container')?.textContent).toContain(
+        'Discard the draft v2 of "Install nginx"?',
+      );
+    };
+    const confirmed = async () => {
+      await discard();
+      byId('confirm-dialog-confirm')?.click();
+      await fixture.whenStable();
+      return backend.expectOne((r) => r.method === 'DELETE' && r.url === VERSION_URL);
+    };
+    beforeEach(() => {
+      TestBed.configureTestingModule({
+        providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }],
+      });
+    });
+
+    it.each<[VersionAction[], boolean, boolean]>([
+      [['Edit', 'Delete'], true, true],
+      [['Edit'], true, false], // version 1
+      [['Delete'], false, true], // Admin who is not the author
+      [[], false, false],
+    ])('%j: Edit draft %s, Discard draft %s', async (actions, edit, remove) => {
+      await render('Draft', actions);
+      expect(byId('edit-draft') !== null).toBe(edit);
+      expect(byId('discard-draft') !== null).toBe(remove);
+      if (edit) {
+        expect(byId('edit-draft')?.getAttribute('href')).toBe(`/versions/${ID}/edit`);
+      }
+    });
+
+    it('Discard: nothing without a confirmation', async () => {
+      await render('Draft', ['Delete']);
+      await discard();
+      byId('confirm-dialog-cancel')?.click();
+      await fixture.whenStable();
+      backend.expectNone(VERSION_URL);
+    });
+
+    it.each([204, 404])('Discard %i: opens the playbook', async (status) => {
+      await render('Draft', ['Delete']);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const request = await confirmed();
+      expect(request.request.context.get(SKIP_NOT_FOUND_PAGE)).toBe(true);
+      request.flush(null, { status, statusText: 'x' });
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(['/playbooks', 'b1'], { replaceUrl: true });
+    });
+
+    it.each([403, 409])('Discard %i: reloads the version', async (status) => {
+      await render('Draft', ['Delete']);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      (await confirmed()).flush('{}', { status, statusText: 'x' });
+      backend.expectOne(VERSION_URL).flush(version('InReview', []));
+      await fixture.whenStable();
+      expect(byId('discard-draft')).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('Discard: does not navigate after the user has left the page', async () => {
+      await render('Draft', ['Delete']);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const request = await confirmed();
+      fixture.destroy();
+      request.flush(null, { status: 204, statusText: 'x' });
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   it('Draft: Download fetches again (the auto-loaded copy may be stale)', async () => {

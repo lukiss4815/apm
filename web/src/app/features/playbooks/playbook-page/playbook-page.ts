@@ -191,8 +191,7 @@ export class PlaybookPage {
     createDraft(this.http, this.config.rootUrl, { playbookId: playbook.id })
       .pipe(finalize(() => this.busy.set(false)))
       .subscribe({
-        // Until F3 the new Draft opens in the read-only version view (F3: /versions/:id/edit).
-        next: (r) => void this.router.navigate(['/versions', r.body.id]),
+        next: (r) => void this.router.navigate(['/versions', r.body.id, 'edit']),
         error: () => this.load(playbook.id),
       });
   }

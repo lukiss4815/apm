@@ -4,6 +4,11 @@
     Values are used literally: <code ngNonBindable>{{ }}</code> is shown as text and is not a
     variable.
   </p>
+  @for (problem of otherProblems(); track $index) {
+    <p class="error" data-testid="task-problem">
+      <code>{{ problem.option }}</code>: {{ problem.message }}
+    </p>
+  }
   @if (definition(); as d) {
     @if (!d.isEnabled) {
       <p class="warning" role="status" data-testid="module-disabled">
@@ -19,6 +24,7 @@
         [control]="controlOf(spec)"
         [kept]="keptOf(spec)"
         [hints]="hintsOf(spec)"
+        [problems]="problemsOf(spec)"
         [helpId]="helpId(spec.name)"
         (removed)="removeKept($event)"
       />
@@ -41,6 +47,7 @@
               [control]="controlOf(spec)"
               [kept]="keptOf(spec)"
               [hints]="hintsOf(spec)"
+              [problems]="problemsOf(spec)"
               [helpId]="helpId(spec.name)"
               (removed)="removeKept($event)"
             />
@@ -93,6 +100,10 @@
   </div>
   @if (conditionProblem(); as problem) {
     <p class="error" data-testid="condition-problem">{{ problem }}</p>
+  } @else {
+    @for (problem of conditionProblems(); track $index) {
+      <p class="error" data-testid="condition-server-error">{{ problem.message }}</p>
+    }
   }
   <button mat-button type="button" (click)="clearCondition()" data-testid="condition-clear">
     Clear condition

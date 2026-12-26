@@ -39,6 +39,11 @@
           >{{ i + 1 }}. {{ task.name || 'Unnamed task' }}</span
         >
         <code>{{ task.moduleFqcn }}</code>
+        @if (task.problems) {
+          <span class="problems" data-testid="task-row-problems"
+            >{{ task.problems }} {{ task.problems === 1 ? 'problem' : 'problems' }}</span
+          >
+        }
       </button>
       <span class="actions">
         <button

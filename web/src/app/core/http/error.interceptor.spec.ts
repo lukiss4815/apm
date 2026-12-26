@@ -15,7 +15,11 @@ import { Observable, of, Subject } from 'rxjs';
 import { ApiConfiguration } from '../../api/generated/api-configuration';
 import { AuthService } from '../auth/auth.service';
 import { OidcAuthService } from '../auth/oidc-auth.service';
-import { errorInterceptor, SKIP_NOT_FOUND_PAGE } from './error.interceptor';
+import {
+  errorInterceptor,
+  SKIP_ERROR_NOTIFICATION,
+  SKIP_NOT_FOUND_PAGE,
+} from './error.interceptor';
 import { NotificationService } from './notification.service';
 
 const API = 'http://localhost:5080';
@@ -355,9 +359,103 @@ describe('errorInterceptor', () => {
 
   it('other errors without a ProblemDetails body show a generic message', () => {
     get(ME);
-    backend.expectOne(ME).error(new ProgressEvent('error'), { status: 0, statusText: '' });
+    backend.expectOne(ME).flush(null, { status: 502, statusText: 'Bad Gateway' });
 
     expect(notify).toHaveBeenCalledWith('Something went wrong. Please try again.');
+  });
+
+  it('status 0 (no response) says that the connection failed', () => {
+    const result = get(ME);
+    backend.expectOne(ME).error(new ProgressEvent('error'), { status: 0, statusText: '' });
+
+    expect(notify).toHaveBeenCalledExactlyOnceWith('Connection failed. Please try again.');
+    expect((result.error as { status: number }).status).toBe(0);
+  });
+
+  it('413 names the limit', () => {
+    get(ME);
+    backend
+      .expectOne(ME)
+      .flush(problem(413, 'payload_too_large'), { status: 413, statusText: 'Too Large' });
+
+    expect(notify).toHaveBeenCalledExactlyOnceWith('The request is too large (limit 1 MB).');
+  });
+
+  describe('text error body (responseType text, e.g. the generated deleteDraft)', () => {
+    function deleteText(body: string, status: number) {
+      const result = { error: undefined as unknown };
+      http
+        .delete(ME, { responseType: 'text' })
+        .subscribe({ error: (e: unknown) => (result.error = e) });
+      backend.expectOne(ME).flush(body, { status, statusText: 'x' });
+      return result.error as HttpErrorResponse;
+    }
+
+    it('shows the detail and passes the parsed body on', () => {
+      const body = { ...problem(409, 'playbook_archived'), detail: 'The playbook is archived.' };
+      const error = deleteText(JSON.stringify(body), 409);
+
+      expect(notify).toHaveBeenCalledExactlyOnceWith('The playbook is archived.');
+      expect(error.error).toEqual(body);
+      expect(error.status).toBe(409);
+    });
+
+    it('keeps a body that is not JSON', () => {
+      expect(deleteText('<html>', 502).error).toBe('<html>');
+      expect(notify).toHaveBeenCalledWith('Something went wrong. Please try again.');
+    });
+  });
+
+  describe('SKIP_ERROR_NOTIFICATION', () => {
+    function getSilently() {
+      const result = { value: undefined as unknown, error: undefined as unknown };
+      http
+        .get(ME, { context: new HttpContext().set(SKIP_ERROR_NOTIFICATION, true) })
+        .subscribe({ next: (v) => (result.value = v), error: (e) => (result.error = e) });
+      return result;
+    }
+
+    it.each([0, 400, 403, 409, 413, 429, 500, 503])('no message for %i, rethrown', (status) => {
+      const result = getSilently();
+      const request = backend.expectOne(ME);
+      if (status === 0) {
+        request.error(new ProgressEvent('error'), { status: 0, statusText: '' });
+      } else {
+        request.flush(problem(status, 'internal_error'), { status, statusText: 'x' });
+      }
+
+      expect(notify).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect((result.error as { status: number }).status).toBe(status);
+    });
+
+    it('keeps the 401 refresh and retry', () => {
+      const result = getSilently();
+      fail401();
+      backend.expectOne(ME).flush({ id: '1' });
+
+      expect(auth.forceRefresh).toHaveBeenCalledTimes(1);
+      expect(result.value).toEqual({ id: '1' });
+    });
+
+    it('keeps the login after a failed refresh', () => {
+      auth.refreshResult = () => of(false);
+      getSilently();
+      fail401();
+
+      expect(auth.login).toHaveBeenCalledTimes(1);
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('does not decide about the not-found page', () => {
+      getSilently();
+      backend
+        .expectOne(ME)
+        .flush(problem(404, 'not_found'), { status: 404, statusText: 'Not Found' });
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(notify).not.toHaveBeenCalled();
+    });
   });
 
   it('passes successful responses through unchanged', () => {

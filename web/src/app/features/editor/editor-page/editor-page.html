@@ -26,15 +26,24 @@
         <mat-error>Select at most {{ groupsMax }} target groups.</mat-error>
       }
     </mat-form-field>
+    @let groups = e.form.controls.targetGroupIds;
     <mat-slide-toggle formControlName="become" data-testid="become">become</mat-slide-toggle>
     <mat-slide-toggle formControlName="gatherFacts" data-testid="gather-facts"
       >gather_facts</mat-slide-toggle
     >
 
-    <!-- Rendered from allowedActions; Save and Discard start working in F3c, the others in F4. -->
+    <!-- Rendered from allowedActions; Validate and Submit start working in F4. -->
     <div class="buttons">
       @if (can('Edit')) {
-        <button mat-flat-button type="button" disabled data-testid="save">Save</button>
+        <button
+          mat-flat-button
+          type="button"
+          [disabled]="busy() !== null || blockingTasks() !== ''"
+          (click)="save()"
+          data-testid="save"
+        >
+          {{ busy() === 'saving' ? 'Saving…' : 'Save' }}
+        </button>
       }
       @if (can('Validate')) {
         <button mat-stroked-button type="button" disabled data-testid="validate">Validate</button>
@@ -43,10 +52,38 @@
         <button mat-stroked-button type="button" disabled data-testid="submit">Submit</button>
       }
       @if (can('Delete')) {
-        <button mat-stroked-button type="button" disabled data-testid="discard">Discard</button>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="busy() !== null"
+          (click)="discard()"
+          data-testid="discard"
+        >
+          Discard
+        </button>
       }
     </div>
   </div>
+  @if (!(groups.invalid && groups.touched)) {
+    @for (problem of groupProblems(); track $index) {
+      <p class="error" data-testid="groups-problem">{{ problem.message }}</p>
+    }
+  }
+  <p class="muted status" role="status" data-testid="save-status">
+    {{ busy() === 'reloading' ? 'Loading the latest version…' : saved() }}
+  </p>
+  @if (notice(); as n) {
+    <div class="notice" role="alert" data-testid="save-notice">
+      @if (n.problems && !problemEntries().length) {
+        The draft was not saved. No problems are left; save again.
+      } @else {
+        {{ n.text }}
+      }
+      @if (n.problems) {
+        <app-problem-list [problems]="problemEntries()" (taskSelected)="selectedKey.set($event)" />
+      }
+    </div>
+  }
   @if (blockingTasks(); as numbers) {
     <p class="error" role="status" data-testid="save-blocked">
       Save is blocked: correct the marked values first (task {{ numbers }}).
@@ -79,18 +116,51 @@
           <input matInput required [formControl]="task.controls.name" data-testid="task-name" />
           <mat-error>{{ nameError(task.controls.name) }}</mat-error>
         </mat-form-field>
+        @if (!(task.controls.name.invalid && task.controls.name.touched)) {
+          @for (problem of nameProblems(); track $index) {
+            <p class="error" data-testid="name-problem">{{ problem.message }}</p>
+          }
+        }
         <p>
           Module: <code data-testid="task-module">{{ task.controls.moduleFqcn.value }}</code>
         </p>
-        <app-task-form [task]="task" [gatherFacts]="gatherFacts()" />
+        @for (problem of taskProblems(); track $index) {
+          <p class="error" data-testid="task-problem">{{ problem.message }}</p>
+        }
+        <app-task-form
+          [task]="task"
+          [gatherFacts]="gatherFacts()"
+          [problems]="selectedProblems()"
+        />
       } @empty {
         <p class="muted" data-testid="no-task-selected">Select or add a task.</p>
       }
     </section>
 
-    <section aria-label="YAML preview">
+    <section aria-label="YAML preview" data-testid="preview">
       <h2>YAML preview</h2>
-      <p class="muted placeholder">The preview will be shown here.</p>
+      @if (preview.unavailable()) {
+        <p class="error" role="status" data-testid="preview-unavailable">Preview unavailable</p>
+      }
+      @if (blockingTasks(); as numbers) {
+        <p class="muted" data-testid="preview-omits">
+          The marked values of task {{ numbers }} are missing in this YAML.
+        </p>
+      }
+      @if (preview.yaml(); as yaml) {
+        <app-yaml-viewer [yaml]="yaml" />
+      } @else if (!preview.unavailable()) {
+        <p class="muted">Loading preview…</p>
+      }
+      @if (!notice()?.problems && problemEntries().length) {
+        <div class="error" data-testid="preview-problems">
+          Parts with these problems can be missing in the YAML:
+          <app-problem-list
+            [problems]="problemEntries()"
+            (taskSelected)="selectedKey.set($event)"
+          />
+        </div>
+      }
     </section>
   </div>
 } @else if (loadFailed()) {

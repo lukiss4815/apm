@@ -7,18 +7,38 @@
       {{ v.playbookName }} – v{{ v.versionNumber }}
       <app-status-chip [status]="v.status" />
     </h1>
-    @if (canDownload()) {
-      <button
-        mat-stroked-button
-        type="button"
-        (click)="download()"
-        [disabled]="downloading()"
-        data-testid="download"
-      >
-        <mat-icon>download</mat-icon>
-        Download
-      </button>
-    }
+    <div class="actions">
+      @if (can('Edit')) {
+        <a mat-flat-button [routerLink]="['/versions', v.id, 'edit']" data-testid="edit-draft">
+          <mat-icon>edit</mat-icon>
+          Edit draft
+        </a>
+      }
+      @if (can('Delete')) {
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="discard()"
+          [disabled]="discarding()"
+          data-testid="discard-draft"
+        >
+          <mat-icon>delete</mat-icon>
+          Discard draft
+        </button>
+      }
+      @if (canDownload()) {
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="download()"
+          [disabled]="downloading()"
+          data-testid="download"
+        >
+          <mat-icon>download</mat-icon>
+          Download
+        </button>
+      }
+    </div>
   </div>
 
   <dl class="facts">
