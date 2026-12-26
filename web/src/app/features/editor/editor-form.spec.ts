@@ -3,11 +3,14 @@ import { PlaybookVersion } from '../../api/generated/models/playbook-version';
 import {
   buildEditorForm,
   buildTaskForm,
+  clearCondition,
   EditorForm,
   moveTask,
+  saveBlockers,
   serializeEditor,
   snapshotOf,
 } from './editor-form';
+import { MODULES } from './testing/module-fixtures';
 
 const TASKS: PlaybookTask[] = [
   {
@@ -157,6 +160,139 @@ describe('editor form', () => {
     expect(snapshotOf(form)).not.toBe(snapshot);
     form.controls.tasks.at(1).controls.name.setValue(TASKS[1].name);
     expect(snapshotOf(form)).toBe(snapshot);
+  });
+
+  describe('condition', () => {
+    const CONDITION = { fact: 'os_family', operator: '==', value: 'Debian' };
+    const open = (condition: PlaybookTask['condition']) => {
+      const form = buildEditorForm(draft([{ ...TASKS[2], condition }]));
+      const group = form.controls.tasks.at(0).controls.condition;
+      return { form, group, sent: () => serializeEditor(form).tasks[0].condition };
+    };
+
+    it('only a fact: the value is sent as an empty string', () => {
+      const { group, sent } = open(null);
+      group.controls.fact.setValue('distribution');
+      expect(sent()).toStrictEqual({ fact: 'distribution', operator: '==', value: '' });
+    });
+
+    it('only a value: the fact is sent as an empty string', () => {
+      const { group, sent } = open(null);
+      group.controls.value.setValue('Debian');
+      expect(sent()).toStrictEqual({ fact: '', operator: '==', value: 'Debian' });
+    });
+
+    it('never sends null for a missing part', () => {
+      const { group, sent } = open(null);
+      group.controls.value.setValue('Debian');
+      group.controls.fact.setValue(null as unknown as string);
+      group.controls.operator.setValue(null as unknown as string);
+      expect(sent()).toStrictEqual({ fact: '', operator: '', value: 'Debian' });
+    });
+
+    it('an operator alone is no condition and no change', () => {
+      const { form, group, sent } = open(null);
+      const snapshot = snapshotOf(form);
+      group.controls.operator.setValue('!=');
+      expect(sent()).toBeNull();
+      expect(snapshotOf(form)).toBe(snapshot);
+    });
+
+    it('a half-filled condition does not block Save', () => {
+      const { form, group } = open(null);
+      group.controls.value.setValue('not valid!');
+      expect(group.controls.value.invalid).toBe(true);
+      expect(saveBlockers(form)).toEqual([]);
+    });
+
+    it('is kept while disabled and can be cleared then', () => {
+      const { group, sent } = open(CONDITION as PlaybookTask['condition']);
+      group.disable();
+      expect(sent()).toStrictEqual(CONDITION);
+      clearCondition(group);
+      expect(sent()).toBeNull();
+      expect(group.disabled).toBe(true);
+    });
+  });
+
+  it('saveBlockers lists the tasks with values that cannot be sent', () => {
+    const form = buildEditorForm(
+      draft([
+        TASKS[2],
+        { ...TASKS[2], id: 't8', moduleFqcn: 'ansible.builtin.wait_for', params: { port: 80 } },
+      ]),
+    );
+    expect(saveBlockers(form)).toEqual([]);
+    const params = form.controls.tasks.at(1).controls.params;
+    params.attach(MODULES['ansible.builtin.wait_for']);
+    params.controls.fields.controls['port'].setValue('abc');
+    expect(saveBlockers(form)).toEqual([1]);
+    moveTask(form.controls.tasks, 1, 0);
+    expect(saveBlockers(form)).toEqual([0]);
+  });
+
+  describe('a stored draft', () => {
+    const stored = (n: number, module: string, params: PlaybookTask['params']): PlaybookTask => ({
+      ...TASKS[2],
+      id: `s${n}`,
+      position: n,
+      moduleFqcn: `ansible.builtin.${module}`,
+      params,
+    });
+    // Keys in the order of jsonb (length, then bytes), like the API returns them.
+    const STORED: PlaybookTask[] = [
+      stored(1, 'copy', { dest: '/etc/a', mode: '0644', content: 'a {{ b }}\n  c\n' }),
+      stored(2, 'apt', { name: ['nginx', 'curl'], state: 'present', update_cache: false }),
+      stored(3, 'wait_for', { host: '127.0.0.1', port: 8080, state: 'started' }),
+      stored(4, 'service', { name: 'nginx', state: 'restarted', enabled: true }),
+      { ...stored(5, 'command', { cmd: 'nginx -t' }), changedWhen: false, become: true },
+    ];
+    const openAll = () => {
+      const form = buildEditorForm(draft(STORED));
+      const snapshot = snapshotOf(form);
+      for (const task of form.controls.tasks.controls) {
+        task.controls.params.attach(MODULES[task.controls.moduleFqcn.value]);
+      }
+      return { form, snapshot };
+    };
+
+    it('is unchanged after every task was opened', () => {
+      const { form, snapshot } = openAll();
+      expect(serializeEditor(form).tasks).toEqual(STORED);
+      expect(snapshotOf(form)).toBe(snapshot);
+      expect(form.controls.tasks.controls.flatMap((t) => t.controls.params.keptParams())).toEqual(
+        [],
+      );
+    });
+
+    it('is unchanged when the form has its params in another order', () => {
+      // A kept option comes after the fields; in the stored order it is the first one.
+      const params = { gone: 'x', msg: 'y', verbosity: 1 };
+      const form = buildEditorForm(draft([stored(1, 'debug', params)]));
+      const snapshot = snapshotOf(form);
+      form.controls.tasks.at(0).controls.params.attach(MODULES['ansible.builtin.debug']);
+      const sent = serializeEditor(form).tasks[0].params;
+      expect(Object.keys(sent)).not.toEqual(Object.keys(params));
+      expect(sent).toEqual(params);
+      expect(snapshotOf(form)).toBe(snapshot);
+    });
+
+    it.each([
+      [0, 'content', 'other'],
+      [1, 'name', ['nginx']],
+      [1, 'update_cache', null],
+      [2, 'port', '81'],
+      [2, 'port', 'abc'],
+      [3, 'state', 'stopped'],
+    ])('task %i %s = %j and back is no change', (index, name, value) => {
+      const { form, snapshot } = openAll();
+      const control = form.controls.tasks.at(index).controls.params.controls.fields.controls[name];
+      const before = control.value;
+      control.setValue(value);
+      expect(snapshotOf(form)).not.toBe(snapshot);
+      control.setValue(before);
+      expect(snapshotOf(form)).toBe(snapshot);
+    });
   });
 
   it('snapshot: add, remove, groups and play settings are changes', () => {

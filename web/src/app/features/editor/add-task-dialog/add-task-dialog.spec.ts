@@ -86,9 +86,11 @@ describe('AddTaskDialog', () => {
     expect(byId('no-modules')).not.toBeNull();
   });
 
-  it('shows shortDescription as raw text (markup and HTML)', () => {
+  it('renders the markup of shortDescription and shows HTML as text', () => {
     flush();
-    expect(options()[1].textContent).toContain('Copy files to V(remote)');
+    const description = options()[1].querySelector('.description');
+    expect(description?.textContent?.trim()).toBe('Copy files to remote');
+    expect(description?.querySelector('code')?.textContent).toBe('remote');
     expect(options()[2].textContent).toContain('<img src=x onerror=alert(1)>');
     expect(el.querySelector('img')).toBeNull();
   });

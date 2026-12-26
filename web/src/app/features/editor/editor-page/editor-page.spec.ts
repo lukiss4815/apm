@@ -15,6 +15,7 @@ import { HostGroup } from '../../../api/generated/models/host-group';
 import { PlaybookVersion } from '../../../api/generated/models/playbook-version';
 import { SKIP_NOT_FOUND_PAGE } from '../../../core/http/error.interceptor';
 import { editorRoutes } from '../editor.routes';
+import { MODULES } from '../testing/module-fixtures';
 import { EditorPage } from './editor-page';
 
 @Component({ template: 'stub page' })
@@ -109,7 +110,21 @@ describe('EditorPage', () => {
     }
   });
 
-  const settle = () => harness.fixture.whenStable();
+  /** Answers the module definitions that the selected task asks for. */
+  const answerModules = () => {
+    const requests = backend.match((r) => r.url.startsWith(`${API}/modules/`));
+    for (const request of requests) {
+      expect(request.request.context.get(SKIP_NOT_FOUND_PAGE)).toBe(true);
+      request.flush(MODULES[decodeURIComponent(request.request.url.split('/').at(-1) as string)]);
+    }
+    return requests.length;
+  };
+  const settle = async () => {
+    await harness.fixture.whenStable();
+    if (answerModules()) {
+      await harness.fixture.whenStable();
+    }
+  };
   const page = () => harness.routeDebugElement?.componentInstance as EditorPage;
   /** Also finds elements of dialogs (rendered outside the page). */
   const byId = <T extends HTMLElement>(id: string) =>
@@ -363,6 +378,107 @@ describe('EditorPage', () => {
       expect(rowNames()).toEqual(['1. One', '2. Second', '3. Three']);
       await rowAction(0, 'select');
       expect(byId<HTMLInputElement>('task-name')?.value).toBe('One');
+    });
+  });
+
+  describe('task form', () => {
+    const task = (n: number, module: string, params: Record<string, unknown>) => ({
+      id: `t${n}`,
+      position: n,
+      name: `Task ${n}`,
+      moduleFqcn: `ansible.builtin.${module}`,
+      params,
+      condition: null,
+      become: null,
+      changedWhen: null,
+    });
+    const TASKS = [
+      task(1, 'wait_for', { port: 80, host: 'a' }),
+      task(2, 'debug', { msg: 'x' }),
+      task(3, 'wait_for', { port: 81 }),
+    ];
+    const field = (name: string) =>
+      document.querySelector<HTMLInputElement>(
+        `[data-option="${name}"] [data-testid="option-input"]`,
+      ) as HTMLInputElement;
+    const typeField = async (name: string, value: string) => {
+      const input = field(name);
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      await settle();
+    };
+
+    it('text that is no number blocks Save, also after another task was selected', async () => {
+      await open('A', { tasks: TASKS });
+      expect(field('port').value).toBe('80');
+      expect(byId('save-blocked')).toBeNull();
+
+      await typeField('port', 'abc');
+      expect(byId('save-blocked')?.textContent).toContain('(task 1)');
+      await rowAction(1, 'select');
+      expect(field('port')).toBeNull();
+      expect(byId('save-blocked')?.textContent).toContain('(task 1)');
+      await rowAction(0, 'down');
+      expect(byId('save-blocked')?.textContent).toContain('(task 2)');
+      await rowAction(1, 'up');
+
+      await rowAction(0, 'select');
+      expect(field('port').value).toBe('abc');
+      expect(byId('task-panel')?.querySelector('mat-error')?.textContent).toContain('whole number');
+      await typeField('port', '80');
+      expect(byId('save-blocked')).toBeNull();
+      expect(page().isDirty()).toBe(false);
+    });
+
+    it('opening every task is no change; one request per module', async () => {
+      await harness.navigateByUrl('/versions/A/edit');
+      versionRequest('A').flush(draft('A', { tasks: TASKS }));
+      groupsRequest().flush(GROUPS);
+      await harness.fixture.whenStable();
+      expect(answerModules()).toBe(1); // wait_for
+      await harness.fixture.whenStable();
+      rowElements()[1].querySelector<HTMLButtonElement>('[data-action="select"]')?.click();
+      await harness.fixture.whenStable();
+      expect(answerModules()).toBe(1); // debug
+      await harness.fixture.whenStable();
+      rowElements()[2].querySelector<HTMLButtonElement>('[data-action="select"]')?.click();
+      await harness.fixture.whenStable();
+      expect(answerModules()).toBe(0); // wait_for is cached
+      expect(field('port').value).toBe('81');
+      expect(page().isDirty()).toBe(false);
+    });
+
+    it('typed list text is an unsaved change before Enter or blur', async () => {
+      await open('A', { tasks: [task(1, 'apt', { state: 'present' })] });
+      const input = document.querySelector<HTMLInputElement>(
+        '[data-option="name"] [data-testid="list-input"]',
+      ) as HTMLInputElement;
+      input.value = 'nginx';
+      input.dispatchEvent(new Event('input'));
+      await settle();
+      expect(page().isDirty()).toBe(true);
+      input.value = '';
+      input.dispatchEvent(new Event('input'));
+      await settle();
+      expect(page().isDirty()).toBe(false);
+    });
+
+    it('turning gather_facts off disables the condition of the task and keeps it', async () => {
+      const condition = { fact: 'os_family', operator: '==', value: 'Debian' } as const;
+      await open('A', { tasks: [{ ...TASKS[1], position: 1, condition }] });
+      const value = () => byId<HTMLInputElement>('condition-value') as HTMLInputElement;
+      expect(value().disabled).toBe(false);
+
+      byId('gather-facts')?.querySelector('button')?.click();
+      await settle();
+      expect(value().disabled).toBe(true);
+      expect(value().value).toBe('Debian');
+      expect(byId('condition-disabled')).not.toBeNull();
+
+      byId('gather-facts')?.querySelector('button')?.click();
+      await settle();
+      expect(value().disabled).toBe(false);
+      expect(page().isDirty()).toBe(false);
     });
   });
 

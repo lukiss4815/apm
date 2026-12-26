@@ -15,6 +15,7 @@ import { ApiConfiguration } from '../../../api/generated/api-configuration';
 import { listModules } from '../../../api/generated/fn/modules/list-modules';
 import { ModuleSummary } from '../../../api/generated/models/module-summary';
 import { SKIP_NOT_FOUND_PAGE } from '../../../core/http/error.interceptor';
+import { AnsibleMarkup } from '../../../shared/ansible-markup/ansible-markup';
 import { taskNameError, taskNameValidators } from '../../../shared/form-validators/form-validators';
 
 export interface NewTask {
@@ -39,6 +40,7 @@ export interface NewTask {
     MatLabel,
     MatError,
     MatInput,
+    AnsibleMarkup,
   ],
   templateUrl: './add-task-dialog.html',
   styleUrl: './add-task-dialog.scss',

@@ -1,0 +1,136 @@
+<section aria-label="Module options">
+  <h3>Module options</h3>
+  <p class="muted" data-testid="literal-notice">
+    Values are used literally: <code ngNonBindable>{{ }}</code> is shown as text and is not a
+    variable.
+  </p>
+  @if (definition(); as d) {
+    @if (!d.isEnabled) {
+      <p class="warning" role="status" data-testid="module-disabled">
+        The module {{ d.fqcn }} is disabled. A draft that uses it cannot be saved.
+      </p>
+    }
+    @for (param of unknown(); track param.name) {
+      <app-kept-value [param]="param" (removed)="removeKept($event)" />
+    }
+    @for (spec of basic(); track spec.name) {
+      <app-option-field
+        [spec]="spec"
+        [control]="controlOf(spec)"
+        [kept]="keptOf(spec)"
+        [hints]="hintsOf(spec)"
+        [helpId]="helpId(spec.name)"
+        (removed)="removeKept($event)"
+      />
+    }
+    @if (advanced().length) {
+      <details
+        class="advanced"
+        [open]="advancedOpen()"
+        (toggle)="toggleAdvanced($event)"
+        data-testid="advanced"
+      >
+        <summary>
+          Advanced options ({{ advanced().length
+          }}{{ advancedSet() ? ', ' + advancedSet() + ' set' : '' }})
+        </summary>
+        @if (advancedOpen()) {
+          @for (spec of advanced(); track spec.name) {
+            <app-option-field
+              [spec]="spec"
+              [control]="controlOf(spec)"
+              [kept]="keptOf(spec)"
+              [hints]="hintsOf(spec)"
+              [helpId]="helpId(spec.name)"
+              (removed)="removeKept($event)"
+            />
+          }
+        }
+      </details>
+    }
+  } @else if (loadFailed()) {
+    <p class="muted" data-testid="module-failed">
+      The module options could not be loaded; the stored values are kept.
+    </p>
+    <button mat-stroked-button type="button" (click)="load()" data-testid="module-retry">
+      Retry
+    </button>
+  } @else {
+    <p class="muted" data-testid="module-loading">Loading module options…</p>
+  }
+</section>
+
+<section aria-label="Condition" [formGroup]="task().controls.condition" data-testid="condition">
+  <h3>Condition</h3>
+  @if (!gatherFacts()) {
+    <p class="muted" data-testid="condition-disabled">
+      Conditions need gather_facts. A condition of this task is kept; turn gather_facts on or clear
+      the condition, or the draft cannot be saved.
+    </p>
+  }
+  <div class="row">
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>Fact</mat-label>
+      <mat-select formControlName="fact" data-testid="condition-fact">
+        <mat-option value="">No condition</mat-option>
+        <mat-option value="os_family">os_family</mat-option>
+        <mat-option value="distribution">distribution</mat-option>
+        <mat-option value="distribution_major_version">distribution_major_version</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field class="operator" subscriptSizing="dynamic">
+      <mat-label>Operator</mat-label>
+      <mat-select formControlName="operator" data-testid="condition-operator">
+        <mat-option value="==">==</mat-option>
+        <mat-option value="!=">!=</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>Value</mat-label>
+      <input matInput formControlName="value" autocomplete="off" data-testid="condition-value" />
+      <mat-error>Use 1–64 letters, digits, dots, underscores or hyphens.</mat-error>
+    </mat-form-field>
+  </div>
+  @if (conditionProblem(); as problem) {
+    <p class="error" data-testid="condition-problem">{{ problem }}</p>
+  }
+  <button mat-button type="button" (click)="clearCondition()" data-testid="condition-clear">
+    Clear condition
+  </button>
+</section>
+
+<section aria-label="Task settings">
+  <h3>Task settings</h3>
+  <div class="row">
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>become</mat-label>
+      <mat-select
+        [formControl]="task().controls.become"
+        canSelectNullableOptions
+        data-testid="task-become"
+      >
+        <mat-option [value]="null">Inherit from the play</mat-option>
+        <mat-option [value]="true">yes</mat-option>
+        <mat-option [value]="false">no</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>changed_when</mat-label>
+      <mat-select
+        [formControl]="task().controls.changedWhen"
+        canSelectNullableOptions
+        data-testid="task-changed-when"
+      >
+        <mat-option [value]="null">Not set</mat-option>
+        <mat-option [value]="true">true</mat-option>
+        <mat-option [value]="false">false</mat-option>
+      </mat-select>
+    </mat-form-field>
+  </div>
+  @if (isCommand()) {
+    <p class="muted" data-testid="changed-when-hint">
+      Set changed_when, creates or removes for this module; otherwise ansible-lint reports
+      no-changed-when and the validation fails.
+    </p>
+  }
+</section>

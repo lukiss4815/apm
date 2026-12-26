@@ -1,0 +1,40 @@
+h3 {
+  margin: 24px 0 8px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+
+  mat-form-field {
+    flex: 1;
+    min-width: 160px;
+  }
+
+  .operator {
+    flex: 0 1 110px;
+    min-width: 110px;
+  }
+}
+
+.advanced > summary {
+  margin-bottom: 16px;
+  cursor: pointer;
+}
+
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.warning {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.error {
+  margin: 4px 0;
+  color: var(--mat-sys-error);
+}

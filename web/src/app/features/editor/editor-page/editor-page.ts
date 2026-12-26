@@ -30,7 +30,16 @@ import { ConfirmDialog, ConfirmDialogData } from '../../../shared/confirm-dialog
 import { TARGET_GROUPS_MAX, taskNameError } from '../../../shared/form-validators/form-validators';
 import { StatusChip } from '../../../shared/status-chip/status-chip';
 import { AddTaskDialog, NewTask } from '../add-task-dialog/add-task-dialog';
-import { buildEditorForm, buildTaskForm, EditorForm, moveTask, snapshotOf } from '../editor-form';
+import {
+  buildEditorForm,
+  buildTaskForm,
+  EditorForm,
+  moveTask,
+  saveBlockers,
+  snapshotOf,
+} from '../editor-form';
+import { ModuleDefinitions } from '../module-definitions';
+import { TaskFormPanel } from '../task-form/task-form';
 import { TaskList, TaskMove, TaskRow } from '../task-list/task-list';
 
 /** The loaded Draft, its form and the serialized state right after the form was built. */
@@ -47,8 +56,8 @@ interface GroupOption {
 }
 
 /**
- * `/versions/:id/edit` (frontend.md §6), part F3a: top bar, target groups, task list, task name
- * and the unsaved-changes check. The module form is added in F3b, preview and save in F3c.
+ * `/versions/:id/edit` (frontend.md §6): top bar, target groups, task list, task name, task form
+ * (F3b) and the unsaved-changes check. Preview and save are added in F3c.
  */
 @Component({
   selector: 'app-editor-page',
@@ -64,8 +73,10 @@ interface GroupOption {
     MatOption,
     MatSlideToggle,
     StatusChip,
+    TaskFormPanel,
     TaskList,
   ],
+  providers: [ModuleDefinitions],
   templateUrl: './editor-page.html',
   styleUrl: './editor-page.scss',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
@@ -104,6 +115,22 @@ export class EditorPage {
     return (this.editor()?.form.controls.tasks.controls ?? []).filter(
       (task) => task.controls.key.value === key,
     );
+  });
+
+  protected readonly gatherFacts = computed(() => {
+    this.revision();
+    return this.editor()?.form.controls.gatherFacts.value ?? false;
+  });
+
+  /** Numbers of the tasks with a value that cannot be sent; F3c also disables Save with it. */
+  protected readonly blockingTasks = computed(() => {
+    this.revision();
+    const editor = this.editor();
+    return editor
+      ? saveBlockers(editor.form)
+          .map((index) => index + 1)
+          .join(', ')
+      : '';
   });
 
   /**

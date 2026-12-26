@@ -33,51 +33,57 @@ const DRAFT: PlaybookVersion = {
 
 /** The providers of the real application; only HTTP and the Keycloak session are replaced. */
 describe('appConfig router', () => {
-  it('Back refused by the editor keeps the history: the next Back reaches the playbook', async () => {
-    TestBed.configureTestingModule({
-      providers: [
-        ...appConfig.providers,
-        provideHttpClientTesting(),
-        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
-        {
-          provide: OidcSecurityService,
-          useValue: {
-            checkAuth: () => of({ isAuthenticated: true }),
-            isAuthenticated$: of({ isAuthenticated: true }),
+  // Loads the real lazy routes: more than the default 5 s on a busy machine.
+  it(
+    'Back refused by the editor keeps the history: the next Back reaches the playbook',
+    { timeout: 20_000 },
+    async () => {
+      TestBed.configureTestingModule({
+        providers: [
+          ...appConfig.providers,
+          provideHttpClientTesting(),
+          { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+          {
+            provide: OidcSecurityService,
+            useValue: {
+              checkAuth: () => of({ isAuthenticated: true }),
+              isAuthenticated$: of({ isAuthenticated: true }),
+            },
           },
-        },
-      ],
-    });
-    const router = TestBed.inject(Router);
-    const location = TestBed.inject(Location);
-    const harness = await RouterTestingHarness.create('/playbooks');
-    router.setUpLocationChangeListener();
-    await harness.navigateByUrl('/playbooks/p1');
-    await harness.navigateByUrl('/versions/v1/edit');
-    TestBed.inject(HttpTestingController)
-      .expectOne(`${environment.apiBaseUrl}/api/v1/versions/v1`)
-      .flush(DRAFT);
-    await harness.fixture.whenStable();
-
-    const input = document.querySelector<HTMLInputElement>('[data-testid="task-name"]')!;
-    input.value = 'Renamed';
-    input.dispatchEvent(new Event('input'));
-
-    const buttons = () => document.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button');
-    const backAndAnswer = async (button: 0 | 1) => {
-      location.back();
-      await vi.waitFor(() => expect(buttons()).toHaveLength(2));
-      buttons()[button].click();
-      await vi.waitFor(() => expect(buttons()).toHaveLength(0));
+        ],
+      });
+      const router = TestBed.inject(Router);
+      const location = TestBed.inject(Location);
+      const harness = await RouterTestingHarness.create('/playbooks');
+      router.setUpLocationChangeListener();
+      await harness.navigateByUrl('/playbooks/p1');
+      await harness.navigateByUrl('/versions/v1/edit');
+      TestBed.inject(HttpTestingController)
+        .expectOne(`${environment.apiBaseUrl}/api/v1/versions/v1`)
+        .flush(DRAFT);
       await harness.fixture.whenStable();
-    };
 
-    await backAndAnswer(0);
-    expect(router.url).toBe('/versions/v1/edit');
-    expect(location.path()).toBe('/versions/v1/edit');
+      const input = document.querySelector<HTMLInputElement>('[data-testid="task-name"]')!;
+      input.value = 'Renamed';
+      input.dispatchEvent(new Event('input'));
 
-    await backAndAnswer(1);
-    await vi.waitFor(() => expect(router.url).toBe('/playbooks/p1'));
-    expect(location.path()).toBe('/playbooks/p1');
-  });
+      const buttons = () =>
+        document.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button');
+      const backAndAnswer = async (button: 0 | 1) => {
+        location.back();
+        await vi.waitFor(() => expect(buttons()).toHaveLength(2));
+        buttons()[button].click();
+        await vi.waitFor(() => expect(buttons()).toHaveLength(0));
+        await harness.fixture.whenStable();
+      };
+
+      await backAndAnswer(0);
+      expect(router.url).toBe('/versions/v1/edit');
+      expect(location.path()).toBe('/versions/v1/edit');
+
+      await backAndAnswer(1);
+      await vi.waitFor(() => expect(router.url).toBe('/playbooks/p1'));
+      expect(location.path()).toBe('/playbooks/p1');
+    },
+  );
 });

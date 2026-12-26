@@ -43,6 +43,10 @@
   border-radius: 8px;
 }
 
+.error {
+  color: var(--mat-sys-error);
+}
+
 .muted {
   color: var(--mat-sys-on-surface-variant);
 }

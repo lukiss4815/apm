@@ -1,0 +1,37 @@
+.option {
+  margin-bottom: 20px;
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+.mono {
+  font-family: monospace;
+}
+
+.help {
+  padding: 4px 16px 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0 0 4px;
+  }
+
+  summary {
+    cursor: pointer;
+  }
+}
+
+.unsupported {
+  margin: 0;
+  padding: 0 16px;
+}
+
+.error {
+  margin: 4px 16px 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-error);
+}

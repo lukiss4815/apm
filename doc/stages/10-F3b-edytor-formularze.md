@@ -77,15 +77,15 @@ option description and prove it is rendered as text.
 
 Wspólna lista: [WORKFLOW §4](../WORKFLOW.md#4-lista-po-każdym-etapie). Dodatkowo:
 
-- [ ] Formularz renderuje się dla wszystkich 21 modułów (test na fixtures).
-- [ ] Wartości domyślne jako podpowiedź, nie wstępnie wypełnione; puste pola nie są wysyłane.
-- [ ] `file.state`: opcje w kolejności `absent, directory, file, hard, link, touch` – zamykam #14 w `PROGRESS.md`.
-- [ ] `abc` w polu liczbowym → błąd przy polu, Save zablokowany; `9007199254740993` w polu `int` → błąd przy polu, bez zaokrąglenia; puste pole liczbowe → bez błędu, opcja pominięta.
-- [ ] Opisy opcji: znaczniki renderowane (też `E()`, `RV()`), HTML escapowany, linki `javascript:` usunięte, nieznane znaczniki jako tekst.
-- [ ] Edytor warunku wyłączony, gdy `gather_facts` wyłączone; warunek zostaje, „Clear condition” działa.
-- [ ] Podpowiedź `mode` bez cudzysłowów.
-- [ ] Rozmiar initial przed/po w raporcie.
-- [ ] `/security-review` zrobiony (renderer i opisy).
+- [x] Formularz renderuje się dla wszystkich 21 modułów (test na fixtures).
+- [x] Wartości domyślne jako podpowiedź, nie wstępnie wypełnione; puste pola nie są wysyłane.
+- [x] `file.state`: opcje w kolejności `absent, directory, file, hard, link, touch` – zamykam #14 w `PROGRESS.md`.
+- [x] `abc` w polu liczbowym → błąd przy polu, Save zablokowany; `9007199254740993` w polu `int` → błąd przy polu, bez zaokrąglenia; puste pole liczbowe → bez błędu, opcja pominięta.
+- [x] Opisy opcji: znaczniki renderowane (też `E()`, `RV()`), HTML escapowany, linki `javascript:` usunięte, nieznane znaczniki jako tekst.
+- [x] Edytor warunku wyłączony, gdy `gather_facts` wyłączone; warunek zostaje, „Clear condition” działa.
+- [x] Podpowiedź `mode` bez cudzysłowów.
+- [x] Rozmiar initial przed/po w raporcie.
+- [x] `/security-review` zrobiony (renderer i opisy).
 
 ## Weryfikacja ręczna (Ty)
 
@@ -98,9 +98,29 @@ ustaw warunek, wyłącz `gather_facts` – warunek zablokowany, ale widoczny, �
 
 ## Wynik (wypełnij przed scaleniem)
 
-- **Sesje:** 
-- **PR:** #
-- **Data scalenia:** 
-- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** 
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
-- **Otwarte sprawy (→ `PROGRESS.md`):**
+- **Sesje:** 1 sesja agenta (2026-12-26): plan, implementacja, `/code-review`, cztery poprawki, `/security-review`.
+- **PR:** #52
+- **Data scalenia:** 2026-12-26
+- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** bez nowych wierszy AD/D i bez nowych zależności.
+  - Reguły, których dokumenty nie podawały, zatwierdzone w planie i dopisane do frontend.md §6: wartość zapisana,
+    której kontrolka nie odda dokładnie, zostaje jako wiersz tylko do odczytu z Remove; zapisana liczba całkowita
+    poza ±(2^53 − 1) blokuje Save; powtórzony klucz `dict` blokuje Save; niepełny warunek wysyła brakujące części
+    jako `""`, a sam operator oznacza brak warunku.
+  - Lista to własny komponent z tagami, nie `MatChipGrid` (nowa część Material; zapisuje wartości z opóźnieniem).
+  - Save jest w F3b nadal wyłączony (włącza go F3c). „Save zablokowany” = `saveBlockers()` i komunikat z numerami zadań.
+  - Zmieniona jedna istniejąca asercja: `add-task-dialog.spec.ts` oczekuje teraz wyrenderowanego `V(remote)`.
+  - Cztery uwagi z `/code-review` (wszystkie *important*), poprawione, każda z testem, który bez poprawki nie przechodzi:
+    1. Linki w opisach używały `URL.parse`, którego nie ma w Safari 17 → `new URL` w `try/catch`.
+    2. Zapisana, zaokrąglona liczba całkowita w opcji `float` przestawała blokować Save po otwarciu zadania.
+    3. Wpisana w opcji `float` liczba całkowita poza ±(2^53 − 1) była po cichu zaokrąglana → błąd przy polu
+       (reguła dopisana do frontend.md §6).
+    4. Tekst wpisany w liście bez Enter ginął bez pytania przy wyjściu → od pierwszego znaku należy do stanu formularza.
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** na backendzie, autor, 2026-12-26, wszystkie kroki PASS:
+  - formularze modułów; kolejność `state` w `file`; „Advanced options” w `apt`; `abc` w `wait_for.port`;
+  - warunek przy wyłączonym `gather_facts`; wylogowanie z niezapisanymi zmianami.
+  - Agent: lint, 467 testów i build – PASS; 21 mutacji kodu, każda
+    wykryta przez test; headless Chrome na backendzie 56/56: 21 modułów, niepełny warunek przez
+    `POST /versions/{id}/preview`, zapisany szkic otwarty bez zmian i po zmianie tam i z powrotem.
+  - Tylko w testach, nie w Chrome: moduł wyłączony i opcja, która już nie istnieje.
+- **Otwarte sprawy (→ `PROGRESS.md`):** brak nowych. #14 i #35 (jawny limit 20 s dla testu z F3a, asercje bez zmian) zamknięte;
+  #30 zostaje do F3c.

@@ -1,0 +1,153 @@
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ReactiveFormsModule } from '@angular/forms';
+import { MatButton } from '@angular/material/button';
+import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import { MatOption, MatSelect } from '@angular/material/select';
+import { Subscription } from 'rxjs';
+import { clearCondition, TaskForm } from '../editor-form';
+import { KeptValue } from '../kept-value/kept-value';
+import { ModuleDefinitions } from '../module-definitions';
+import { OptionField } from '../option-field/option-field';
+import { constraintHints } from '../option-hints';
+import { FieldSpec } from '../params-form';
+
+const COMMAND_MODULES = ['ansible.builtin.command', 'ansible.builtin.shell'];
+
+/**
+ * Options, condition, `become` and `changed_when` of the selected task (frontend.md §6). The task
+ * owns all values (`ParamsForm`); this component only shows them.
+ */
+@Component({
+  selector: 'app-task-form',
+  imports: [
+    ReactiveFormsModule,
+    MatButton,
+    MatError,
+    MatFormField,
+    MatInput,
+    MatLabel,
+    MatOption,
+    MatSelect,
+    KeptValue,
+    OptionField,
+  ],
+  templateUrl: './task-form.html',
+  styleUrl: './task-form.scss',
+})
+export class TaskFormPanel {
+  private readonly definitions = inject(ModuleDefinitions);
+
+  readonly task = input.required<TaskForm>();
+  readonly gatherFacts = input.required<boolean>();
+
+  protected readonly loadFailed = signal(false);
+  protected readonly advancedOpen = signal(false);
+  /** Increased on every change of the task, so the views below follow it (zoneless). */
+  private readonly revision = signal(0);
+
+  protected readonly params = computed(() => this.task().controls.params);
+  protected readonly definition = computed(() => {
+    this.revision();
+    return this.params().definition;
+  });
+  protected readonly basic = computed(() => (this.definition() ? this.params().basicFields() : []));
+  protected readonly advanced = computed(() =>
+    this.definition() ? this.params().advancedFields() : [],
+  );
+  protected readonly advancedSet = computed(() => {
+    this.revision();
+    return this.advanced().filter((spec) => this.params().isSet(spec.name)).length;
+  });
+  private readonly kept = computed(() => {
+    this.revision();
+    return new Map(
+      this.params()
+        .keptParams()
+        .map((param) => [param.name, param]),
+    );
+  });
+  /** Stored options that the module no longer has. */
+  protected readonly unknown = computed(() =>
+    [...this.kept().values()].filter((param) => param.reason === 'unknown'),
+  );
+  private readonly hints = computed(() => constraintHints(this.definition()?.constraints ?? {}));
+  protected readonly isCommand = computed(() =>
+    COMMAND_MODULES.includes(this.task().controls.moduleFqcn.value),
+  );
+  protected readonly conditionProblem = computed(() => {
+    this.revision();
+    const { fact, value } = this.task().controls.condition.getRawValue();
+    if (!fact === !value) {
+      return null;
+    }
+    return fact
+      ? 'Enter a value, or clear the condition.'
+      : 'Choose a fact, or clear the condition.';
+  });
+
+  private request: Subscription | null = null;
+
+  constructor() {
+    effect((onCleanup) => {
+      const task = this.task();
+      const changes = task.valueChanges.subscribe(() => this.revision.update((n) => n + 1));
+      untracked(() => this.load());
+      onCleanup(() => {
+        changes.unsubscribe();
+        this.request?.unsubscribe();
+      });
+    });
+    // A disabled group keeps its values; the serializer reads them with getRawValue().
+    effect(() => {
+      const condition = this.task().controls.condition;
+      if (this.gatherFacts()) {
+        condition.enable({ emitEvent: false });
+      } else {
+        condition.disable({ emitEvent: false });
+      }
+    });
+  }
+
+  protected load(): void {
+    const params = this.params();
+    this.loadFailed.set(false);
+    this.request?.unsubscribe();
+    this.request = this.definitions.get(this.task().controls.moduleFqcn.value).subscribe({
+      next: (definition) => {
+        params.attach(definition);
+        this.revision.update((n) => n + 1);
+        this.advancedOpen.set(this.advancedSet() > 0);
+      },
+      error: () => this.loadFailed.set(true),
+    });
+  }
+
+  protected controlOf(spec: FieldSpec) {
+    return this.params().controls.fields.controls[spec.name];
+  }
+
+  protected keptOf(spec: FieldSpec) {
+    return this.kept().get(spec.name);
+  }
+
+  protected hintsOf(spec: FieldSpec): string[] {
+    return this.hints().get(spec.name) ?? [];
+  }
+
+  protected helpId(name: string): string {
+    return `${this.task().controls.key.value}-${name}-help`;
+  }
+
+  protected removeKept(name: string): void {
+    this.params().removeKept(name);
+  }
+
+  protected toggleAdvanced(event: Event): void {
+    this.advancedOpen.set((event.target as HTMLDetailsElement).open);
+  }
+
+  protected clearCondition(): void {
+    clearCondition(this.task().controls.condition);
+  }
+}

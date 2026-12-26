@@ -47,6 +47,11 @@
       }
     </div>
   </div>
+  @if (blockingTasks(); as numbers) {
+    <p class="error" role="status" data-testid="save-blocked">
+      Save is blocked: correct the marked values first (task {{ numbers }}).
+    </p>
+  }
   @if (groupsFailed()) {
     <p class="muted" data-testid="groups-failed">
       The host groups could not be loaded; only the groups of this draft are listed.
@@ -77,7 +82,7 @@
         <p>
           Module: <code data-testid="task-module">{{ task.controls.moduleFqcn.value }}</code>
         </p>
-        <p class="muted placeholder">The module options will be edited here.</p>
+        <app-task-form [task]="task" [gatherFacts]="gatherFacts()" />
       } @empty {
         <p class="muted" data-testid="no-task-selected">Select or add a task.</p>
       }
