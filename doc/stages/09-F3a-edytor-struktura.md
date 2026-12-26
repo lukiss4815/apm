@@ -19,7 +19,8 @@ Bez dynamicznych formularzy (F3b) i bez zapisu (F3c).
 Wspólna lista: [WORKFLOW §3](../WORKFLOW.md#3-lista-przed-każdym-etapem). Dodatkowo:
 
 - [x] Uruchomiony **G9** dla F3 (dotyczy F3a–F3c) – 2026-12-26, poprawki w D-18 (PR `docs/f3-spec`).
-- [ ] Zapisany rozmiar initial z `main` przed etapem (`npm run build` w `./web`) – do porównania (#30).
+- [x] Zapisany rozmiar initial z `main` przed etapem (`npm run build` w `./web`) – do porównania (#30):
+      **659,93 kB** (`main` 651,88 kB + `styles` 8,04 kB; transfer ≈ 151,99 kB) – 2026-12-26, `main` na 99c7fb2.
 
 ## Prompt (nowa sesja, tryb planowania)
 
