@@ -66,9 +66,37 @@ ansible-tooling` → Validate → komunikat → `docker compose start ansible-to
 
 ## Wynik (wypełnij przed scaleniem)
 
-- **Sesje:** 
-- **PR:** #
-- **Data scalenia:** 
-- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** 
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
-- **Otwarte sprawy (→ `PROGRESS.md`):**
+- **Sesje:** 1 sesja agenta (2026-12-26): plan (jedna poprawka i jedna zmiana autora), implementacja, `/code-review`,
+  dwie poprawki.
+- **PR:** #55
+- **Data scalenia:** 2026-12-27
+- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** bez nowych wierszy AD/D, bez nowych zależności, kontrakt bez zmian.
+  - Reguły, których dokumenty nie podawały, zatwierdzone w planie i dopisane do frontend.md §5–§8:
+    walidacja i wysłanie nie mają `rowVersion`, więc edytor sam porównuje szkic przez `getVersion` – po każdej
+    walidacji i po potwierdzeniu, tuż przed wysłaniem; obcego `rowVersion` nigdy nie przejmuje; Passed bez `Submit`
+    pokazuje powód (zarchiwizowane grupy z nazwy, brak zadań); nieznany wynik wysłania to nigdy „nie wysłano”,
+    tylko „Check status”; po wysłaniu otwiera się `/versions/:id`, Wstecz nie wraca do edytora.
+  - `/code-review` na poziomie *high* zamiast *medium* (decyzja autora: wysłania nie da się cofnąć).
+  - `tsconfig.app.json` pomija katalogi `testing/` – pomocnicze pliki testów nie należą do buildu aplikacji.
+  - Tymczasowa grupa nazywa się `f4_check_…`, nie `f4-check-…`: kontrakt nie dopuszcza myślnika.
+  - Zmienione istniejące testy: „Validate and Submit wait for F4” zastąpiony ostrzejszym (zapowiedziane w planie);
+    pomocnicze funkcje `version-page.spec.ts` odpowiadają na historię przebiegów (zapowiedziane); pomocnicze funkcje
+    `editor-page.spec.ts` i `editor-save.spec.ts` pomijają anulowane żądania podglądu (niezapowiedziane: na
+    obciążonej maszynie test padał na `Cannot flush a cancelled request`). Asercje bez zmian.
+  - Dwie uwagi z `/code-review` (obie *important*), poprawione, każda z testem, który bez poprawki nie przechodzi:
+    1. Grupa dodana i zarchiwizowana przy otwartym edytorze znikała z listy, choć strona kazała ją usunąć.
+    2. „Reload latest” i sprawdzenie po nieznanym wyniku wysłania nie pytały o wpisany tekst, którego nie da się
+       wysłać (np. `abc` w pustym polu liczbowym), i kasowały go.
+- **Sprawdzenia agenta:** lint, 732 testy i build – PASS; initial 661,66 kB (bez zmian), w `main` brak kodu z
+  `features/` i `shared/`; 70 mutacji kodu, każda wykryta przez test; headless Chrome na backendzie z prawdziwym
+  tooling 56/56.
+  - Prawdziwe odpowiedzi: `no-changed-when` przy zadaniu, Passed, wysłanie, Wstecz; druga karta; zmiana nazwy;
+    409 `validation_required` przy wstrzymanym wysłaniu; zarchiwizowana grupa; szkic bez zadań; zgubiona odpowiedź
+    wysłania; 429; 503 przy zatrzymanym tooling (potem uruchomiony, *healthy*).
+  - Odpowiedzi symulowane: walidacja 400, 404, 409, 500; wysłanie 400, 403, 409 `version_not_draft`, 500; problem
+    z polem pod *Advanced options* (prawdziwe problemy z tych prób miały `field: null`). Tylko w testach: 401 i 429
+    przy wysłaniu.
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** na backendzie, autor, 2026-12-27, wszystkie kroki PASS:
+  - wyłączone przyciski z powodem; `no-changed-when` przy zadaniu i klik w problem; Outdated po zapisie;
+  - Passed i Submit; zatrzymany tooling; dialog potwierdzenia; In review z historią przebiegów; Wstecz.
+- **Otwarte sprawy (→ `PROGRESS.md`):** nowe #36, #37 i #38.

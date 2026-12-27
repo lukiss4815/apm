@@ -7,7 +7,8 @@
     <app-status-chip [status]="e.version.status" />
   </h1>
 
-  <div class="top-bar" [formGroup]="e.form">
+  <!-- After the confirmation of a submit no edit may get lost: nothing can be changed any more. -->
+  <div class="top-bar" [formGroup]="e.form" [attr.inert]="busy() === 'submitting' ? '' : null">
     <mat-form-field class="groups">
       <mat-label>Target groups</mat-label>
       <mat-select
@@ -32,7 +33,7 @@
       >gather_facts</mat-slide-toggle
     >
 
-    <!-- Rendered from allowedActions; Validate and Submit start working in F4. -->
+    <!-- Rendered from allowedActions only. -->
     <div class="buttons">
       @if (can('Edit')) {
         <button
@@ -46,10 +47,26 @@
         </button>
       }
       @if (can('Validate')) {
-        <button mat-stroked-button type="button" disabled data-testid="validate">Validate</button>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="actionBlock() !== null"
+          (click)="validate()"
+          data-testid="validate"
+        >
+          {{ busy() === 'validating' ? 'Validating…' : 'Validate' }}
+        </button>
       }
       @if (can('Submit')) {
-        <button mat-stroked-button type="button" disabled data-testid="submit">Submit</button>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="actionBlock() !== null"
+          (click)="submit()"
+          data-testid="submit"
+        >
+          {{ busy() === 'submitting' ? 'Submitting…' : 'Submit' }}
+        </button>
       }
       @if (can('Delete')) {
         <button
@@ -64,23 +81,58 @@
       }
     </div>
   </div>
+  @if (actionBlock(); as reason) {
+    @if (can('Validate') || can('Submit')) {
+      <p class="muted reason" data-testid="action-block">
+        {{ reason }}
+        @if (stale()) {
+          <button
+            mat-button
+            type="button"
+            [disabled]="busy() !== null"
+            (click)="reloadStale()"
+            data-testid="reload-stale"
+          >
+            Reload latest
+          </button>
+        }
+      </p>
+    }
+  }
+  @if (missingSubmit(); as reason) {
+    <p class="reason" data-testid="missing-submit">{{ reason }}</p>
+  }
   @if (!(groups.invalid && groups.touched)) {
     @for (problem of groupProblems(); track $index) {
       <p class="error" data-testid="groups-problem">{{ problem.message }}</p>
     }
   }
   <p class="muted status" role="status" data-testid="save-status">
-    {{ busy() === 'reloading' ? 'Loading the latest version…' : saved() }}
+    {{ progress() ?? saved() }}
   </p>
   @if (notice(); as n) {
     <div class="notice" role="alert" data-testid="save-notice">
       @if (n.problems && !problemEntries().length) {
-        The draft was not saved. No problems are left; save again.
+        {{ n.solved }}
       } @else {
         {{ n.text }}
       }
+      @if (n.missingSubmit) {
+        {{ missingSubmit() }}
+      }
       @if (n.problems) {
-        <app-problem-list [problems]="problemEntries()" (taskSelected)="selectedKey.set($event)" />
+        <app-problem-list [problems]="problemEntries()" (taskSelected)="selectTask($event)" />
+      }
+      @if (n.check) {
+        <button
+          mat-button
+          type="button"
+          [disabled]="busy() !== null"
+          (click)="checkAgain(n.check)"
+          data-testid="check-status"
+        >
+          {{ n.check === 'latest' ? 'Check again' : 'Check status' }}
+        </button>
       }
     </div>
   }
@@ -91,25 +143,38 @@
   }
   @if (groupsFailed()) {
     <p class="muted" data-testid="groups-failed">
-      The host groups could not be loaded; only the groups of this draft are listed.
+      @if (hostGroups()) {
+        The host groups could not be loaded again; the list may be out of date.
+      } @else {
+        The host groups could not be loaded; only the groups of this draft are listed.
+      }
       <button mat-button type="button" (click)="loadGroups()" data-testid="groups-retry">
         Retry
       </button>
     </p>
   }
 
-  <div class="columns">
+  <app-validation-panel
+    [versionId]="e.version.id"
+    [state]="e.version.validation"
+    [results]="results()"
+    [tasks]="rows()"
+    [dirty]="dirty()"
+    (issueSelected)="selectIssue($event)"
+  />
+
+  <div class="columns" [attr.inert]="busy() === 'submitting' ? '' : null">
     <app-task-list
       [tasks]="rows()"
       [selectedKey]="selectedKey()"
-      (taskSelected)="selectedKey.set($event)"
+      (taskSelected)="selectTask($event)"
       (taskMoved)="move($event)"
       (taskRemoved)="removeTask($event)"
       (addRequested)="addTask()"
     />
 
     <section aria-label="Task" data-testid="task-panel">
-      <h2>Task</h2>
+      <h2 #taskHeading tabindex="-1" data-testid="task-heading">Task</h2>
       @for (task of selectedTasks(); track task.controls.key.value) {
         <mat-form-field class="name">
           <mat-label>Task name</mat-label>
@@ -131,6 +196,8 @@
           [task]="task"
           [gatherFacts]="gatherFacts()"
           [problems]="selectedProblems()"
+          [focusOption]="focusOption()"
+          (optionFocused)="optionFocused($event)"
         />
       } @empty {
         <p class="muted" data-testid="no-task-selected">Select or add a task.</p>
@@ -155,10 +222,7 @@
       @if (!notice()?.problems && problemEntries().length) {
         <div class="error" data-testid="preview-problems">
           Parts with these problems can be missing in the YAML:
-          <app-problem-list
-            [problems]="problemEntries()"
-            (taskSelected)="selectedKey.set($event)"
-          />
+          <app-problem-list [problems]="problemEntries()" (taskSelected)="selectTask($event)" />
         </div>
       }
     </section>

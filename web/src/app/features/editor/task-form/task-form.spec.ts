@@ -367,6 +367,74 @@ describe('TaskFormPanel', () => {
     expect(inOption<HTMLTextAreaElement>('msg', 'option-input')?.value).toBe('x');
   });
 
+  describe('focus on an option', () => {
+    let answers: boolean[];
+    const focus = async (name: string | null) => {
+      answers = [];
+      const listener = fixture.componentInstance.optionFocused.subscribe((found) =>
+        answers.push(found),
+      );
+      fixture.componentRef.setInput('focusOption', name);
+      await settle();
+      listener.unsubscribe();
+    };
+    const active = () => document.activeElement as HTMLElement;
+    beforeEach(() => document.body.focus());
+    afterEach(() => fixture.nativeElement.remove());
+
+    it('text, select, and an option under Advanced', async () => {
+      await open(moduleFixture('copy'));
+      document.body.append(fixture.nativeElement);
+      await focus('dest');
+      expect(active()).toBe(option('dest').querySelector('input'));
+      expect(answers).toEqual([true]);
+      expect(byId<HTMLDetailsElement>('advanced')?.open).toBe(false);
+      await focus('backup');
+      expect(byId<HTMLDetailsElement>('advanced')?.open).toBe(true);
+      expect(active()).toBe(option('backup').querySelector('mat-select'));
+      expect(answers).toEqual([true]);
+    });
+
+    it('waits for the definition', async () => {
+      await show('ansible.builtin.copy');
+      document.body.append(fixture.nativeElement);
+      await focus('dest');
+      expect(answers).toEqual([]);
+      const listener = fixture.componentInstance.optionFocused.subscribe((f) => answers.push(f));
+      backend.expectOne(API + 'ansible.builtin.copy').flush(moduleFixture('copy'));
+      await settle();
+      listener.unsubscribe();
+      expect(answers).toEqual([true]);
+      expect(active()).toBe(option('dest').querySelector('input'));
+    });
+
+    it('a definition that cannot be loaded, an unknown option', async () => {
+      await show('ansible.builtin.copy');
+      backend.expectOne(API + 'ansible.builtin.copy').flush(null, { status: 500, statusText: 'x' });
+      await settle();
+      await focus('dest');
+      expect(answers).toEqual([false]);
+      byId('module-retry')?.click();
+      await focus(null);
+      backend.match(() => true).forEach((r) => r.flush(moduleFixture('copy')));
+      await settle();
+      await focus('nope"]');
+      expect(answers).toEqual([false]);
+    });
+
+    it('a kept value and an unsupported option: the row, never the Remove button', async () => {
+      await open(syntheticModule({ known: { type: 'int' }, odd: { type: 'weird' as 'str' } }), {
+        params: { gone: 'x', known: 'text' },
+      });
+      document.body.append(fixture.nativeElement);
+      for (const name of ['gone', 'known', 'odd']) {
+        await focus(name);
+        expect(answers).toEqual([true]);
+        expect(active().dataset['kept'] ?? active().dataset['option']).toBe(name);
+      }
+    });
+  });
+
   describe('condition and settings', () => {
     const condition = { fact: 'distribution', operator: '!=', value: 'Ubuntu' } as const;
 

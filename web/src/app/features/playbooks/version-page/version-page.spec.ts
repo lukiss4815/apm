@@ -110,6 +110,7 @@ describe('VersionPage', () => {
   // Reset even when verify() throws, so one failing test does not break the next ones.
   afterEach(() => {
     try {
+      backend.match((r) => r.url.endsWith('/validations')); // see validation-history.spec.ts
       backend.verify();
     } finally {
       TestBed.resetTestingModule();

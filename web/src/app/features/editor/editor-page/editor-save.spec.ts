@@ -127,7 +127,8 @@ describe('EditorPage: save, reload, discard', () => {
     for (const request of modules) {
       request.flush(MODULES[decodeURIComponent(request.request.url.split('/').at(-1) as string)]);
     }
-    for (const request of previews()) {
+    // On a slow machine a newer state may already have cancelled a request.
+    for (const request of previews().filter((r) => !r.cancelled)) {
       request.flush({ yaml: 'yaml', errors: {} });
     }
     await harness.fixture.whenStable();

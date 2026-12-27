@@ -67,11 +67,12 @@
   <section>
     <h2>Validation</h2>
     <p data-testid="validation-status">
-      {{ validationLabels[v.validation.status] }}
+      <app-validation-badge [status]="v.validation.status" />
       @if (v.validation.checkedAt) {
         <span class="muted">(checked {{ v.validation.checkedAt | date: 'yyyy-MM-dd HH:mm' }})</span>
       }
     </p>
+    <app-validation-history [version]="v" />
   </section>
 
   <section>
