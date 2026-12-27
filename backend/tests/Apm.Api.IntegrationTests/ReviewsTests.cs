@@ -83,8 +83,16 @@ public sealed class ReviewsTests(ValidationHostFixture host) : IClassFixture<Val
     {
         var (_, versionId) = await Api.CreateInReviewAsync([host.Web]);
         host.Clock.Advance(TimeSpan.FromTicks(7)); // 0.7 µs
-
-        var review = await Api.ReviewOkAsync(versionId);
+        JsonElement review;
+        try
+        {
+            review = await Api.ReviewOkAsync(versionId);
+        }
+        finally
+        {
+            // Back to whole microseconds: the other tests of the class compare this clock with stored values.
+            host.Clock.Advance(TimeSpan.FromTicks(3));
+        }
 
         var stored = (await Api.GetVersionAsync(versionId)).GetProperty("review");
         Assert.Equal(stored.GetProperty("createdAt").GetRawText(), review.GetProperty("createdAt").GetRawText());
