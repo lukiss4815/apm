@@ -1,0 +1,64 @@
+<div class="header">
+  <h1>Pending reviews</h1>
+  @if (failure() !== 'forbidden') {
+    <button
+      mat-stroked-button
+      type="button"
+      [disabled]="loading()"
+      (click)="load()"
+      data-testid="refresh"
+    >
+      {{ failure() ? 'Retry' : 'Refresh' }}
+    </button>
+  }
+</div>
+
+@if (failure() === 'forbidden') {
+  <p data-testid="queue-forbidden">
+    Only users with the Reviewer role have a list of pending reviews. An administrator can assign
+    the role.
+  </p>
+  <a routerLink="/playbooks">Back to playbooks</a>
+} @else if (failure()) {
+  <p class="message" data-testid="queue-failed">The pending reviews could not be loaded.</p>
+} @else if (reviews(); as list) {
+  @if (list.length === 0) {
+    <p class="message" data-testid="queue-empty">No versions are waiting for your review.</p>
+  } @else {
+    <p class="message">Oldest first. Your own versions are not listed.</p>
+    <table mat-table [dataSource]="list" class="table" data-testid="queue-table">
+      <ng-container matColumnDef="playbook">
+        <th mat-header-cell *matHeaderCellDef>Playbook</th>
+        <td mat-cell *matCellDef="let r">
+          <a [routerLink]="['/reviews', r.versionId]" data-testid="queue-review">{{
+            r.playbookName
+          }}</a>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="version">
+        <th mat-header-cell *matHeaderCellDef>Version</th>
+        <td mat-cell *matCellDef="let r">v{{ r.versionNumber }}</td>
+      </ng-container>
+      <ng-container matColumnDef="author">
+        <th mat-header-cell *matHeaderCellDef>Author</th>
+        <td mat-cell *matCellDef="let r">{{ r.author.displayName }}</td>
+      </ng-container>
+      <ng-container matColumnDef="groups">
+        <th mat-header-cell *matHeaderCellDef>Target groups</th>
+        <td mat-cell *matCellDef="let r">
+          @for (g of r.targetGroups; track g.id; let last = $last) {
+            {{ g.name }}{{ last ? '' : ', ' }}
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="submitted">
+        <th mat-header-cell *matHeaderCellDef>Submitted</th>
+        <td mat-cell *matCellDef="let r">{{ r.submittedAt | date: 'yyyy-MM-dd HH:mm' }}</td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    </table>
+  }
+} @else {
+  <p class="message">Loading…</p>
+}

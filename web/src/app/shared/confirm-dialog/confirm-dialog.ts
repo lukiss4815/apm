@@ -5,6 +5,7 @@ import {
   MatDialogActions,
   MatDialogClose,
   MatDialogContent,
+  MatDialogRef,
   MatDialogTitle,
 } from '@angular/material/dialog';
 
@@ -14,7 +15,15 @@ export interface ConfirmDialogData {
   confirmLabel: string;
   /** Default: "Cancel". */
   cancelLabel?: string;
+  /**
+   * For actions that cannot be undone: the second click of a double click on the button that opened
+   * the dialog must neither confirm it (the new button can be under the pointer) nor close it.
+   */
+  guardDoubleClick?: boolean;
 }
+
+/** The longest double click with the default settings of Windows. */
+export const DOUBLE_CLICK_MS = 500;
 
 /** Yes/no dialog; closes with `true` on confirm. */
 @Component({
@@ -35,7 +44,7 @@ export interface ConfirmDialogData {
       <button
         mat-flat-button
         type="button"
-        [mat-dialog-close]="true"
+        (click)="confirm()"
         data-testid="confirm-dialog-confirm"
       >
         {{ data.confirmLabel }}
@@ -45,4 +54,19 @@ export interface ConfirmDialogData {
 })
 export class ConfirmDialog {
   protected readonly data = inject<ConfirmDialogData>(MAT_DIALOG_DATA);
+  private readonly dialogRef = inject<MatDialogRef<ConfirmDialog, boolean>>(MatDialogRef);
+  private readonly openedAt = Date.now();
+
+  constructor() {
+    if (this.data.guardDoubleClick) {
+      this.dialogRef.disableClose = true;
+      setTimeout(() => (this.dialogRef.disableClose = false), DOUBLE_CLICK_MS);
+    }
+  }
+
+  protected confirm(): void {
+    if (!this.data.guardDoubleClick || Date.now() - this.openedAt >= DOUBLE_CLICK_MS) {
+      this.dialogRef.close(true);
+    }
+  }
 }

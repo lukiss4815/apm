@@ -1,7 +1,13 @@
 import { Routes } from '@angular/router';
-import { PlaceholderPage } from '../../shared/placeholder-page/placeholder-page';
 
-// Placeholder until F5.
 export const reviewsRoutes: Routes = [
-  { path: '', component: PlaceholderPage, data: { title: 'Pending reviews' } },
+  {
+    path: '',
+    loadComponent: () =>
+      import('./review-queue-page/review-queue-page').then((m) => m.ReviewQueuePage),
+  },
+  {
+    path: ':versionId',
+    loadComponent: () => import('./review-page/review-page').then((m) => m.ReviewPage),
+  },
 ];

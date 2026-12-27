@@ -1,11 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ApiConfiguration } from '../../../../api/generated/api-configuration';
-import { PlaybookVersion } from '../../../../api/generated/models/playbook-version';
-import { ValidationRun } from '../../../../api/generated/models/validation-run';
-import { ValidationState } from '../../../../api/generated/models/validation-state';
-import { SKIP_NOT_FOUND_PAGE } from '../../../../core/http/error.interceptor';
+import { ApiConfiguration } from '../../api/generated/api-configuration';
+import { PlaybookVersion } from '../../api/generated/models/playbook-version';
+import { ValidationRun } from '../../api/generated/models/validation-run';
+import { ValidationState } from '../../api/generated/models/validation-state';
+import { SKIP_NOT_FOUND_PAGE } from '../../core/http/error.interceptor';
 import { ValidationHistory } from './validation-history';
 
 const T1 = '2026-12-01T10:00:00Z';
