@@ -100,6 +100,23 @@ public sealed class PlaybookRulesTests
         Assert.Equal(["Download"], Actions(Owner, v1, playbook, "Passed"));
     }
 
+    /// <summary>InReview: every Reviewer except the version author – Admin bypasses neither the role nor the self-review rule.</summary>
+    [Fact]
+    public void Review_is_offered_on_a_version_in_review_to_reviewers_who_are_not_its_author()
+    {
+        var adminWithoutReviewer = new User(Guid.NewGuid(), AppRoles.Author, AppRoles.Admin);
+        var ownerWithEveryRole = new User(Owner.Id, AppRoles.Author, AppRoles.Reviewer, AppRoles.Admin);
+        var (playbook, v1, v2) = Playbook();
+        WithOneTask(v1).Submit("yaml", Now);
+
+        Assert.Equal(["Review", "Download"], Actions(ReviewerOnly, v1, playbook, "Passed"));
+        Assert.Equal(["Review", "Download"], Actions(Admin, v1, playbook, "Passed"));
+        Assert.Equal(["Download"], Actions(OtherAuthor, v1, playbook, "Passed"));
+        Assert.Equal(["Download"], Actions(adminWithoutReviewer, v1, playbook, "Passed"));
+        Assert.Equal(["Download"], Actions(ownerWithEveryRole, v1, playbook, "Passed"));
+        Assert.DoesNotContain("Review", Actions(ReviewerOnly, v2, playbook)); // a Draft
+    }
+
     [Fact]
     public void Playbook_actions_follow_api_md_section_5()
     {
@@ -219,7 +236,8 @@ public sealed class PlaybookRulesTests
     [InlineData("trg_playbook_versions_guard", "No successful validation (syntax-check and ansible-lint) for the current YAML", ErrorCodes.ValidationRequired)]
     [InlineData("trg_playbook_versions_guard", "A version in status InReview is immutable", ErrorCodes.VersionNotDraft)]
     [InlineData("trg_validation_runs_check", "Only the author can validate a Draft", ErrorCodes.VersionNotDraft)]
-    public void B4_trigger_branches_map_by_function_and_message(string function, string message, string code)
+    [InlineData("trg_reviews_check", "Only a version in review can be reviewed (status is Approved)", ErrorCodes.VersionNotInReview)]
+    public void B4_and_B5_trigger_branches_map_by_function_and_message(string function, string message, string code)
     {
         var conflict = TriggerConflicts.Map(new DatabaseTriggerException(function, message), PlaybookTriggerCases.All);
 
@@ -232,6 +250,12 @@ public sealed class PlaybookRulesTests
         => Assert.Null(TriggerConflicts.Map(
             new DatabaseTriggerException("trg_playbooks_guard", "No successful validation (syntax-check and ansible-lint) for the current YAML"),
             PlaybookTriggerCases.All));
+
+    [Theory]
+    [InlineData("Only users with the Reviewer role can review")]
+    [InlineData("The author cannot review their own version")]
+    public void Other_branches_of_the_review_check_are_not_mapped(string message)
+        => Assert.Null(TriggerConflicts.Map(new DatabaseTriggerException("trg_reviews_check", message), PlaybookTriggerCases.All));
 
     [Fact]
     public void Role_branch_of_the_version_guard_is_not_mapped_by_any_case()
