@@ -5,7 +5,7 @@
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
 > **Teraz:** F5 – Web: recenzje · **Następny:** F6;
-> **Ostatnia aktualizacja:** 2026-12-27 (B5 – PR #56)
+> **Ostatnia aktualizacja:** 2026-12-27 (start F5)
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
 
@@ -29,7 +29,7 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 | 11 | F3c Edytor – podgląd, zapis, błędy | [11-F3c](stages/11-F3c-edytor-zapis.md) | F3b, B3 | `feat/f3c-editor-save` | ☑ | #53 | 2026-12-26 | |
 | 12 | F4 Web: walidacja i wysłanie | [12-F4](stages/12-F4-web-walidacja.md) | F3c, B4 | `feat/f4-web-validation` | ☑ | #55 | 2026-12-27 | |
 | 13 | B5 Recenzja, kolejka, audyt, E2E | [13-B5](stages/13-B5-recenzja-audyt.md) | B4 | `feat/b5-review-audit` | ☑ | #56 | 2026-12-27 | |
-| 14 | F5 Web: recenzje | [14-F5](stages/14-F5-web-recenzje.md) | F4, B5 | `feat/f5-web-reviews` | ☐ | | | |
+| 14 | F5 Web: recenzje | [14-F5](stages/14-F5-web-recenzje.md) | F4, B5 | `feat/f5-web-reviews` | ◐ | | | |
 | 15 | F6 Web: administracja | [15-F6](stages/15-F6-web-admin.md) | F5 | `feat/f6-web-admin` | ☐ | | | |
 | 16 | B6 Utwardzenie i CI | [16-B6](stages/16-B6-utwardzenie-ci.md) | B5, F6 | `feat/b6-hardening-ci` | ☐ | | | |
 | 17 | M1 Mobile: start, logowanie, kolejka | [17-M1](stages/17-M1-mobile-kolejka.md) | B5 | `feat/m1-mobile-queue` | ☐ | | | |
@@ -89,7 +89,9 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
-- 2026-12-27 – Weryfikacja ręczna B5 na działającym stosie – PASS; PR #56. #39 zostaje otwarte. Następny etap: F5.
+- 2026-12-27 – F5 zaimplementowany, czeka na weryfikację ręczną (razem z brakującymi krokami B5) i PR: `/code-review` (high) 3 uwagi *important*, poprawione z testami; headless Chrome na backendzie 41/41; 30 mutacji kodu wykrytych przez testy; initial 663,51 kB (+1,85 kB), testy 822/822.
+- 2026-12-27 – Start F5 (gałąź `feat/f5-web-reviews`); rozmiar initial przed etapem: 661,66 kB. #37 zamknięte (decyzja autora). Poprawiony wpis o weryfikacji ręcznej B5 (poniżej i w `stages/13`).
+- 2026-12-27 – Weryfikacja ręczna B5 na działającym stosie, PR #56. Sprawdzone ręcznie, PASS: kolejka, recenzja przez `author` 403, odrzucenie bez komentarza 400, odrzucenie 201, druga recenzja 409, audyt bez `playbookId` 403. Nie sprawdzone ręcznie: nowy szkic v2, zatwierdzenie przez `lead`, audyt z `playbookId`, recenzja własnej wersji – sprawdził je agent na działającym stosie (55/55), ręcznie razem z testem F5. #39 zostaje otwarte. Następny etap: F5.
 - 2026-12-27 – B5 zaimplementowany, czeka na weryfikację ręczną i PR: G9 przed startem 12 uwag (dokumenty poprawione w gałęzi, `agent-docs/reference/` bez zmian); `/code-review` (high) i `/security-review` bez uwag; próba na działającym stosie z tokenami Keycloak 55/55; 32 mutacje kodu: 31 wykrytych, 1 wskazała zbędny kod (usunięty); testy 1721 (0 błędów, 39 pominiętych). Nowe #39.
 - 2026-12-27 – Start B5 (gałąź `feat/b5-review-audit`).
 - 2026-12-27 – Weryfikacja ręczna F4 na backendzie – PASS; PR #55. Nowe #38; #36 i #37 zostają otwarte. Następny etap: B5.

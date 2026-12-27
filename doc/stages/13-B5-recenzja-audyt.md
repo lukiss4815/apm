@@ -106,12 +106,11 @@ Self-review admina: `admin` tworzy playbook, waliduje, wysyła, próbuje zatwier
   - 32 mutacje kodu: 31 wykrytych przez testy; jedna przeżyła i wskazała zbędne obcinanie czasu w `createReview`
     (usunięte). Przy okazji poprawiony test zależny od kolejności (wspólny zegar).
   - `/code-review` (high) i `/security-review`: bez uwag.
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** na działającym stosie, autor, 2026-12-27, wszystkie kroki PASS:
-  - kolejka recenzji; recenzja przez `author` → 403; odrzucenie bez komentarza → 400; odrzucenie → 201; druga
-    recenzja → 409;
-  - nowy szkic v2 w aplikacji web; zatwierdzenie przez `lead` → 201;
-  - audyt bez `playbookId` → 403, z `playbookId` → cała historia.
-  - Recenzję własnej wersji (`lead` i `admin`) sprawdził agent, nie ręcznie.
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** na działającym stosie, autor, 2026-12-27 (wpis poprawiony w F5):
+  - sprawdzone ręcznie, PASS: kolejka recenzji; recenzja przez `author` → 403; odrzucenie bez komentarza → 400;
+    odrzucenie → 201; druga recenzja → 409; audyt bez `playbookId` → 403;
+  - **nie** sprawdzone ręcznie: nowy szkic v2, zatwierdzenie przez `lead`, audyt z `playbookId`, recenzja własnej
+    wersji. Te kroki sprawdził agent na działającym stosie (55/55); ręcznie zostaną zrobione razem z testem F5.
 - **Otwarte sprawy (→ `PROGRESS.md`):** nowe #39 (daty z `+00:00` zamiast `Z`). Znane ograniczenie bez zmian:
   gałąź roli w `trg_reviews_check` daje 500 (api.md §6.2) – możliwa tylko przy równoległych żądaniach tego samego
   użytkownika z tokenami o różnych rolach.
