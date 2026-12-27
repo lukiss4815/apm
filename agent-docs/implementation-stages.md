@@ -128,12 +128,12 @@ Done in two sessions on the same branch (`feat/b3-playbooks-drafts-yaml`, one PR
   7. A tooling failure or timeout stores no validation run and writes no audit event; `ValidationState` follows ansible-integration.md §6.5 in every case (unit test per rule).
 
 ### B5 – Review, pending list, audit, end-to-end
-- **Read:** workflow.md (all), api.md §5–6.
+- **Read:** workflow.md (all), api.md §3–7, database.md §4 and §6 (review insert rule), reference/openapi.yaml (paths `/versions/{versionId}/reviews`, `/reviews/pending` and `/audit-events` and the schemas they use).
 - **Deliver:** review endpoint, pending reviews, audit events endpoint with filters and access rules, `allowedActions` **Review** (api.md §5) – the other actions exist since B3/B4; B5 checks them all in the end-to-end scenario (e.g. no `Archive` while a version is InReview).
 - **Acceptance:**
-  1. The scenario in workflow.md §8 runs as one integration test with the five test users.
+  1. The scenario in workflow.md §8 runs as one integration test with the five test users (`author`, `author2`, `reviewer`, `lead`, `admin`).
   2. Self-review → 403 `self_review_forbidden` (also for a user with Admin); reject without comment → 400.
-  3. Every operation writes exactly the audit events listed for it in workflow.md §2 and §7 (create playbook writes two: `playbook.created` + `version.draft_created`; every other operation one), with the listed `details` keys.
+  3. Every operation writes exactly the audit events listed for it in workflow.md §2 and §7 with the listed `details` keys. Create playbook writes two (`playbook.created` + `version.draft_created`), a module import one `module.imported` plus one `module.disabled` per enabled module that left `modules.json`, every other successful change one. Reads, preview, changes that change nothing, downloads of a version that is not Approved, and failed requests write none.
   4. Non-Admin calling `/audit-events` without `playbookId` → 403.
 
 ### B6 – Hardening and CI

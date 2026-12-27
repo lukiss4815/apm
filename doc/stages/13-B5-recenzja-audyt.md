@@ -82,7 +82,7 @@ Invoke-Apm reviewer "/api/v1/versions/$vid/reviews" POST @{ decision = 'Rejected
 Invoke-Apm reviewer "/api/v1/versions/$vid/reviews" POST @{ decision = 'Rejected'; comment = 'Missing handler' }
 Invoke-Apm lead     "/api/v1/versions/$vid/reviews" POST @{ decision = 'Approved' }           # 409 version_not_in_review
 Invoke-Apm author   "/api/v1/audit-events"                                                     # 403
-(Invoke-Apm author  "/api/v1/audit-events?playbookId=$($pb.id)").items | Select-Object action, createdAt
+(Invoke-Apm author  "/api/v1/audit-events?playbookId=$($pb.id)").items | Select-Object action, occurredAt
 ```
 Self-review admina: `admin` tworzy playbook, waliduje, wysyła, próbuje zatwierdzić → 403.
 
