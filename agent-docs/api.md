@@ -19,7 +19,7 @@
 | Unknown fields     | Request properties that are not in the contract are ignored, not rejected – e.g. a `name` sent in `HostGroupUpdate` changes nothing (host group names are immutable).                                                                                                                              |
 | List order         | Every list has a defined order: `/modules` by `fqcn` ascending, `/host-groups` by `name` ascending; the other lists as stated in §2 and §7.                                                                                                                                                         |
 | Deleted / archived | `204` without body. "Delete" on playbooks and host groups means **archive**.                                                                                                                                                                                                                        |
-| Permissions        | Detail resources (`Playbook`, `PlaybookVersion`, `HostGroup`) return `allowedActions` (§5). List summaries (`PlaybookSummary`, `VersionSummary`, `PendingReview`) do not; the client reads the detail resource.                                                                                     |
+| Permissions        | Detail resources (`Playbook`, `PlaybookVersion`, `HostGroup`) return `allowedActions` (§5). List summaries (`PlaybookSummary`, `VersionSummary`, `PendingReview`) do not; the client reads the detail resource. `ModuleSummary` has none either: module actions need the Admin role only.                                                                                     |
 
 ## 2. Endpoints
 
@@ -212,7 +212,7 @@ Not in the table (→ 500, error log): the role checks of `trg_playbook_versions
 
 ## 7. Paging, filtering, sorting
 
-- Paged lists (`/playbooks`, `/audit-events`): query `page` (1-based, default 1), `pageSize` (default 20, max 100). Response `{items, page, pageSize, totalCount}`. Out-of-range page → empty `items`, not an error.
+- Paged lists (`/playbooks`, `/audit-events`): query `page` (1-based, default 1), `pageSize` (default 20, max 100). Response `{items, page, pageSize, totalCount}`. Out-of-range page → empty `items`, not an error; `page` above 2147483647 (32-bit integer) → 400.
 - Small dictionaries (`/modules`, `/host-groups`, `/playbooks/{id}/versions`, `/reviews/pending`, `/versions/{versionId}/validations`) return plain arrays.
 - Filters are explicit query parameters from the contract; `search` is a case-insensitive substring match (`ILIKE`, input escaped); a `search` value with control characters (e.g. `%00`, `%0A`) is an invalid query value → 400 with the key `search` (B3b decision; PostgreSQL cannot take NUL in a text parameter). Unknown query parameters are ignored.
 - Sorting (`/playbooks` only): `sort=<field>_<asc|desc>` from the allowed list in the contract; default `updatedAt_desc`. `/audit-events` has no `sort` parameter: always `occurredAt` descending. Ties are broken by `id` (ascending, in every list) to keep paging stable. `name_asc` / `name_desc` compare the lowercased name in byte order (`lower(name) COLLATE "C"`), independent of the database's default collation, then `id` (B3b decision).

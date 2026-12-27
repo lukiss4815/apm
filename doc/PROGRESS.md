@@ -5,7 +5,7 @@
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
 > **Teraz:** F6 – Web: administracja · **Następny:** B6;
-> **Ostatnia aktualizacja:** 2026-12-28 (F5 – PR #57)
+> **Ostatnia aktualizacja:** 2026-12-28 (F6 zaimplementowany, przed weryfikacją ręczną)
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
 
@@ -30,7 +30,7 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 | 12 | F4 Web: walidacja i wysłanie | [12-F4](stages/12-F4-web-walidacja.md) | F3c, B4 | `feat/f4-web-validation` | ☑ | #55 | 2026-12-27 | |
 | 13 | B5 Recenzja, kolejka, audyt, E2E | [13-B5](stages/13-B5-recenzja-audyt.md) | B4 | `feat/b5-review-audit` | ☑ | #56 | 2026-12-27 | |
 | 14 | F5 Web: recenzje | [14-F5](stages/14-F5-web-recenzje.md) | F4, B5 | `feat/f5-web-reviews` | ☑ | #57 | 2026-12-28 | |
-| 15 | F6 Web: administracja | [15-F6](stages/15-F6-web-admin.md) | F5 | `feat/f6-web-admin` | ☐ | | | |
+| 15 | F6 Web: administracja | [15-F6](stages/15-F6-web-admin.md) | F5 | `feat/f6-web-admin` | ◐ | | | |
 | 16 | B6 Utwardzenie i CI | [16-B6](stages/16-B6-utwardzenie-ci.md) | B5, F6 | `feat/b6-hardening-ci` | ☐ | | | |
 | 17 | M1 Mobile: start, logowanie, kolejka | [17-M1](stages/17-M1-mobile-kolejka.md) | B5 | `feat/m1-mobile-queue` | ☐ | | | |
 | 18 | M2 Mobile: recenzja | [18-M2](stages/18-M2-mobile-recenzja.md) | M1 | `feat/m2-mobile-review` | ☐ | | | |
@@ -84,11 +84,15 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 37 | F4 | ~~Wyjście z edytora nie pyta o wpisany tekst, którego nie da się wysłać (np. `abc` w pustym polu liczbowym, słownik z powtórzonym kluczem): taki tekst jest poza stanem, a frontend.md §6 definiuje *dirty* przez stan (od F3). W F4 poprawione tylko „Reload latest” i sprawdzenie po wysłaniu (`/code-review`); strażnik wyjścia wymaga zmiany specyfikacji~~ | F5 | zamknięte (F5, decyzja autora) – strażnik wyjścia i `beforeunload` pytają też o taki tekst, tym samym warunkiem co „Reload latest”; definicja *dirty* bez zmian (frontend.md §6). Warunek liczy tylko tekst wpisany przez użytkownika: zapisana liczba całkowita spoza bezpiecznego zakresu blokuje Save, ale nie wywołuje pytania. Testy w `editor-page.spec.ts` i `params-form.spec.ts` |
 | 38 | F4 | Problemy z ansible-lint pokazują tylko komunikat SARIF (`Task/Handler: <nazwa>`), więc użytkownik nie widzi, czego chce reguła: `SarifParser` pomija `shortDescription` reguły (`runs[0].tool.driver.rules[]`, np. `no-changed-when` → „Commands should not change things if nothing needs doing.”). ansible-integration.md §6.2 każe czytać `message.text`, więc najpierw zmiana dokumentacji (G4) | B6 | otwarte |
 | 39 | B5 | api.md §1 obiecuje daty UTC z `Z` (`2026-11-10T07:30:00Z`), a API wypisuje `+00:00` (np. `2026-12-27T16:37:56.695774+00:00`; sprawdzone na działającym stosie dla `occurredAt` i `createdAt`). To ta sama chwila i poprawny RFC 3339, ale tekst różni się od dokumentu i przykładów. Dotyczy wszystkich endpointów, nie tylko B5: wspólny konwerter JSON z testem albo poprawka api.md §1 (G4) | B6 (decyzja: zmienić API czy dokument) | otwarte |
+| 40 | F6 | `AuditEvent` zawiera tylko id playbooka i wersji, bez nazwy i numeru wersji, więc wiersze dziennika audytu pokazują skrócone id; nazwę widać tylko przy aktywnym filtrze. API nie mówi też, że wersja z wcześniejszego zdarzenia została usunięta. Zmiana wymaga kontraktu (G4) | B6 (decyzja: zostawić czy zmienić kontrakt) | otwarte |
+| 41 | F6 | Limit opisu grupy hostów (500): kontrakt i `schema.sql` liczą znaki (code points), a backend (`MaxLength`) jednostki UTF-16, więc odrzuca krótszy tekst z emoji. Web liczy jak backend. Ujednolicić backend z kontraktem, potem web | B6 | otwarte |
 
 ## Dziennik
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
+- 2026-12-28 – F6 zaimplementowany, czeka na weryfikację ręczną i PR: `/code-review` (high) 1 uwaga *important*, poprawiona z testami; headless Chrome na backendzie 55/55; 10 mutacji kodu wykrytych przez testy; initial 657,85 kB (−5,66 kB), testy 975/975. Nowe #40 i #41.
+- 2026-12-28 – Start F6 (gałąź `feat/f6-web-admin`); rozmiar initial przed etapem: 663,51 kB.
 - 2026-12-28 – Weryfikacja ręczna F5 na działającym stosie – PASS (razem z pozostałymi krokami B5); komunikat w drugiej karcie sprawdził agent w Chrome, nie ręcznie; PR #57. Następny etap: F6.
 - 2026-12-27 – F5 zaimplementowany, czeka na weryfikację ręczną (razem z brakującymi krokami B5) i PR: `/code-review` (high) 3 uwagi *important*, poprawione z testami; headless Chrome na backendzie 41/41; 30 mutacji kodu wykrytych przez testy; initial 663,51 kB (+1,85 kB), testy 822/822.
 - 2026-12-27 – Start F5 (gałąź `feat/f5-web-reviews`); rozmiar initial przed etapem: 661,66 kB. #37 zamknięte (decyzja autora). Poprawiony wpis o weryfikacji ręcznej B5 (poniżej i w `stages/13`).
