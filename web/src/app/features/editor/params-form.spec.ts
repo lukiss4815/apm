@@ -181,6 +181,18 @@ describe('ParamsForm', () => {
     },
   );
 
+  it('a dict with a repeated key is typed text that is not sent', () => {
+    const form = attached(syntheticModule({ env: { type: 'dict' } }));
+    expect(form.hasUnsentText()).toBe(false);
+    const rows = [
+      { key: 'a', value: '1' },
+      { key: 'a', value: '2' },
+    ];
+    set(form, 'env', rows);
+    expect(form.toParams()).toEqual({});
+    expect(form.hasUnsentText()).toBe(true);
+  });
+
   it('a missing required option is an error but does not block Save', () => {
     const form = attached(moduleFixture('copy'));
     expect(form.controls.fields.controls['dest'].hasError('required')).toBe(true);
@@ -290,6 +302,7 @@ describe('ParamsForm', () => {
       { name: 'uid', reason: 'misfit', text: '9007199254740992', inexact: true },
     ]);
     expect(form.blocksSave()).toBe(true);
+    expect(form.hasUnsentText()).toBe(false);
     form.removeKept('uid');
     expect(form.blocksSave()).toBe(false);
     expect(form.toParams()).toEqual({ name: 'a' });

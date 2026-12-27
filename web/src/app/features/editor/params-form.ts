@@ -332,10 +332,12 @@ export class ParamsForm extends FormGroup<{
 
   /** A value that cannot be sent as its JSON type (frontend.md §6). Other errors do not block. */
   blocksSave(): boolean {
-    return (
-      Object.keys(this.controls.fields.controls).some((name) => this.isUnconvertible(name)) ||
-      hasInexactInteger(this.controls.kept.value)
-    );
+    return this.hasUnsentText() || hasInexactInteger(this.controls.kept.value);
+  }
+
+  /** Typed text that is left out of `toParams()`; unlike a stored value it exists only here. */
+  hasUnsentText(): boolean {
+    return Object.keys(this.controls.fields.controls).some((name) => this.isUnconvertible(name));
   }
 
   private isUnconvertible(name: string): boolean {
