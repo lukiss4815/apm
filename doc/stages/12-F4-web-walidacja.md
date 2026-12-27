@@ -68,8 +68,8 @@ ansible-tooling` → Validate → komunikat → `docker compose start ansible-to
 
 - **Sesje:** 1 sesja agenta (2026-12-26): plan (jedna poprawka i jedna zmiana autora), implementacja, `/code-review`,
   dwie poprawki.
-- **PR:** #
-- **Data scalenia:** 
+- **PR:** #55
+- **Data scalenia:** 2026-12-27
 - **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** bez nowych wierszy AD/D, bez nowych zależności, kontrakt bez zmian.
   - Reguły, których dokumenty nie podawały, zatwierdzone w planie i dopisane do frontend.md §5–§8:
     walidacja i wysłanie nie mają `rowVersion`, więc edytor sam porównuje szkic przez `getVersion` – po każdej
@@ -96,5 +96,7 @@ ansible-tooling` → Validate → komunikat → `docker compose start ansible-to
   - Odpowiedzi symulowane: walidacja 400, 404, 409, 500; wysłanie 400, 403, 409 `version_not_draft`, 500; problem
     z polem pod *Advanced options* (prawdziwe problemy z tych prób miały `field: null`). Tylko w testach: 401 i 429
     przy wysłaniu.
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
-- **Otwarte sprawy (→ `PROGRESS.md`):** nowe #36 i #37.
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** na backendzie, autor, 2026-12-27, wszystkie kroki PASS:
+  - wyłączone przyciski z powodem; `no-changed-when` przy zadaniu i klik w problem; Outdated po zapisie;
+  - Passed i Submit; zatrzymany tooling; dialog potwierdzenia; In review z historią przebiegów; Wstecz.
+- **Otwarte sprawy (→ `PROGRESS.md`):** nowe #36, #37 i #38.
