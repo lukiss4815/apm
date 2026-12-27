@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
-import { MatButton } from '@angular/material/button';
+import { MatAnchor, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { finalize, Subscription } from 'rxjs';
@@ -8,6 +8,7 @@ import { ApiConfiguration } from '../../../api/generated/api-configuration';
 import { getVersion } from '../../../api/generated/fn/versions/get-version';
 import { PlaybookVersion } from '../../../api/generated/models/playbook-version';
 import { VersionAction } from '../../../api/generated/models/version-action';
+import { CurrentUserService } from '../../../core/auth/current-user.service';
 import { DraftDiscard } from '../../../shared/draft-discard/draft-discard';
 import { StatusChip } from '../../../shared/status-chip/status-chip';
 import { VersionDetails } from '../../../shared/version-details/version-details';
@@ -19,7 +20,7 @@ import { VersionYamlState } from '../../../shared/version-yaml/version-yaml-stat
  */
 @Component({
   selector: 'app-version-page',
-  imports: [RouterLink, MatButton, MatIcon, StatusChip, VersionDetails],
+  imports: [RouterLink, MatAnchor, MatButton, MatIcon, StatusChip, VersionDetails],
   providers: [VersionYamlState],
   templateUrl: './version-page.html',
   styleUrl: './version-page.scss',
@@ -31,6 +32,8 @@ export class VersionPage {
   private readonly destroyRef = inject(DestroyRef);
   private readonly draftDiscard = inject(DraftDiscard);
   protected readonly yaml = inject(VersionYamlState);
+  /** Only for the link to the admin screen (navigation, frontend.md §1). */
+  protected readonly currentUser = inject(CurrentUserService);
 
   /** Route parameter `:id`. */
   readonly id = input.required<string>();

@@ -6,6 +6,7 @@ import { ApiConfiguration } from '../../../api/generated/api-configuration';
 import { Playbook } from '../../../api/generated/models/playbook';
 import { PlaybookAction } from '../../../api/generated/models/playbook-action';
 import { VersionSummary } from '../../../api/generated/models/version-summary';
+import { CurrentUserService } from '../../../core/auth/current-user.service';
 import { SKIP_NOT_FOUND_PAGE } from '../../../core/http/error.interceptor';
 import { NotificationService } from '../../../core/http/notification.service';
 import { VersionYamlService } from '../../../shared/version-yaml/version-yaml';
@@ -234,5 +235,17 @@ describe('PlaybookPage', () => {
     backend.expectOne(`${API}/api/v1/playbooks/${ID}/versions`).flush(versions);
     fixture.detectChanges();
     expect(has(el, 'action-create-draft')).toBe(false);
+  });
+
+  it('links to the audit log of this playbook only for an Admin', async () => {
+    const el = await render([]);
+    const link = () => el.querySelector('[data-testid="audit-link"]');
+    const me = TestBed.inject(CurrentUserService).me;
+    me.set({ id: 'u', displayName: 'U', email: null, roles: ['Author', 'Reviewer'] });
+    fixture.detectChanges();
+    expect(link()).toBeNull();
+    me.set({ id: 'u', displayName: 'U', email: null, roles: ['Admin'] });
+    fixture.detectChanges();
+    expect(link()?.getAttribute('href')).toBe(`/admin/audit?playbookId=${ID}`);
   });
 });

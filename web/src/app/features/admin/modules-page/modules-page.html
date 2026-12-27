@@ -1,0 +1,85 @@
+<div class="header">
+  <h1>Modules</h1>
+  <button
+    mat-flat-button
+    type="button"
+    [disabled]="blocked()"
+    (click)="import.start()"
+    data-testid="import"
+  >
+    <mat-icon>sync</mat-icon>
+    {{ import.running() ? 'Importing…' : 'Import modules' }}
+  </button>
+</div>
+<p class="message">
+  An import reads the configured modules again from the installed Ansible. Disabled modules stay
+  disabled, and modules that are no longer configured are disabled. After an Ansible upgrade,
+  existing drafts can need changes.
+</p>
+
+@if (import.running()) {
+  <p class="notice" role="status" data-testid="import-running">
+    The import is running. This can take more than a minute. You can leave this page, but do not
+    reload or close the tab.
+  </p>
+} @else if (import.outcome(); as outcome) {
+  <p class="notice" [class]="outcome.kind" role="alert" data-testid="import-outcome">
+    {{ outcome.text }}
+    @if (outcome.kind === 'unknown') {
+      A finished import is recorded in the
+      <a
+        routerLink="/admin/audit"
+        [queryParams]="{ action: 'module.imported' }"
+        data-testid="import-audit"
+        >audit log</a
+      >. Importing again is safe.
+    }
+  </p>
+}
+@if (notice(); as text) {
+  <p class="notice unknown" role="alert" data-testid="modules-notice">{{ text }}</p>
+}
+
+@if (failed()) {
+  <p class="message" data-testid="modules-failed">The modules could not be loaded.</p>
+  <button mat-stroked-button type="button" (click)="load()" data-testid="retry">Retry</button>
+} @else if (modules(); as list) {
+  @if (list.length === 0) {
+    <p class="message" data-testid="modules-empty">The catalog is empty. Import the modules.</p>
+  } @else {
+    <table mat-table [dataSource]="list" class="table" data-testid="modules-table">
+      <ng-container matColumnDef="fqcn">
+        <th mat-header-cell *matHeaderCellDef>Module</th>
+        <td mat-cell *matCellDef="let m">
+          <code>{{ m.fqcn }}</code>
+          @if (!m.isEnabled) {
+            <span class="inactive" data-testid="module-disabled">Disabled</span>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="description">
+        <th mat-header-cell *matHeaderCellDef>Description</th>
+        <td mat-cell *matCellDef="let m"><app-ansible-markup [text]="m.shortDescription" /></td>
+      </ng-container>
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef></th>
+        <td mat-cell *matCellDef="let m" class="row-actions">
+          <button
+            mat-button
+            type="button"
+            [disabled]="blocked()"
+            [attr.aria-label]="(m.isEnabled ? 'Disable ' : 'Enable ') + m.fqcn"
+            (click)="toggle(m)"
+            data-testid="module-toggle"
+          >
+            {{ m.isEnabled ? 'Disable' : 'Enable' }}
+          </button>
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    </table>
+  }
+} @else {
+  <p class="message">Loading…</p>
+}

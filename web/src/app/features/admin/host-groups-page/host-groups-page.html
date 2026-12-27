@@ -1,0 +1,70 @@
+<div class="header">
+  <h1>Host groups</h1>
+  <button mat-flat-button type="button" (click)="create()" data-testid="new-group">
+    <mat-icon>add</mat-icon>
+    New host group
+  </button>
+</div>
+<p class="message">
+  Names of Ansible inventory groups that playbooks can target. APM does not manage hosts.
+</p>
+
+@if (notice(); as text) {
+  <p class="notice unknown" role="alert" data-testid="groups-notice">{{ text }}</p>
+}
+
+@if (failed()) {
+  <p class="message" data-testid="groups-failed">The host groups could not be loaded.</p>
+  <button mat-stroked-button type="button" (click)="load()" data-testid="retry">Retry</button>
+} @else if (groups(); as list) {
+  @if (list.length === 0) {
+    <p class="message" data-testid="groups-empty">No host groups exist yet.</p>
+  } @else {
+    <table mat-table [dataSource]="list" class="table" data-testid="groups-table">
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef>Name</th>
+        <td mat-cell *matCellDef="let g">
+          <code data-testid="group-name">{{ g.name }}</code>
+          @if (g.isArchived) {
+            <span class="inactive" data-testid="group-archived">Archived</span>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="description">
+        <th mat-header-cell *matHeaderCellDef>Description</th>
+        <td mat-cell *matCellDef="let g">{{ g.description ?? '–' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef></th>
+        <td mat-cell *matCellDef="let g" class="row-actions">
+          @if (can(g, 'Update')) {
+            <button
+              mat-button
+              type="button"
+              [disabled]="busy()"
+              (click)="edit(g)"
+              data-testid="group-edit"
+            >
+              Edit description
+            </button>
+          }
+          @if (can(g, 'Archive')) {
+            <button
+              mat-button
+              type="button"
+              [disabled]="busy()"
+              (click)="archive(g)"
+              data-testid="group-archive"
+            >
+              Archive
+            </button>
+          }
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    </table>
+  }
+} @else {
+  <p class="message">Loading…</p>
+}

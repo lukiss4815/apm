@@ -8,6 +8,7 @@ import { PlaybookVersion } from '../../../api/generated/models/playbook-version'
 import { VersionAction } from '../../../api/generated/models/version-action';
 import { ValidationState } from '../../../api/generated/models/validation-state';
 import { VersionStatus } from '../../../api/generated/models/version-status';
+import { CurrentUserService } from '../../../core/auth/current-user.service';
 import { SKIP_NOT_FOUND_PAGE } from '../../../core/http/error.interceptor';
 import { NotificationService } from '../../../core/http/notification.service';
 import { VersionYamlService } from '../../../shared/version-yaml/version-yaml';
@@ -373,5 +374,17 @@ describe('VersionPage', () => {
     const el = fixture.nativeElement as HTMLElement;
     const text = el.querySelector('[data-testid="validation-status"]')?.textContent?.trim();
     expect(text).toBe(label);
+  });
+
+  it('links to the audit log of this version only for an Admin', async () => {
+    const el = await render('Approved');
+    const link = () => el.querySelector('[data-testid="audit-link"]');
+    const me = TestBed.inject(CurrentUserService).me;
+    me.set({ id: 'u', displayName: 'U', email: null, roles: ['Author', 'Reviewer'] });
+    fixture.detectChanges();
+    expect(link()).toBeNull();
+    me.set({ id: 'u', displayName: 'U', email: null, roles: ['Admin'] });
+    fixture.detectChanges();
+    expect(link()?.getAttribute('href')).toBe(`/admin/audit?versionId=${ID}`);
   });
 });
