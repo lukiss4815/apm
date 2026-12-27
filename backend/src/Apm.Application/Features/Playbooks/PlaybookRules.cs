@@ -33,6 +33,12 @@ internal static class PlaybookErrors
 
     public static AppException ValidationRequired() =>
         new(ErrorCodes.ValidationRequired, "Validate the current content successfully before submitting.");
+
+    public static AppException SelfReviewForbidden() =>
+        new(ErrorCodes.SelfReviewForbidden, "The author of a version cannot review it.");
+
+    public static AppException VersionNotInReview() =>
+        new(ErrorCodes.VersionNotInReview, "Only a version in review can be approved or rejected.");
 }
 
 /// <summary>
@@ -89,11 +95,17 @@ public static class PlaybookTriggerCases
         TriggerConflicts.ValidationRunsCheck, "Only the author can validate a Draft",
         ErrorCodes.VersionNotDraft, "The version is no longer a Draft.");
 
+    // Review: only the status branch. The self-review branch cannot be reached (the author of a version never changes and the
+    // handler checks it), and the role branch is not in the table of api.md §6.2.
+    public static readonly TriggerCase ReviewOfVersionNotInReview = new(
+        TriggerConflicts.ReviewsCheck, "Only a version in review can be reviewed",
+        ErrorCodes.VersionNotInReview, "The version was reviewed by someone else in the meantime.");
+
     public static IReadOnlyList<TriggerCase> All { get; } =
     [
         GroupArchived, VersionOfArchivedPlaybook, ChildrenOfNonDraft, UpdateOfNonDraft, DeleteOfNonDraft, DeleteOfFirstVersion,
         ArchiveWithVersionInReview, SubmitOfArchivedPlaybook, SubmitWithoutTaskOrGroup, SubmitWithoutValidation,
-        ValidationRunOfNonDraft,
+        ValidationRunOfNonDraft, ReviewOfVersionNotInReview,
     ];
 }
 

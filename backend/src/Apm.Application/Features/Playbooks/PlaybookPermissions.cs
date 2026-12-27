@@ -47,8 +47,8 @@ public static class PlaybookPermissions
 }
 
 /// <summary>
-/// <c>allowedActions</c> of a version (api.md §5, workflow.md §4): Edit, Validate, Submit, Delete and Download (Review comes
-/// in B5). The handlers use the same predicates.
+/// <c>allowedActions</c> of a version (api.md §5, workflow.md §4): Edit, Validate, Submit, Delete, Review and Download. The
+/// handlers use the same predicates.
 /// </summary>
 public static class VersionPermissions
 {
@@ -56,6 +56,7 @@ public static class VersionPermissions
     public const string Validate = "Validate";
     public const string Submit = "Submit";
     public const string Delete = "Delete";
+    public const string Review = "Review";
     public const string Download = "Download";
 
     public static bool IsVersionAuthor(ICurrentUser user, PlaybookVersion version) => version.CreatedBy == user.Id;
@@ -73,6 +74,10 @@ public static class VersionPermissions
     /// <summary>Discard: the version author or an Admin.</summary>
     public static bool CanDelete(ICurrentUser user, PlaybookVersion version) =>
         IsVersionAuthor(user, version) || user.HasRole(AppRoles.Admin);
+
+    /// <summary>Review: a Reviewer who is not the version author – Admin does not bypass either rule.</summary>
+    public static bool CanReview(ICurrentUser user, PlaybookVersion version) =>
+        user.HasRole(AppRoles.Reviewer) && !IsVersionAuthor(user, version);
 
     /// <summary>
     /// In the order of the contract enum <c>VersionAction</c>. <c>Submit</c> = as <c>Edit</c> ∧
@@ -101,6 +106,12 @@ public static class VersionPermissions
         if (editable && version.VersionNumber > 1 && CanDelete(user, version))
         {
             actions.Add(Delete);
+        }
+
+        // A playbook with a version InReview cannot be archived, so the archived check only mirrors the handler.
+        if (version.Status == VersionStatus.InReview && !playbook.IsArchived && CanReview(user, version))
+        {
+            actions.Add(Review);
         }
 
         actions.Add(Download);

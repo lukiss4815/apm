@@ -65,6 +65,7 @@ public static class TriggerConflicts
     public const string PlaybookVersionsGuard = "trg_playbook_versions_guard";
     public const string PlaybooksGuard = "trg_playbooks_guard";
     public const string ValidationRunsCheck = "trg_validation_runs_check";
+    public const string ReviewsCheck = "trg_reviews_check";
 
     /// <summary>The 409 of the first matching case, otherwise <c>null</c> and the caller rethrows.</summary>
     public static DatabaseGuardConflictException? Map(DatabaseTriggerException exception, IReadOnlyList<TriggerCase> cases)
