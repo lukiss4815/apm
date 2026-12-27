@@ -105,6 +105,12 @@ export class DraftPreview {
     }
   }
 
+  /** Requests the same state again: the playbook was renamed, so its YAML is another one. */
+  refresh(): void {
+    this.requested = null;
+    this.resumed.next();
+  }
+
   private request(
     versionId: string,
     sent: SentState,

@@ -4,8 +4,8 @@
 (`WORKFLOW.md` §2): na starcie etapu (ten etap → ◐, poprzedni → ☑ z numerem PR i datą) oraz gdy
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
-> **Teraz:** F4 – Web: walidacja i wysłanie · **Następny:** B5;
-> **Ostatnia aktualizacja:** 2026-12-26 (F3c – PR #53)
+> **Teraz:** B5 – Recenzja, kolejka, audyt, E2E · **Następny:** F5;
+> **Ostatnia aktualizacja:** 2026-12-27 (F4 – PR #55)
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
 
@@ -27,7 +27,7 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 | 9 | F3a Edytor – struktura | [09-F3a](stages/09-F3a-edytor-struktura.md) | F2 | `feat/f3a-editor-structure` | ☑ | #51 | 2026-12-26 | |
 | 10 | F3b Edytor – formularze modułów | [10-F3b](stages/10-F3b-edytor-formularze.md) | F3a, B2 | `feat/f3b-editor-forms` | ☑ | #52 | 2026-12-26 | |
 | 11 | F3c Edytor – podgląd, zapis, błędy | [11-F3c](stages/11-F3c-edytor-zapis.md) | F3b, B3 | `feat/f3c-editor-save` | ☑ | #53 | 2026-12-26 | |
-| 12 | F4 Web: walidacja i wysłanie | [12-F4](stages/12-F4-web-walidacja.md) | F3c, B4 | `feat/f4-web-validation` | ☐ | | | |
+| 12 | F4 Web: walidacja i wysłanie | [12-F4](stages/12-F4-web-walidacja.md) | F3c, B4 | `feat/f4-web-validation` | ☑ | #55 | 2026-12-27 | |
 | 13 | B5 Recenzja, kolejka, audyt, E2E | [13-B5](stages/13-B5-recenzja-audyt.md) | B4 | `feat/b5-review-audit` | ☐ | | | |
 | 14 | F5 Web: recenzje | [14-F5](stages/14-F5-web-recenzje.md) | F4, B5 | `feat/f5-web-reviews` | ☐ | | | |
 | 15 | F6 Web: administracja | [15-F6](stages/15-F6-web-admin.md) | F5 | `feat/f6-web-admin` | ☐ | | | |
@@ -80,11 +80,17 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 33 | B4 | Zaakceptowany wyścig walidacji (`/code-review` B4b #4): przy dwóch walidacjach jednego szkicu w toku wygrywa ta, która zapisze się później (`created_at` brane przy zapisie, ansible-integration.md §6.3, D-16(6)) – jeśli to starsza treść, szkic pokazuje `Outdated` mimo aktualnego `Passed` i autor musi walidować ponownie. Nic błędnego się nie zapisuje (wysłanie i tak sprawdza hash). Zmiana (np. nie zapisywać przebiegów, gdy treść szkicu zmieniła się w trakcie wywołania tooling) wymaga najpierw decyzji specyfikacji (G4) – dziś byłaby sprzeczna z §6.3 | B6 (decyzja: zostawić czy zmienić specyfikację) | otwarte |
 | 34 | CI | Job CI `backend` raz nie przeszedł, bo obraz `postgres:18.7` nie został pobrany, a log nie podał przyczyny – pobierać obraz w osobnym kroku z ponowieniem (retry) przed testami | B6 | otwarte |
 | 35 | F3b | ~~Test `app.config.spec.ts` („Back refused by the editor…”, z F3a) jest na granicy domyślnego limitu 5 s: na obciążonej maszynie pełne `npm test` kończy się timeoutem (5,1–5,5 s), także na `main` bez zmian F3b; ok. 3 s to leniwe wczytanie listy playbooków~~ | F3b | zamknięte (F3b) – jawny limit 20 s tylko dla tego testu, asercje bez zmian; pełne `npm test` 467/467 |
+| 36 | F4 | Znane ograniczenie wysłania: `submitVersion` nie ma `rowVersion`. Edytor porównuje szkic tuż przed wysłaniem, ale jeśli w czasie jednego żądania inna karta zapisze szkic **i** uzyska Passed, wysłana zostanie tamta treść (sam zapis kończy się 409 `validation_required`). Zamknąć to może tylko `rowVersion` w kontrakcie (G4; frontend.md §6) | B6 (decyzja: zostawić czy zmienić kontrakt) | otwarte |
+| 37 | F4 | Wyjście z edytora nie pyta o wpisany tekst, którego nie da się wysłać (np. `abc` w pustym polu liczbowym, słownik z powtórzonym kluczem): taki tekst jest poza stanem, a frontend.md §6 definiuje *dirty* przez stan (od F3). W F4 poprawione tylko „Reload latest” i sprawdzenie po wysłaniu (`/code-review`); strażnik wyjścia wymaga zmiany specyfikacji | F5 (decyzja: czy rozszerzyć definicję) | otwarte |
+| 38 | F4 | Problemy z ansible-lint pokazują tylko komunikat SARIF (`Task/Handler: <nazwa>`), więc użytkownik nie widzi, czego chce reguła: `SarifParser` pomija `shortDescription` reguły (`runs[0].tool.driver.rules[]`, np. `no-changed-when` → „Commands should not change things if nothing needs doing.”). ansible-integration.md §6.2 każe czytać `message.text`, więc najpierw zmiana dokumentacji (G4) | B6 | otwarte |
 
 ## Dziennik
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
+- 2026-12-27 – Weryfikacja ręczna F4 na backendzie – PASS; PR #55. Nowe #38; #36 i #37 zostają otwarte. Następny etap: B5.
+- 2026-12-26 – F4 zaimplementowany, czeka na weryfikację ręczną i PR: `/code-review` (high) 2 uwagi *important*, poprawione z testami (2186b9d); headless Chrome na backendzie 56/56; 70 mutacji kodu wykrytych przez testy; initial 661,66 kB (bez zmian), testy 732/732. Nowe #36 i #37.
+- 2026-12-26 – Start F4 (gałąź `feat/f4-web-validation`); rozmiar initial przed etapem: 661,66 kB.
 - 2026-12-26 – Weryfikacja ręczna F3c na backendzie – PASS; PR #53. Następny etap: F4.
 - 2026-12-26 – F3c zaimplementowany, czeka na weryfikację ręczną i PR: `/code-review` 3 uwagi *important*, poprawione z testami (23c6284); headless Chrome na backendzie 65/65; 48 mutacji kodu wykrytych przez testy; initial 661,66 kB (+0,16 kB). Zamknięte #12 i #30, testy 578/578.
 - 2026-12-26 – Start F3c (gałąź `feat/f3c-editor-save`); rozmiar initial przed etapem: 661,50 kB (#30).

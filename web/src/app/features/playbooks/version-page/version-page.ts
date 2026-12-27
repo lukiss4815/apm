@@ -9,12 +9,13 @@ import { ApiConfiguration } from '../../../api/generated/api-configuration';
 import { getVersion } from '../../../api/generated/fn/versions/get-version';
 import { PlaybookTask } from '../../../api/generated/models/playbook-task';
 import { PlaybookVersion } from '../../../api/generated/models/playbook-version';
-import { ValidationState } from '../../../api/generated/models/validation-state';
 import { VersionAction } from '../../../api/generated/models/version-action';
 import { DraftDiscard } from '../../../shared/draft-discard/draft-discard';
 import { StatusChip } from '../../../shared/status-chip/status-chip';
+import { ValidationBadge } from '../../../shared/validation-badge/validation-badge';
 import { VersionYamlFile, VersionYamlService } from '../../../shared/version-yaml/version-yaml';
 import { YamlViewer } from '../../../shared/yaml-viewer/yaml-viewer';
+import { ValidationHistory } from './validation-history/validation-history';
 
 interface LoadedYaml {
   file: VersionYamlFile;
@@ -22,15 +23,23 @@ interface LoadedYaml {
 }
 
 /**
- * `/versions/:id` (read-only): tasks, YAML, validation state, review. No validation runs list
- * (F4, D-15). YAML rules (frontend.md §5, D-15): Draft/InReview/Rejected load it automatically;
+ * `/versions/:id` (read-only): tasks, YAML, validation state and runs, review. YAML rules (frontend.md §5, D-15): Draft/InReview/Rejected load it automatically;
  * an Approved version loads it only after "Show YAML", which is an audited download. For submitted
  * (immutable) versions the loaded response is kept, so a later Download saves it without a second
  * request; a Draft always fetches again.
  */
 @Component({
   selector: 'app-version-page',
-  imports: [RouterLink, DatePipe, MatButton, MatIcon, StatusChip, YamlViewer],
+  imports: [
+    RouterLink,
+    DatePipe,
+    MatButton,
+    MatIcon,
+    StatusChip,
+    ValidationBadge,
+    ValidationHistory,
+    YamlViewer,
+  ],
   templateUrl: './version-page.html',
   styleUrl: './version-page.scss',
 })
@@ -52,12 +61,6 @@ export class VersionPage {
   protected readonly downloading = signal(false);
   protected readonly discarding = signal(false);
   protected readonly loadFailed = signal(false);
-  protected readonly validationLabels: Record<ValidationState['status'], string> = {
-    NotRun: 'Not run',
-    Passed: 'Passed',
-    Failed: 'Failed',
-    Outdated: 'Outdated',
-  };
   private versionRequest: Subscription | null = null;
   private yamlRequest: Subscription | null = null;
 
