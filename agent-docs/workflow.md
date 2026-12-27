@@ -38,7 +38,7 @@ stateDiagram-v2
 | validate | version author (with Author role) | Draft; playbook not archived; level 1 ok (incl. ≥ 1 target group); tooling available | 1–2 validation runs stored | `version.validated` |
 | discard | version author or Admin | Draft; version number > 1; playbook not archived | version row and its children deleted | `version.draft_deleted` |
 | submit | version author (with Author role) | Draft; level 1 ok; `ValidationState = Passed` for the current YAML; ≥1 task; ≥1 target group; no archived target group; playbook not archived | status `InReview`, `generated_yaml` frozen, `submitted_at` | `version.submitted` (details: hash) |
-| approve | Reviewer ≠ version author | InReview | review row; status `Approved` | `version.approved` |
+| approve | Reviewer ≠ version author | InReview | review row; status `Approved` | `version.approved` (details: `reviewId`) |
 | reject | Reviewer ≠ version author | InReview; non-blank comment | review row; status `Rejected` | `version.rejected` (details: `reviewId`; the comment text is never copied into the audit log) |
 
 Not allowed (by design): editing or deleting any non-Draft version; changing a review; re-opening a Rejected version (create a new Draft instead); deleting version 1 (archive the playbook instead); a second review.
@@ -137,10 +137,14 @@ Append-only; written in the same transaction as the change. `actor_id` = current
 
 ## 8. Typical end-to-end scenario (acceptance test)
 
-1. `author` creates "Install nginx" targeting `web` → v1 Draft.
+Five test users, all roles as in the dev realm ([authentication.md](authentication.md)): `author` and `author2` (Author), `reviewer` (Reviewer), `lead` (Author, Reviewer), `admin` (Author, Reviewer, Admin).
+
+1. `author` creates "Install nginx" targeting `web` → v1 Draft. `author2` tries to save v1 → 403 `forbidden`.
 2. Adds 3 tasks, saves, validates → lint reports `no-changed-when` on the command task → adds `changedWhen: false` → validates → Passed → submits.
-3. `author` tries to review v1 → 403 `self_review_forbidden`.
-4. `reviewer` rejects v1 with a comment.
+3. `author` tries to review v1 → 403 `forbidden`: they have no Reviewer role, and the role policy is checked before the self-review rule ([api.md §3](api.md#3-order-of-checks-determines-which-error-wins)).
+4. `reviewer` sees v1 in the pending list and rejects it with a comment.
 5. `author` creates v2 (copy of v1). While v2 is a Draft, `lead` tries to create another Draft → 409 `draft_already_exists`. `author` fixes v2, validates, submits.
 6. `lead` approves v2 → `latestApprovedVersion = v2`; v2 is downloadable; the audit log shows the whole story.
-7. `lead` creates v3 (Draft) and submits it; while v3 is InReview, v2 is still downloadable and archiving the playbook returns 409 `playbook_has_version_in_review`.
+7. `lead` creates v3 (Draft), validates and submits it. `lead` tries to review v3 → 403 `self_review_forbidden`, and v3 is not in their own pending list. While v3 is InReview, v2 is still downloadable and `author` (the owner) archiving the playbook gets 409 `playbook_has_version_in_review`.
+8. `admin` creates, validates and submits a playbook of their own and tries to review it → 403 `self_review_forbidden` (Admin does not bypass separation of duties).
+9. `author2` reads the audit log of the first playbook (`playbookId`), which shows the whole story; without `playbookId` → 403 `forbidden`. `admin` reads the full audit log.

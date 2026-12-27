@@ -5,9 +5,9 @@ using System.Text.Json;
 namespace Apm.Api.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Helpers for the playbook and version endpoints (B3b) on one API host. Submit and review do not exist before B4/B5, so
-/// <see cref="SubmitViaSqlAsync"/> and <see cref="ReviewViaSqlAsync"/> produce those states directly in the database, the
-/// way the triggers allow it (successful runs of the author on exactly the frozen YAML, a review by another user).
+/// Helpers for the playbook and version endpoints (B3b) on one API host. The B3 tests reach InReview, Approved and
+/// Rejected with <see cref="SubmitViaSqlAsync"/> and <see cref="ReviewViaSqlAsync"/> directly in the database (B4 and B5 have
+/// API helpers: <see cref="ValidationApi"/>, <see cref="ReviewApi"/>), the way the triggers allow it (successful runs of the author on exactly the frozen YAML, a review by another user).
 /// </summary>
 public sealed class PlaybookApi(ApiFactory factory)
 {

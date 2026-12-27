@@ -7,7 +7,8 @@ namespace Apm.Api.IntegrationTests;
 /// <summary>
 /// <c>allowedActions</c> of versions (Edit, Validate, Delete, Download; Submit since B4) and playbooks (Update, Archive,
 /// CreateDraft) – B3b criterion 7, api.md §5. Validate goes with Edit; Submit additionally needs Passed, ≥ 1 task and no
-/// archived target group (ValidationTests, SubmitTests). Users: author (Author), author2 (another Author), admin (Admin+Author+Reviewer), reviewer (Reviewer only).
+/// archived target group (ValidationTests, SubmitTests). The complete table incl. Review (B5) is in
+/// <see cref="AllowedActionsMatrixTests"/>. Users: author (Author), author2 (another Author), admin (Admin+Author+Reviewer), reviewer (Reviewer only).
 /// </summary>
 public sealed class AllowedActionsTests(PlaybookHostFixture host) : IClassFixture<PlaybookHostFixture>
 {

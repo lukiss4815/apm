@@ -9,6 +9,7 @@ public static class TextRules
 {
     public const int MaxNameLength = 200;
     public const int MaxDescriptionLength = 2000;
+    public const int MaxCommentLength = 2000;
     public const int MaxValueLength = 100_000;
 
     /// <summary>
@@ -30,21 +31,10 @@ public static class TextRules
     }
 
     /// <summary>Playbook description: ≤ 2000 code points, no control characters except <c>\n</c>, <c>\r</c>, <c>\t</c>.</summary>
-    public static string? CheckDescription(string? description)
-    {
-        if (description is null)
-        {
-            return null;
-        }
+    public static string? CheckDescription(string? description) => CheckFreeText(description, "description", MaxDescriptionLength);
 
-        return CheckUnicode(description)
-            ?? (description.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t'))
-                ? "The description must not contain control characters."
-                : null)
-            ?? (CodePoints(description) > MaxDescriptionLength
-                ? $"The description must be at most {MaxDescriptionLength} characters."
-                : null);
-    }
+    /// <summary>Review comment (api.md §4): the rules of a description. Whether it may be blank depends on the decision.</summary>
+    public static string? CheckComment(string? comment) => CheckFreeText(comment, "comment", MaxCommentLength);
 
     /// <summary>A string value of a param (after <c>\r\n</c> → <c>\n</c>): no control characters except <c>\n</c>/<c>\t</c>, ≤ 100 000 code points.</summary>
     public static string? CheckValue(string value)
@@ -71,6 +61,21 @@ public static class TextRules
         }
 
         return count;
+    }
+
+    /// <summary>Optional multi-line text; <paramref name="field"/> names it in the message.</summary>
+    private static string? CheckFreeText(string? text, string field, int maxLength)
+    {
+        if (text is null)
+        {
+            return null;
+        }
+
+        return CheckUnicode(text)
+            ?? (text.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t'))
+                ? $"The {field} must not contain control characters."
+                : null)
+            ?? (CodePoints(text) > maxLength ? $"The {field} must be at most {maxLength} characters." : null);
     }
 
     private static string? CheckUnicode(string text) =>

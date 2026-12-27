@@ -1,8 +1,10 @@
+using Apm.Application.Features.Audit;
 using Apm.Application.Features.HostGroups;
 using Apm.Application.Features.Modules;
 using Apm.Application.Features.Modules.ImportModules;
 using Apm.Application.Features.Playbooks;
 using Apm.Application.Features.Playbooks.Validation;
+using Apm.Application.Features.Reviews;
 using Apm.Application.Features.Users.GetMe;
 using Apm.Application.Features.Users.ProvisionCurrentUser;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +46,10 @@ public static class DependencyInjection
         services.AddScoped<ListValidationsHandler>();
         services.AddScoped<ValidateVersionHandler>();
         services.AddScoped<SubmitVersionHandler>();
+
+        services.AddScoped<CreateReviewHandler>();
+        services.AddScoped<ListPendingReviewsHandler>();
+        services.AddScoped<ListAuditEventsHandler>();
 
         // Pure code over the generator port (registered by AddInfrastructure).
         services.AddSingleton<Level1Validator>();
