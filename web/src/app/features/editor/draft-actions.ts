@@ -3,7 +3,7 @@ import { HostGroup } from '../../api/generated/models/host-group';
 import { PlaybookVersion } from '../../api/generated/models/playbook-version';
 import { RATE_LIMIT_RETRY_AFTER_FALLBACK } from '../../core/http/error.interceptor';
 import { retryAfterSeconds, toProblemDetails } from '../../core/http/problem-details';
-import { isResultUnknown, statusOf } from '../../core/http/request-result';
+import { ansibleServiceFailure, isResultUnknown, statusOf } from '../../core/http/request-result';
 import { EditorState } from './editor-form';
 
 export { isResultUnknown, statusOf };
@@ -106,15 +106,11 @@ export function describeFailure(action: DraftAction, err: unknown): ActionFailur
   const notDone = NOT_DONE[action];
 
   // A 503 of validate comes from the tooling service and means that nothing was stored.
-  if (action === 'validate' && status === 503 && problem?.code.startsWith('ansible_service_')) {
-    const seconds = retryAfterSeconds(response as HttpErrorResponse, 10);
-    const reason =
-      problem.code === 'ansible_service_timeout'
-        ? 'The Ansible service did not finish in time.'
-        : 'The Ansible service is unavailable.';
+  const tooling = action === 'validate' ? ansibleServiceFailure(err) : null;
+  if (tooling) {
     return {
       kind: 'final',
-      text: `${notDone} ${reason} Nothing was stored; try again in ${seconds} s.`,
+      text: `${notDone} ${tooling.reason} Nothing was stored; try again in ${tooling.seconds} s.`,
     };
   }
   if (isResultUnknown(status)) {

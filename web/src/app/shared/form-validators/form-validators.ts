@@ -11,6 +11,11 @@ export function nonBlank(control: AbstractControl<string>): ValidationErrors | n
   return control.value.trim().length > 0 ? null : { required: true };
 }
 
+/** Empty description → `null` (the contract allows `null`). */
+export function descriptionOrNull(value: string): string | null {
+  return value.trim().length > 0 ? value : null;
+}
+
 /** Lengths are counted in Unicode code points, like the backend (ansible-integration.md §4.3). */
 function taskNameLength(control: AbstractControl<string>): ValidationErrors | null {
   return [...control.value].length <= TASK_NAME_MAX_LENGTH ? null : { maxlength: true };
