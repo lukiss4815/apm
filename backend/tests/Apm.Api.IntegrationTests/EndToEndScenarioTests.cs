@@ -59,20 +59,20 @@ public sealed class EndToEndScenarioTests(ValidationHostFixture host) : IClassFi
         Assert.Equal([v1], await PendingAsync("reviewer"));
         Assert.Equal(["Review", "Download"], await ActionsAsync(v1, "reviewer"));
         await ExpectAsync(Api.ReviewAsync(v1, "reviewer", "Rejected"), 400, "validation_failed");
-        await ReviewAsync(v1, "reviewer", "Rejected", "Please use the latest package.");
+        await ReviewAsync(v1, "reviewer", "Rejected", "Please make the file mode stricter.");
         Assert.Equal("Rejected", await StatusAsync(v1));
         Assert.Empty(await PendingAsync("reviewer"));
         await ExpectAsync(Api.ReviewAsync(v1, "lead"), 409, "version_not_in_review");
 
         // 5. author creates v2 from v1 and sees the comment; lead cannot start another Draft; author fixes, validates, submits.
-        Assert.Equal("Please use the latest package.", (await Api.GetVersionAsync(v1)).GetProperty("review").GetProperty("comment").GetString());
+        Assert.Equal("Please make the file mode stricter.", (await Api.GetVersionAsync(v1)).GetProperty("review").GetProperty("comment").GetString());
         var draft2 = await CreateDraftAsync(playbookId, "author");
         var v2 = draft2.GetProperty("id").GetGuid();
         Assert.Equal(2, draft2.GetProperty("versionNumber").GetInt32());
         Assert.Equal(v1, draft2.GetProperty("parentVersionId").GetGuid());
         Assert.Equal(3, draft2.GetProperty("tasks").GetArrayLength());
         await ExpectAsync(Api.SendAsync("lead", HttpMethod.Post, $"/api/v1/playbooks/{playbookId}/versions"), 409, "draft_already_exists");
-        await SaveOkAsync(v2, "author", changedWhen: false, aptState: "latest");
+        await SaveOkAsync(v2, "author", changedWhen: false, mode: "0640");
         await ValidateAsync(v2, "author");
         await SubmitAsync(v2, "author");
 
@@ -81,7 +81,7 @@ public sealed class EndToEndScenarioTests(ValidationHostFixture host) : IClassFi
         await ReviewAsync(v2, "lead", "Approved");
         Assert.Equal(v2, LatestApproved(await Api.GetPlaybookAsync(playbookId)));
         var approvedYaml = await DownloadAsync(v2, "author2");
-        Assert.Contains("state: !unsafe \"latest\"", approvedYaml, StringComparison.Ordinal);
+        Assert.Contains("mode: \"0640\"", approvedYaml, StringComparison.Ordinal);
 
         // 7. lead creates, validates and submits v3 and cannot review it; v2 stays the approved one; no archive meanwhile.
         var v3 = (await CreateDraftAsync(playbookId, "lead")).GetProperty("id").GetGuid();
@@ -147,23 +147,23 @@ public sealed class EndToEndScenarioTests(ValidationHostFixture host) : IClassFi
 
     // Every changing step ends with a tick of the clock, so the order of the audit log is the order of the steps.
 
-    private static object[] Tasks(bool? changedWhen, string aptState) =>
+    private static object[] Tasks(bool? changedWhen, string mode) =>
     [
-        new { position = 1, name = "Install nginx package", moduleFqcn = Apt, @params = new { name = new[] { "nginx" }, state = aptState } },
-        new { position = 2, name = "Upload configuration", moduleFqcn = "ansible.builtin.copy", @params = new { content = "server {}\n", dest = "/etc/nginx/conf.d/app.conf", mode = "0644" } },
+        new { position = 1, name = "Install nginx package", moduleFqcn = Apt, @params = new { name = new[] { "nginx" }, state = "present" } },
+        new { position = 2, name = "Upload configuration", moduleFqcn = "ansible.builtin.copy", @params = new { content = "server {}\n", dest = "/etc/nginx/conf.d/app.conf", mode } },
         new { position = 3, name = "Check configuration", moduleFqcn = Command, @params = new { cmd = "nginx -t" }, changedWhen },
     ];
 
-    private async Task<HttpResponseMessage> SaveAsync(Guid versionId, string user, bool? changedWhen, string aptState = "present")
+    private async Task<HttpResponseMessage> SaveAsync(Guid versionId, string user, bool? changedWhen, string mode = "0644")
     {
         var rowVersion = RowVersionOf(await Api.GetVersionAsync(versionId));
-        return await Api.SaveAsync(versionId, ValidationApi.GoldenBody(rowVersion, [host.Web], Tasks(changedWhen, aptState)), user);
+        return await Api.SaveAsync(versionId, ValidationApi.GoldenBody(rowVersion, [host.Web], Tasks(changedWhen, mode)), user);
     }
 
-    private async Task SaveOkAsync(Guid versionId, string user, bool? changedWhen, string aptState = "present")
+    private async Task SaveOkAsync(Guid versionId, string user, bool? changedWhen, string mode = "0644")
     {
         host.Clock.Tick();
-        using var response = await SaveAsync(versionId, user, changedWhen, aptState);
+        using var response = await SaveAsync(versionId, user, changedWhen, mode);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         host.Clock.Tick();
     }
