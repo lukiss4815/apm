@@ -91,6 +91,22 @@ Self-review admina: `admin` tworzy playbook, waliduje, wysyła, próbuje zatwier
 - **Sesje:** 
 - **PR:** #
 - **Data scalenia:** 
-- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** 
+- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** bez nowych AD i D, bez zmian w `agent-docs/reference/`,
+  migracjach, logowaniu i zależnościach. G9 przed startem: 12 uwag, dokumenty poprawione w tej gałęzi:
+  - workflow.md §8: `author` nie ma roli Reviewer, więc dostaje `forbidden`; `self_review_forbidden` sprawdzają
+    `lead` i `admin`; pięciu użytkowników; walidacja przed wysłaniem v3; archiwizuje właściciel;
+  - api.md §3, §4, §7: kolejność błędów recenzji, reguły komentarza, filtry audytu (`from` włącznie, `to`
+    wyłącznie, `from` > `to` → 400, nieznany `playbookId` → pusta strona);
+  - kryteria B5 w implementation-stages.md i pole `occurredAt` w weryfikacji ręcznej powyżej.
+- **Sprawdzenia agenta:** build 0 ostrzeżeń; testy 1721 (0 błędów, 39 pominiętych; przed etapem 1442); model EF
+  bez zmian wymagających migracji.
+  - Działający stos, prawdziwe tokeny Keycloak i prawdziwy tooling: 55/55 – cały §8, kolejność błędów, trzy razy
+    po trzy recenzje naraz (201 + 409 + 409, jedno zdarzenie), filtry audytu. Playbooki `B5 check …` są
+    zarchiwizowane.
+  - 32 mutacje kodu: 31 wykrytych przez testy; jedna przeżyła i wskazała zbędne obcinanie czasu w `createReview`
+    (usunięte). Przy okazji poprawiony test zależny od kolejności (wspólny zegar).
+  - `/code-review` (high) i `/security-review`: bez uwag.
 - **Weryfikacja ręczna – co sprawdziłem i wynik:** 
-- **Otwarte sprawy (→ `PROGRESS.md`):**
+- **Otwarte sprawy (→ `PROGRESS.md`):** nowe #39 (daty z `+00:00` zamiast `Z`). Znane ograniczenie bez zmian:
+  gałąź roli w `trg_reviews_check` daje 500 (api.md §6.2) – możliwa tylko przy równoległych żądaniach tego samego
+  użytkownika z tokenami o różnych rolach.

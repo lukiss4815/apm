@@ -83,11 +83,13 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 36 | F4 | Znane ograniczenie wysłania: `submitVersion` nie ma `rowVersion`. Edytor porównuje szkic tuż przed wysłaniem, ale jeśli w czasie jednego żądania inna karta zapisze szkic **i** uzyska Passed, wysłana zostanie tamta treść (sam zapis kończy się 409 `validation_required`). Zamknąć to może tylko `rowVersion` w kontrakcie (G4; frontend.md §6) | B6 (decyzja: zostawić czy zmienić kontrakt) | otwarte |
 | 37 | F4 | Wyjście z edytora nie pyta o wpisany tekst, którego nie da się wysłać (np. `abc` w pustym polu liczbowym, słownik z powtórzonym kluczem): taki tekst jest poza stanem, a frontend.md §6 definiuje *dirty* przez stan (od F3). W F4 poprawione tylko „Reload latest” i sprawdzenie po wysłaniu (`/code-review`); strażnik wyjścia wymaga zmiany specyfikacji | F5 (decyzja: czy rozszerzyć definicję) | otwarte |
 | 38 | F4 | Problemy z ansible-lint pokazują tylko komunikat SARIF (`Task/Handler: <nazwa>`), więc użytkownik nie widzi, czego chce reguła: `SarifParser` pomija `shortDescription` reguły (`runs[0].tool.driver.rules[]`, np. `no-changed-when` → „Commands should not change things if nothing needs doing.”). ansible-integration.md §6.2 każe czytać `message.text`, więc najpierw zmiana dokumentacji (G4) | B6 | otwarte |
+| 39 | B5 | api.md §1 obiecuje daty UTC z `Z` (`2026-11-10T07:30:00Z`), a API wypisuje `+00:00` (np. `2026-12-27T16:37:56.695774+00:00`; sprawdzone na działającym stosie dla `occurredAt` i `createdAt`). To ta sama chwila i poprawny RFC 3339, ale tekst różni się od dokumentu i przykładów. Dotyczy wszystkich endpointów, nie tylko B5: wspólny konwerter JSON z testem albo poprawka api.md §1 (G4) | B6 (decyzja: zmienić API czy dokument) | otwarte |
 
 ## Dziennik
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
+- 2026-12-27 – B5 zaimplementowany, czeka na weryfikację ręczną i PR: G9 przed startem 12 uwag (dokumenty poprawione w gałęzi, `agent-docs/reference/` bez zmian); `/code-review` (high) i `/security-review` bez uwag; próba na działającym stosie z tokenami Keycloak 55/55; 32 mutacje kodu: 31 wykrytych, 1 wskazała zbędny kod (usunięty); testy 1721 (0 błędów, 39 pominiętych). Nowe #39.
 - 2026-12-27 – Start B5 (gałąź `feat/b5-review-audit`).
 - 2026-12-27 – Weryfikacja ręczna F4 na backendzie – PASS; PR #55. Nowe #38; #36 i #37 zostają otwarte. Następny etap: B5.
 - 2026-12-26 – F4 zaimplementowany, czeka na weryfikację ręczną i PR: `/code-review` (high) 2 uwagi *important*, poprawione z testami (2186b9d); headless Chrome na backendzie 56/56; 70 mutacji kodu wykrytych przez testy; initial 661,66 kB (bez zmian), testy 732/732. Nowe #36 i #37.
