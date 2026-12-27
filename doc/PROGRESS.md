@@ -4,8 +4,8 @@
 (`WORKFLOW.md` §2): na starcie etapu (ten etap → ◐, poprzedni → ☑ z numerem PR i datą) oraz gdy
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
-> **Teraz:** F5 – Web: recenzje · **Następny:** F6;
-> **Ostatnia aktualizacja:** 2026-12-27 (B5 – PR #56)
+> **Teraz:** F6 – Web: administracja · **Następny:** B6;
+> **Ostatnia aktualizacja:** 2026-12-28 (F5 – PR #57)
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
 
@@ -29,7 +29,7 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 | 11 | F3c Edytor – podgląd, zapis, błędy | [11-F3c](stages/11-F3c-edytor-zapis.md) | F3b, B3 | `feat/f3c-editor-save` | ☑ | #53 | 2026-12-26 | |
 | 12 | F4 Web: walidacja i wysłanie | [12-F4](stages/12-F4-web-walidacja.md) | F3c, B4 | `feat/f4-web-validation` | ☑ | #55 | 2026-12-27 | |
 | 13 | B5 Recenzja, kolejka, audyt, E2E | [13-B5](stages/13-B5-recenzja-audyt.md) | B4 | `feat/b5-review-audit` | ☑ | #56 | 2026-12-27 | |
-| 14 | F5 Web: recenzje | [14-F5](stages/14-F5-web-recenzje.md) | F4, B5 | `feat/f5-web-reviews` | ☐ | | | |
+| 14 | F5 Web: recenzje | [14-F5](stages/14-F5-web-recenzje.md) | F4, B5 | `feat/f5-web-reviews` | ☑ | #57 | 2026-12-28 | |
 | 15 | F6 Web: administracja | [15-F6](stages/15-F6-web-admin.md) | F5 | `feat/f6-web-admin` | ☐ | | | |
 | 16 | B6 Utwardzenie i CI | [16-B6](stages/16-B6-utwardzenie-ci.md) | B5, F6 | `feat/b6-hardening-ci` | ☐ | | | |
 | 17 | M1 Mobile: start, logowanie, kolejka | [17-M1](stages/17-M1-mobile-kolejka.md) | B5 | `feat/m1-mobile-queue` | ☐ | | | |
@@ -81,7 +81,7 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 | 34 | CI | Job CI `backend` raz nie przeszedł, bo obraz `postgres:18.7` nie został pobrany, a log nie podał przyczyny – pobierać obraz w osobnym kroku z ponowieniem (retry) przed testami | B6 | otwarte |
 | 35 | F3b | ~~Test `app.config.spec.ts` („Back refused by the editor…”, z F3a) jest na granicy domyślnego limitu 5 s: na obciążonej maszynie pełne `npm test` kończy się timeoutem (5,1–5,5 s), także na `main` bez zmian F3b; ok. 3 s to leniwe wczytanie listy playbooków~~ | F3b | zamknięte (F3b) – jawny limit 20 s tylko dla tego testu, asercje bez zmian; pełne `npm test` 467/467 |
 | 36 | F4 | Znane ograniczenie wysłania: `submitVersion` nie ma `rowVersion`. Edytor porównuje szkic tuż przed wysłaniem, ale jeśli w czasie jednego żądania inna karta zapisze szkic **i** uzyska Passed, wysłana zostanie tamta treść (sam zapis kończy się 409 `validation_required`). Zamknąć to może tylko `rowVersion` w kontrakcie (G4; frontend.md §6) | B6 (decyzja: zostawić czy zmienić kontrakt) | otwarte |
-| 37 | F4 | Wyjście z edytora nie pyta o wpisany tekst, którego nie da się wysłać (np. `abc` w pustym polu liczbowym, słownik z powtórzonym kluczem): taki tekst jest poza stanem, a frontend.md §6 definiuje *dirty* przez stan (od F3). W F4 poprawione tylko „Reload latest” i sprawdzenie po wysłaniu (`/code-review`); strażnik wyjścia wymaga zmiany specyfikacji | F5 (decyzja: czy rozszerzyć definicję) | otwarte |
+| 37 | F4 | ~~Wyjście z edytora nie pyta o wpisany tekst, którego nie da się wysłać (np. `abc` w pustym polu liczbowym, słownik z powtórzonym kluczem): taki tekst jest poza stanem, a frontend.md §6 definiuje *dirty* przez stan (od F3). W F4 poprawione tylko „Reload latest” i sprawdzenie po wysłaniu (`/code-review`); strażnik wyjścia wymaga zmiany specyfikacji~~ | F5 | zamknięte (F5, decyzja autora) – strażnik wyjścia i `beforeunload` pytają też o taki tekst, tym samym warunkiem co „Reload latest”; definicja *dirty* bez zmian (frontend.md §6). Warunek liczy tylko tekst wpisany przez użytkownika: zapisana liczba całkowita spoza bezpiecznego zakresu blokuje Save, ale nie wywołuje pytania. Testy w `editor-page.spec.ts` i `params-form.spec.ts` |
 | 38 | F4 | Problemy z ansible-lint pokazują tylko komunikat SARIF (`Task/Handler: <nazwa>`), więc użytkownik nie widzi, czego chce reguła: `SarifParser` pomija `shortDescription` reguły (`runs[0].tool.driver.rules[]`, np. `no-changed-when` → „Commands should not change things if nothing needs doing.”). ansible-integration.md §6.2 każe czytać `message.text`, więc najpierw zmiana dokumentacji (G4) | B6 | otwarte |
 | 39 | B5 | api.md §1 obiecuje daty UTC z `Z` (`2026-11-10T07:30:00Z`), a API wypisuje `+00:00` (np. `2026-12-27T16:37:56.695774+00:00`; sprawdzone na działającym stosie dla `occurredAt` i `createdAt`). To ta sama chwila i poprawny RFC 3339, ale tekst różni się od dokumentu i przykładów. Dotyczy wszystkich endpointów, nie tylko B5: wspólny konwerter JSON z testem albo poprawka api.md §1 (G4) | B6 (decyzja: zmienić API czy dokument) | otwarte |
 
@@ -89,7 +89,10 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
-- 2026-12-27 – Weryfikacja ręczna B5 na działającym stosie – PASS; PR #56. #39 zostaje otwarte. Następny etap: F5.
+- 2026-12-28 – Weryfikacja ręczna F5 na działającym stosie – PASS (razem z pozostałymi krokami B5); komunikat w drugiej karcie sprawdził agent w Chrome, nie ręcznie; PR #57. Następny etap: F6.
+- 2026-12-27 – F5 zaimplementowany, czeka na weryfikację ręczną (razem z brakującymi krokami B5) i PR: `/code-review` (high) 3 uwagi *important*, poprawione z testami; headless Chrome na backendzie 41/41; 30 mutacji kodu wykrytych przez testy; initial 663,51 kB (+1,85 kB), testy 822/822.
+- 2026-12-27 – Start F5 (gałąź `feat/f5-web-reviews`); rozmiar initial przed etapem: 661,66 kB. #37 zamknięte (decyzja autora). Poprawiony wpis o weryfikacji ręcznej B5 (poniżej i w `stages/13`).
+- 2026-12-27 – Weryfikacja ręczna B5 na działającym stosie, PR #56. Sprawdzone ręcznie, PASS: kolejka, recenzja przez `author` 403, odrzucenie bez komentarza 400, odrzucenie 201, druga recenzja 409, audyt bez `playbookId` 403. Pozostałe kroki zrobione ręcznie razem z testem F5 (2026-12-27 i 2026-12-28), PASS: nowy szkic v2 playbooka `F4 test`, zatwierdzenie przez `lead`, audyt z `playbookId`, recenzja własnej wersji przez `lead` 403. Recenzję własnej wersji przez `admin` sprawdził agent. #39 zostaje otwarte. Następny etap: F5.
 - 2026-12-27 – B5 zaimplementowany, czeka na weryfikację ręczną i PR: G9 przed startem 12 uwag (dokumenty poprawione w gałęzi, `agent-docs/reference/` bez zmian); `/code-review` (high) i `/security-review` bez uwag; próba na działającym stosie z tokenami Keycloak 55/55; 32 mutacje kodu: 31 wykrytych, 1 wskazała zbędny kod (usunięty); testy 1721 (0 błędów, 39 pominiętych). Nowe #39.
 - 2026-12-27 – Start B5 (gałąź `feat/b5-review-audit`).
 - 2026-12-27 – Weryfikacja ręczna F4 na backendzie – PASS; PR #55. Nowe #38; #36 i #37 zostają otwarte. Następny etap: B5.

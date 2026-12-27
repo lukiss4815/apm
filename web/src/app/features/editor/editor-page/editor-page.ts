@@ -280,9 +280,13 @@ export class EditorPage {
 
   /**
    * Anything that would be lost, also typed text that is left out of the serialized state because it
-   * cannot be sent.
+   * cannot be sent. A stored value that blocks Save is no change of the user.
    */
-  private readonly hasLocalChanges = computed(() => this.dirty() || this.blockingTasks() !== '');
+  private readonly hasLocalChanges = computed(() => {
+    this.revision();
+    const tasks = this.editor()?.form.controls.tasks.controls ?? [];
+    return this.dirty() || tasks.some((task) => task.controls.params.hasUnsentText());
+  });
 
   /**
    * Why Validate and Submit are disabled. Both work on the stored draft, so it must be exactly what
@@ -389,7 +393,7 @@ export class EditorPage {
 
   /** Used by the `canDeactivate` guard. */
   canLeave(): boolean | Observable<boolean> {
-    if (!this.isDirty()) {
+    if (!this.wouldLoseChanges()) {
       return true;
     }
     return this.confirm({
@@ -400,9 +404,13 @@ export class EditorPage {
   }
 
   protected onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.isDirty()) {
+    if (this.wouldLoseChanges()) {
       event.preventDefault();
     }
+  }
+
+  private wouldLoseChanges(): boolean {
+    return !this.leaving && this.hasLocalChanges();
   }
 
   protected retry(): void {

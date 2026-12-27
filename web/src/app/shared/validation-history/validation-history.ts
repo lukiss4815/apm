@@ -3,12 +3,12 @@ import { HttpClient, HttpContext } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { Subscription } from 'rxjs';
-import { ApiConfiguration } from '../../../../api/generated/api-configuration';
-import { listValidations } from '../../../../api/generated/fn/validation/list-validations';
-import { PlaybookVersion } from '../../../../api/generated/models/playbook-version';
-import { ValidationRun } from '../../../../api/generated/models/validation-run';
-import { SKIP_NOT_FOUND_PAGE } from '../../../../core/http/error.interceptor';
-import { ValidationRunView } from '../../../../shared/validation-run/validation-run';
+import { ApiConfiguration } from '../../api/generated/api-configuration';
+import { listValidations } from '../../api/generated/fn/validation/list-validations';
+import { PlaybookVersion } from '../../api/generated/models/playbook-version';
+import { ValidationRun } from '../../api/generated/models/validation-run';
+import { SKIP_NOT_FOUND_PAGE } from '../../core/http/error.interceptor';
+import { ValidationRunView } from '../validation-run/validation-run';
 
 /** The runs of one validation: they share `createdAt` (ansible-integration.md §6.3). */
 interface Entry {

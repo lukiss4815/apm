@@ -1,0 +1,45 @@
+.links {
+  display: flex;
+  gap: 24px;
+
+  a {
+    color: var(--mat-sys-primary);
+  }
+}
+
+.decision {
+  margin-top: 24px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+
+  pre {
+    padding: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--mat-sys-surface-container);
+    border-radius: 4px;
+  }
+}
+
+.notice {
+  margin-bottom: 16px;
+  padding: 12px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.comment {
+  width: 100%;
+  max-width: 800px;
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}

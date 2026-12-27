@@ -61,9 +61,37 @@ Zaloguj `lead` → `/reviews` → wersja `author` → Approve. Własna wersja `l
 
 ## Wynik (wypełnij przed scaleniem)
 
-- **Sesje:** 
-- **PR:** #
-- **Data scalenia:** 
-- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** 
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
+- **Sesje:** 1 sesja agenta (2026-12-27): plan (jedna poprawka autora), implementacja, `/code-review`, trzy poprawki.
+- **PR:** #57
+- **Data scalenia:** 2026-12-28
+- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** bez nowych wierszy AD/D, bez nowych zależności, bez zmian w
+  `agent-docs/reference/` i `backend/`.
+  - Reguły, których dokumenty nie podawały, zatwierdzone w planie i dopisane do frontend.md §1, §5, §7, §8:
+    YAML wersji, która stała się Approved, dopiero po „Show YAML”; nieznany wynik decyzji to nigdy „nie zapisano”,
+    tylko ponowny odczyt wersji; reguły komentarza jak w backendzie; komentarz zostaje po każdym błędzie;
+    `/reviews` bez roli Reviewer wyjaśnia 403; link „Review” na `/versions/:id`.
+  - Po decyzji otwiera się `/reviews` (świeżo wczytane), nie zostaje strona wersji (decyzja autora).
+  - `/code-review` na poziomie *high* zamiast *medium* (decyzja autora: decyzji nie da się cofnąć).
+  - Podwójne kliknięcie Approve zatwierdzało też dialog, jeśli jego przycisk był pod kursorem (sprawdzone w Chrome).
+    Dialog decyzji ignoruje teraz kliknięcia przez pierwsze 500 ms.
+  - #37 zamknięte w osobnym commicie (strażnik wyjścia z edytora).
+  - Trzy uwagi z `/code-review` (wszystkie *important*), poprawione z testami:
+    1. Wolne Approve zapisane przed późniejszym Reject było pokazywane jak sukces, a komentarz odrzucenia ginął.
+    2. Wyjście ze strony podczas ponownego odczytu ukrywało wynik decyzji.
+    3. „Load YAML” działało, gdy wynik decyzji był nieznany, i mogło zapisać pobranie bez ostrzeżenia.
+- **Sprawdzenia agenta:** lint, 822 testy (przed etapem 732) i build – PASS; `version-page.spec.ts` bez zmian;
+  initial 661,66 → 663,51 kB (+1,85 kB), w `main` brak kodu z `features/` i `shared/`; 30 mutacji kodu, każda
+  wykryta przez test (jedna dopiero po zaostrzeniu testu).
+  - Headless Chrome na backendzie B5 (`author`, `reviewer`, `lead`): 41/41 – role i kolejka, własna wersja bez
+    formularza, odrzucenie bez komentarza i z komentarzem, dwie karty, zgubiona odpowiedź, wolne Approve, podwójne
+    kliknięcie, #37; audyt: brak `version.downloaded` do „Show YAML”, potem dokładnie jedno.
+  - Tylko w testach: 400, 401, 403, 404, 413 i 5xx przy decyzji.
+  - Playbooki `F5 check …` są zarchiwizowane. Do testu ręcznego czekają (InReview): `F5 check manual approve`
+    i `F5 check manual reject` (autor `author`) oraz `F5 check manual own` (autor `lead`).
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** na działającym stosie, autor, 2026-12-27 i 2026-12-28, PASS:
+  - odrzucenie bez komentarza zablokowane; odrzucenie z komentarzem przez `reviewer`;
+  - własna wersja `lead` bez formularza, z wyjaśnieniem;
+  - zatwierdzenie wersji `author` przez `lead` (audyt: dokładnie jedno `version.approved`);
+  - recenzja własnej wersji przez `lead` przez API → 403 `self_review_forbidden`.
+  - Komunikat w drugiej karcie sprawdził agent w Chrome; nie potwierdzony ręcznie.
 - **Otwarte sprawy (→ `PROGRESS.md`):**

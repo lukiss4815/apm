@@ -1,0 +1,101 @@
+@if (version(); as v) {
+  <nav class="links" aria-label="Review">
+    <!-- A role for navigation only: the queue answers 403 to other users. -->
+    @if (currentUser.isReviewer()) {
+      <a routerLink="/reviews" data-testid="queue-link">← Pending reviews</a>
+    }
+    <a [routerLink]="['/versions', v.id]" data-testid="version-link">Version page</a>
+  </nav>
+  <h1>
+    Review: {{ v.playbookName }} – v{{ v.versionNumber }}
+    <app-status-chip [status]="v.status" />
+  </h1>
+
+  <app-version-details [version]="v" />
+
+  <section class="decision">
+    <h2>Decision</h2>
+    @if (notice(); as text) {
+      <div class="notice" role="alert" data-testid="review-notice">
+        {{ text }}
+        @if (mustCheck()) {
+          <button
+            mat-button
+            type="button"
+            [disabled]="busy() !== null"
+            (click)="checkAgain()"
+            data-testid="check-status"
+          >
+            Check status
+          </button>
+        }
+      </div>
+    }
+    <!-- Rendered from allowedActions only. -->
+    @if (canReview()) {
+      <form [formGroup]="form" data-testid="review-form">
+        <mat-form-field class="comment">
+          <mat-label>Comment</mat-label>
+          <!-- No maxlength: the browser counts UTF-16 units and would cut pasted text. -->
+          <textarea
+            #commentInput
+            matInput
+            rows="4"
+            formControlName="comment"
+            data-testid="review-comment"
+          ></textarea>
+          <mat-hint>Required to reject</mat-hint>
+          <mat-hint align="end" data-testid="comment-length"
+            >{{ commentLength() }} / {{ commentMax }}</mat-hint
+          >
+          <mat-error data-testid="comment-error">{{
+            commentError(form.controls.comment)
+          }}</mat-error>
+        </mat-form-field>
+        <div class="buttons">
+          <button
+            mat-flat-button
+            type="button"
+            [disabled]="blocked()"
+            (click)="decide('Approved')"
+            data-testid="approve"
+          >
+            Approve
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="blocked()"
+            (click)="decide('Rejected')"
+            data-testid="reject"
+          >
+            Reject
+          </button>
+        </div>
+      </form>
+    } @else {
+      <p class="muted" data-testid="no-review">{{ noReviewReason() }}</p>
+      @if (hasUnsavedComment()) {
+        <div data-testid="unsaved-comment">
+          <p>Your comment was not saved. Copy it if you still need it:</p>
+          <pre>{{ comment() }}</pre>
+        </div>
+      }
+    }
+    <p class="muted" role="status" data-testid="review-progress">
+      @switch (busy()) {
+        @case ('sending') {
+          Saving your decision…
+        }
+        @case ('checking') {
+          Loading the version again…
+        }
+      }
+    </p>
+  </section>
+} @else if (loadFailed()) {
+  <p class="muted" data-testid="load-failed">The version could not be loaded.</p>
+  <button mat-stroked-button type="button" (click)="retry()" data-testid="retry">Retry</button>
+} @else {
+  <p class="muted">Loading…</p>
+}

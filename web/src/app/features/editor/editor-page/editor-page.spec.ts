@@ -665,5 +665,62 @@ describe('EditorPage', () => {
       await rowAction(1, 'up');
       expect(warns()).toBe(false);
     });
+
+    describe('typed text that cannot be sent (it is not part of dirty)', () => {
+      const warns = () => {
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const waitFor = (params: Record<string, unknown>) => ({
+        id: 't1',
+        position: 1,
+        name: 'Wait',
+        moduleFqcn: 'ansible.builtin.wait_for',
+        params,
+        condition: null,
+        become: null,
+        changedWhen: null,
+      });
+      const port = () =>
+        document.querySelector(
+          '[data-option="port"] [data-testid="option-input"]',
+        ) as HTMLInputElement | null;
+      const typePort = async (value: string) => {
+        const input = port() as HTMLInputElement;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        await settle();
+      };
+
+      it('asks: stay keeps the text, leave goes on; no question once it is removed', async () => {
+        await open('A', { tasks: [waitFor({})] });
+        expect(warns()).toBe(false);
+        await typePort('abc');
+        expect(page().isDirty()).toBe(false);
+        expect(warns()).toBe(true);
+
+        expect(await navigateAndAnswer('/other', 'stay')).toBe(false);
+        await settle();
+        expect(router.url).toBe('/versions/A/edit');
+        expect(port()?.value).toBe('abc');
+
+        await typePort('');
+        expect(warns()).toBe(false);
+        await typePort('abc');
+        expect(await navigateAndAnswer('/other', 'leave')).toBe(true);
+        expect(router.url).toBe('/other');
+      });
+
+      it('a stored value that blocks Save is no change: no question', async () => {
+        const stored = JSON.parse('{"port": 9007199254740993}') as Record<string, unknown>;
+        await open('A', { tasks: [waitFor(stored)] });
+        expect(byId('save-blocked')).not.toBeNull();
+        expect(warns()).toBe(false);
+        await router.navigateByUrl('/other');
+        expect(dialog()).toBeNull();
+        expect(router.url).toBe('/other');
+      });
+    });
   });
 });
