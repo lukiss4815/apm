@@ -62,8 +62,8 @@ Zaloguj `lead` → `/reviews` → wersja `author` → Approve. Własna wersja `l
 ## Wynik (wypełnij przed scaleniem)
 
 - **Sesje:** 1 sesja agenta (2026-12-27): plan (jedna poprawka autora), implementacja, `/code-review`, trzy poprawki.
-- **PR:** #
-- **Data scalenia:** 
+- **PR:** #57
+- **Data scalenia:** 2026-12-28
 - **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** bez nowych wierszy AD/D, bez nowych zależności, bez zmian w
   `agent-docs/reference/` i `backend/`.
   - Reguły, których dokumenty nie podawały, zatwierdzone w planie i dopisane do frontend.md §1, §5, §7, §8:
@@ -88,5 +88,10 @@ Zaloguj `lead` → `/reviews` → wersja `author` → Approve. Własna wersja `l
   - Tylko w testach: 400, 401, 403, 404, 413 i 5xx przy decyzji.
   - Playbooki `F5 check …` są zarchiwizowane. Do testu ręcznego czekają (InReview): `F5 check manual approve`
     i `F5 check manual reject` (autor `author`) oraz `F5 check manual own` (autor `lead`).
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** na działającym stosie, autor, 2026-12-27 i 2026-12-28, PASS:
+  - odrzucenie bez komentarza zablokowane; odrzucenie z komentarzem przez `reviewer`;
+  - własna wersja `lead` bez formularza, z wyjaśnieniem;
+  - zatwierdzenie wersji `author` przez `lead` (audyt: dokładnie jedno `version.approved`);
+  - recenzja własnej wersji przez `lead` przez API → 403 `self_review_forbidden`.
+  - Komunikat w drugiej karcie sprawdził agent w Chrome; nie potwierdzony ręcznie.
 - **Otwarte sprawy (→ `PROGRESS.md`):**
