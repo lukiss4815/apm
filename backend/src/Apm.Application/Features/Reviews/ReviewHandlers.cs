@@ -37,8 +37,7 @@ public sealed class CreateReviewHandler(
 
         var (decision, comment) = ReviewRules.Validate(input);
 
-        // In the precision PostgreSQL stores, so the response equals a later read.
-        var now = ValidateVersionHandler.TruncateToMicroseconds(timeProvider.GetUtcNow());
+        var now = timeProvider.GetUtcNow();
         var review = Review.Create(version.Id, currentUser.Id, decision, comment, now);
         reviews.Add(review);
         playbook.Touch(now);
