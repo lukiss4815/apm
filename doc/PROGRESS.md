@@ -4,8 +4,8 @@
 (`WORKFLOW.md` §2): na starcie etapu (ten etap → ◐, poprzedni → ☑ z numerem PR i datą) oraz gdy
 odkładasz problem na później (tabela „Otwarte sprawy”).
 
-> **Teraz:** F6 – Web: administracja · **Następny:** B6;
-> **Ostatnia aktualizacja:** 2026-12-28 (F6 zaimplementowany, przed weryfikacją ręczną)
+> **Teraz:** B6 – Utwardzenie i CI · **Następny:** M1;
+> **Ostatnia aktualizacja:** 2026-12-28 (F6 – PR #58)
 
 Legenda: ☐ do zrobienia · ◐ w toku · ☑ scalone do `main` · ⏸ wstrzymane · — odłożone (poza zakresem)
 
@@ -30,7 +30,7 @@ Kolejność jest liniowa (jedna osoba, D-03). „Wymaga” = co musi być scalon
 | 12 | F4 Web: walidacja i wysłanie | [12-F4](stages/12-F4-web-walidacja.md) | F3c, B4 | `feat/f4-web-validation` | ☑ | #55 | 2026-12-27 | |
 | 13 | B5 Recenzja, kolejka, audyt, E2E | [13-B5](stages/13-B5-recenzja-audyt.md) | B4 | `feat/b5-review-audit` | ☑ | #56 | 2026-12-27 | |
 | 14 | F5 Web: recenzje | [14-F5](stages/14-F5-web-recenzje.md) | F4, B5 | `feat/f5-web-reviews` | ☑ | #57 | 2026-12-28 | |
-| 15 | F6 Web: administracja | [15-F6](stages/15-F6-web-admin.md) | F5 | `feat/f6-web-admin` | ◐ | | | |
+| 15 | F6 Web: administracja | [15-F6](stages/15-F6-web-admin.md) | F5 | `feat/f6-web-admin` | ☑ | #58 | 2026-12-28 | |
 | 16 | B6 Utwardzenie i CI | [16-B6](stages/16-B6-utwardzenie-ci.md) | B5, F6 | `feat/b6-hardening-ci` | ☐ | | | |
 | 17 | M1 Mobile: start, logowanie, kolejka | [17-M1](stages/17-M1-mobile-kolejka.md) | B5 | `feat/m1-mobile-queue` | ☐ | | | |
 | 18 | M2 Mobile: recenzja | [18-M2](stages/18-M2-mobile-recenzja.md) | M1 | `feat/m2-mobile-review` | ☐ | | | |
@@ -91,6 +91,7 @@ głowie”. Gdy sprawa jest zamknięta – przekreśl ją (`~~…~~`) i dopisz, 
 
 Jedna linia na zdarzenie, najnowsze na górze: start etapu, scalenie, ważny problem, zmiana
 dokumentacji, decyzja (z numerem `D-nn`).
+- 2026-12-28 – Weryfikacja ręczna F6 na działającym stosie – PASS (kroki z grupą `backup`, `debug` i importem potwierdzone w dzienniku audytu); komunikaty importu 409 i 503 sprawdził agent, nie ręcznie; PR #58. #40 i #41 zostają otwarte. Następny etap: B6.
 - 2026-12-28 – F6 zaimplementowany, czeka na weryfikację ręczną i PR: `/code-review` (high) 1 uwaga *important*, poprawiona z testami; headless Chrome na backendzie 55/55; 10 mutacji kodu wykrytych przez testy; initial 657,85 kB (−5,66 kB), testy 975/975. Nowe #40 i #41.
 - 2026-12-28 – Start F6 (gałąź `feat/f6-web-admin`); rozmiar initial przed etapem: 663,51 kB.
 - 2026-12-28 – Weryfikacja ręczna F5 na działającym stosie – PASS (razem z pozostałymi krokami B5); komunikat w drugiej karcie sprawdził agent w Chrome, nie ręcznie; PR #57. Następny etap: F6.
