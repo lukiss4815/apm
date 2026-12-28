@@ -81,6 +81,7 @@ public sealed class DataLoaderRoundTripTests
             ["-I", Path.Combine(AppContext.BaseDirectory, "Scripts", "roundtrip.py"), yml, expected, MarkerPrefix],
             1024 * 1024,
             1024 * 1024,
+            Path.GetTempPath(),
             TestContext.Current.CancellationToken);
 
         // A crash of the loader (e.g. a YAML error) is a failure with Ansible's message.

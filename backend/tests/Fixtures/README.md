@@ -76,8 +76,8 @@ The file is **produced**, never edited by hand – except the value list: to add
 
 ```bash
 docker build -f backend/docker/tooling.Dockerfile --target tests -t apm-tooling-tests backend
-MSYS_NO_PATHCONV=1 docker run --rm --network none --user 10001:10001 --tmpfs /tmp --tmpfs /tmp/home:uid=10001,gid=10001 \
-  -e HOME=/tmp/home -e ANSIBLE_CONFIG=/etc/apm/ansible.cfg --entrypoint python3 apm-tooling-tests \
+MSYS_NO_PATHCONV=1 docker run --rm --network none --user 10001:10001 --tmpfs /tmp \
+  -e HOME=/tmp -e ANSIBLE_CONFIG=/etc/apm/ansible.cfg --entrypoint python3 apm-tooling-tests \
   -I /tests/Scripts/capture_yaml11_resolution.py /tests/Fixtures/yaml11-unsafe-resolution.json \
   > backend/tests/Fixtures/yaml11-unsafe-resolution.json.new \
   && mv backend/tests/Fixtures/yaml11-unsafe-resolution.json.new backend/tests/Fixtures/yaml11-unsafe-resolution.json

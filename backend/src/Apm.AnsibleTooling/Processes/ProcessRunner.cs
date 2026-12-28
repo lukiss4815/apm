@@ -19,7 +19,8 @@ public sealed record ProcessResult(
 /// <summary>
 /// Runs tool processes with the rules of ansible-integration.md §7.2: an argument list (never a shell), exactly the tool
 /// environment (<see cref="ToolProcessEnvironment.Build"/>, nothing inherited), no exit-code validation (callers
-/// interpret exit codes), a per-process timeout that kills the whole process tree, and capped output buffers.
+/// interpret exit codes), a per-process timeout that kills the whole process tree, and capped output buffers. Every caller
+/// names the <c>HOME</c> of the process – a directory of its own request.
 /// </summary>
 public sealed class ProcessRunner(TimeSpan timeout)
 {
@@ -31,12 +32,13 @@ public sealed class ProcessRunner(TimeSpan timeout)
         IReadOnlyList<string> arguments,
         int standardOutputLimitBytes,
         int standardErrorLimitBytes,
+        string home,
         CancellationToken cancellationToken,
         string? workingDirectory = null)
     {
         var stdout = new CappedOutputBuffer(standardOutputLimitBytes);
         var stderr = new CappedOutputBuffer(standardErrorLimitBytes);
-        return RunCoreAsync(executable, arguments, workingDirectory, stdout, stderr, cancellationToken);
+        return RunCoreAsync(executable, arguments, home, workingDirectory, stdout, stderr, cancellationToken);
     }
 
     /// <summary>stdout and stderr captured together into one buffer (syntax-check, §7.2).</summary>
@@ -44,16 +46,18 @@ public sealed class ProcessRunner(TimeSpan timeout)
         string executable,
         IReadOnlyList<string> arguments,
         int outputLimitBytes,
+        string home,
         string workingDirectory,
         CancellationToken cancellationToken)
     {
         var output = new CappedOutputBuffer(outputLimitBytes);
-        return RunCoreAsync(executable, arguments, workingDirectory, output, null, cancellationToken);
+        return RunCoreAsync(executable, arguments, home, workingDirectory, output, null, cancellationToken);
     }
 
     private async Task<ProcessResult> RunCoreAsync(
         string executable,
         IReadOnlyList<string> arguments,
+        string home,
         string? workingDirectory,
         CappedOutputBuffer stdout,
         CappedOutputBuffer? stderr,
@@ -65,7 +69,7 @@ public sealed class ProcessRunner(TimeSpan timeout)
 
         var command = Cli.Wrap(executable)
             .WithArguments(arguments)
-            .WithEnvironmentVariables(ToolProcessEnvironment.Build())
+            .WithEnvironmentVariables(ToolProcessEnvironment.Build(home))
             .WithValidation(CommandResultValidation.None)
             .WithStandardOutputPipe(stdout.Target)
             .WithStandardErrorPipe((stderr ?? stdout).Target);

@@ -146,7 +146,6 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
-      - /tmp/home:size=16m,uid=10001,gid=10001,mode=0700
       - /work:size=64m,uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -155,7 +154,6 @@ services:
     cpus: 1.0
     environment:
       ASPNETCORE_HTTP_PORTS: "8080"
-      HOME: /tmp/home
       Tooling__WorkRoot: /work
       Tooling__ProcessTimeoutSeconds: "30"          # 2 × this + 10 s slot wait (two processes per validation) must stay below the API's Tooling__TimeoutSeconds (75 s, api.md §9)
       Tooling__MaxConcurrentValidations: "2"
@@ -323,7 +321,7 @@ COPY src/Apm.AnsibleTooling/requirements.txt /tmp/requirements.txt
 # ansible-core==2.22.0, ansible-lint==26.11.0
 RUN pip install -r /tmp/requirements.txt && rm /tmp/requirements.txt
 # The tooling user must exist in /etc/passwd (Ansible looks the user up).
-RUN useradd --uid 10001 --no-create-home --home-dir /tmp/home --shell /usr/sbin/nologin apm
+RUN useradd --uid 10001 --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin apm
 COPY docker/tooling/ansible.cfg /etc/apm/ansible.cfg
 COPY docker/tooling/ansible-lint.yml /etc/apm/ansible-lint.yml
 
@@ -348,7 +346,7 @@ Running the tooling tests inside the image (since B2; the CI `tooling` job does 
 ```bash
 docker build -f backend/docker/tooling.Dockerfile --target tests -t apm-tooling-tests backend
 MSYS_NO_PATHCONV=1 docker run --rm --init --network none --user 10001:10001 \
-  --tmpfs /tmp --tmpfs /tmp/home:uid=10001,gid=10001 apm-tooling-tests
+  --tmpfs /tmp apm-tooling-tests
 ```
 
 On the host (and in the CI `backend` job) the tests that need Ansible are skipped; they run only where `APM_ANSIBLE_TESTS=1` (set by the `tests` stage) – locally with the commands above, in CI in the `tooling` job.
@@ -356,8 +354,7 @@ On the host (and in the CI `backend` job) the tests that need Ansible are skippe
 Notes:
 
 - The tooling user **must exist in `/etc/passwd`** (Ansible looks the user up).
-- The image does not create `/tmp/home` (`useradd --no-create-home`), and Compose mounts a fresh tmpfs over `/tmp` anyway. Compose therefore provides a separate writable `/tmp/home` tmpfs owned by UID/GID `10001` (Docker mounts `/tmp` first, then `/tmp/home`).
-- `HOME=/tmp/home` is set explicitly in Compose.
+- The tooling user has no home directory (`/nonexistent`), and Compose sets no `HOME`: the service gives every request its own `HOME` inside its work directory `/work/<guid>/` ([ansible-integration.md §7.2](ansible-integration.md#72-process-execution-cliwrap)). The `/work` tmpfs (64 MB) therefore also holds these directories; they stay practically empty (**verified**: 0 KB after syntax-check and lint, only empty `~/.ansible` directories), so the size is unchanged.
 - `ansible.cfg` sets `local_tmp = /tmp/ansible-local` and nothing else that matters for static checks.
 - `ansible-lint.yml` must remain synchronized with `agent-docs/reference/ansible-lint.yml`.
 - `modules.json` must remain synchronized with `agent-docs/reference/modules.json`. The API reads it at runtime from `Modules:ConfigPath` (default `config/modules.json`, relative to the app directory), so the API image copies it to `/app/config/` – `dotnet publish` alone would not include it. The CI `config` job fails when either backend copy differs from its `agent-docs/reference/` source.
@@ -437,7 +434,7 @@ Useful URLs: Keycloak admin `http://localhost:8080/admin` · API health `http://
 | Init script changes ignored | Volume not empty → reset (§7) |
 | `$'\r': command not found` | CRLF line endings in a `.sh` file → `.gitattributes`, re-checkout |
 | Tooling: "No such user" / `getpwuid` errors | Container user not in `/etc/passwd` → use the Dockerfile above |
-| Tooling cannot write to its home directory | Verify the `/tmp/home` tmpfs mount, UID/GID `10001` ownership and `HOME=/tmp/home` |
+| Tooling cannot write to its home directory | The home directory is `/work/<guid>/home`: verify the `/work` tmpfs mount, its UID/GID `10001` ownership and free space |
 | Tooling unavailable or times out | Check the tooling container health, API-to-tooling URL and internal network membership. Ordinary API operations should remain available. |
 | API readiness fails | Check API initialization, PostgreSQL connectivity and the migration log lines at API startup (`docker compose logs api`). Tooling availability is not a readiness requirement. |
 | Port 5432 / 8080 already in use | Stop the local service or change the host part of the port mapping |

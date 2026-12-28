@@ -22,6 +22,7 @@ public sealed class Yaml11ResolutionFixtureTests
             ["-I", Path.Combine(AppContext.BaseDirectory, "Scripts", "capture_yaml11_resolution.py"), fixturePath],
             1024 * 1024,
             64 * 1024,
+            Path.GetTempPath(),
             TestContext.Current.CancellationToken);
 
         Assert.True(result.ExitCode == 0, $"capture_yaml11_resolution.py exited with {result.ExitCode}:\n{result.StandardError}");

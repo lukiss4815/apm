@@ -85,6 +85,40 @@ public sealed class ValidateEndpointTests : IDisposable
         Assert.Empty(Directory.EnumerateFileSystemEntries(_settings.WorkRoot));
     }
 
+    /// <summary>#32: both tools of a request share <c>&lt;work&gt;/home</c>; whatever the outcome, it is deleted with the request.</summary>
+    [Theory]
+    [InlineData(0, 0, false, 200)]
+    [InlineData(0, 2, false, 200)]
+    [InlineData(4, 0, false, 200)]
+    [InlineData(1, 0, false, 500)]
+    [InlineData(0, 1, false, 500)]
+    [InlineData(0, -1, true, 504)]
+    public async Task The_home_of_the_request_exists_while_the_tools_run_and_is_deleted_afterwards(int syntaxExit, int lintExit, bool lintTimesOut, int status)
+    {
+        var homes = new List<string>();
+        ProcessResult UseHome(string dir, ProcessResult result)
+        {
+            var home = WorkDirectory.HomeOf(dir);
+            Assert.Equal(Path.Combine(dir, "home"), home);
+            Assert.True(Directory.Exists(home));
+            Directory.CreateDirectory(Path.Combine(home, ".ansible", "plugins"));
+            File.WriteAllText(Path.Combine(home, ".ansible", "plugins", "left-behind.py"), "x");
+            homes.Add(home);
+            return result;
+        }
+
+        var runner = new FakeRunner(
+            dir => UseHome(dir, Ok("", syntaxExit)),
+            dir => UseHome(dir, Ok(EmptySarif, lintExit) with { TimedOut = lintTimesOut }));
+
+        var result = await Handle(new ValidateRequest(Yaml, ["web"]), runner);
+
+        Assert.Equal(status, StatusCode(result));
+        Assert.Equal(syntaxExit == 0 ? 2 : 1, homes.Count);
+        Assert.Single(homes.Distinct());
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_settings.WorkRoot));
+    }
+
     [Fact]
     public async Task Both_tools_pass_200_with_both_results()
     {

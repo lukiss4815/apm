@@ -35,8 +35,15 @@ internal sealed class ValidationToolRunner(ProcessRunner runner) : IValidationTo
     internal static readonly string[] LintArguments = ["-f", "sarif", "--nocolor", WorkDirectory.PlaybookFileName];
 
     public Task<ProcessResult> SyntaxCheckAsync(string workDirectory, CancellationToken cancellationToken) =>
-        runner.RunCombinedAsync(SyntaxCheckExecutable, SyntaxCheckArguments, MaxSyntaxCheckOutputBytes, workDirectory, cancellationToken);
+        runner.RunCombinedAsync(SyntaxCheckExecutable, SyntaxCheckArguments, MaxSyntaxCheckOutputBytes, WorkDirectory.HomeOf(workDirectory), workDirectory, cancellationToken);
 
     public Task<ProcessResult> LintAsync(string workDirectory, CancellationToken cancellationToken) =>
-        runner.RunAsync(LintExecutable, LintArguments, MaxLintStandardOutputBytes, MaxLintStandardErrorBytes, cancellationToken, workDirectory);
+        runner.RunAsync(
+            LintExecutable,
+            LintArguments,
+            MaxLintStandardOutputBytes,
+            MaxLintStandardErrorBytes,
+            WorkDirectory.HomeOf(workDirectory),
+            cancellationToken,
+            workDirectory);
 }

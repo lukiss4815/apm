@@ -2,8 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using Apm.AnsibleTooling.Processes;
+using Apm.AnsibleTooling.Validation;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Apm.AnsibleTooling.Tests;
 
@@ -88,6 +91,55 @@ public sealed class ValidateHttpTests : IAsyncLifetime
         Assert.Equal("error", issue.GetProperty("level").GetString());
         Assert.Equal(9, issue.GetProperty("line").GetInt32()); // the task's "- name:" line (3 header lines, 5 play lines)
         AssertNoWorkPaths(text);
+    }
+
+    /// <summary>#32: the tools of one request share a HOME in its work directory; two requests at the same time never do.</summary>
+    [Fact(SkipUnless = nameof(AnsibleEnvironment.Available), SkipType = typeof(AnsibleEnvironment), Skip = AnsibleEnvironment.SkipReason)]
+    public async Task Two_validations_at_the_same_time_do_not_share_a_home()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var yaml = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "install-nginx.yml"), ct);
+        using var client = Client;
+        var requests = Task.WhenAll(Enumerable.Range(0, 2).Select(_ => client.PostAsJsonAsync("/v1/validate", new { yaml, groups = new[] { "web", "database" } }, ct)));
+
+        var moments = await ToolHomeProbe.WatchAsync(_workRoot, requests, ct);
+
+        Assert.All(await requests, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        var samples = moments.SelectMany(m => m).ToList();
+        Assert.All(samples, s => Assert.Matches($"^{_workRoot}/[0-9a-f-]{{36}}/home$", s.Home));
+        Assert.Equal(2, samples.Select(s => s.Home).Distinct().Count());
+        Assert.Contains(moments, m => m.Where(s => s.Exists).Select(s => s.Home).Distinct().Count() == 2);
+
+        // Both tools of each request; ansible-lint also starts its own ansible-doc, which inherits the HOME.
+        Assert.All(samples.GroupBy(s => s.Home), g => Assert.Superset(new HashSet<string> { "ansible-lint", "ansible-playbook" }, g.Select(s => s.Tool).ToHashSet()));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_workRoot));
+    }
+
+    /// <summary>#32: HOME lies inside the work directory, but ansible-lint only lints the playbook it is given.</summary>
+    [Fact(SkipUnless = nameof(AnsibleEnvironment.Available), SkipType = typeof(AnsibleEnvironment), Skip = AnsibleEnvironment.SkipReason)]
+    public async Task Ansible_lint_does_not_lint_files_in_home()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const string bad = "- name: bad\n  hosts: web\n  tasks:\n    - shell: echo hi\n";
+        var yaml = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "install-nginx.yml"), ct);
+        using var work = await WorkDirectory.CreateAsync(_workRoot, yaml, ["web", "database"], ToolingConfiguration.DefaultAnsibleLintConfigPath, NullLogger.Instance, ct);
+        var home = WorkDirectory.HomeOf(work.Path);
+        foreach (var file in new[] { "playbook.yml", "site.yml", "tasks/main.yml", "playbooks/bad.yml", ".ansible/roles/bad/tasks/main.yml" })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(home, file))!);
+            await File.WriteAllTextAsync(Path.Combine(home, file), bad, ct);
+        }
+
+        var tools = new ValidationToolRunner(new ProcessRunner(TimeSpan.FromSeconds(60)));
+        var result = await tools.LintAsync(work.Path, ct);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.True(SarifParser.TryParse(result.StandardOutput, out var issues));
+        Assert.Empty(issues);
+
+        // Control: the same content as the playbook itself is reported.
+        await File.WriteAllTextAsync(Path.Combine(work.Path, "playbook.yml"), bad, ct);
+        Assert.Equal(2, (await tools.LintAsync(work.Path, ct)).ExitCode);
     }
 
     [Fact(SkipUnless = nameof(AnsibleEnvironment.Available), SkipType = typeof(AnsibleEnvironment), Skip = AnsibleEnvironment.SkipReason)]

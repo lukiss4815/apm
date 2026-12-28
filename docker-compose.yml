@@ -64,7 +64,6 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
-      - /tmp/home:size=16m,uid=10001,gid=10001,mode=0700
       - /work:size=64m,uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -73,7 +72,6 @@ services:
     cpus: 1.0
     environment:
       ASPNETCORE_HTTP_PORTS: "8080"
-      HOME: /tmp/home
       Tooling__WorkRoot: /work
       Tooling__ProcessTimeoutSeconds: "30"          # 2 × this + 10 s slot wait (two processes per validation) must stay below the API's Tooling__TimeoutSeconds (75 s, api.md §9)
       Tooling__MaxConcurrentValidations: "2"

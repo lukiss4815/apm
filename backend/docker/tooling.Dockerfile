@@ -18,8 +18,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && r
 COPY src/Apm.AnsibleTooling/requirements.txt /tmp/requirements.txt
 # ansible-core==2.22.0, ansible-lint==26.11.0
 RUN pip install -r /tmp/requirements.txt && rm /tmp/requirements.txt
-# The tooling user must exist in /etc/passwd (Ansible looks the user up).
-RUN useradd --uid 10001 --no-create-home --home-dir /tmp/home --shell /usr/sbin/nologin apm
+# The tooling user must exist in /etc/passwd (Ansible looks the user up). It has no home directory: every request gets
+# its own HOME in its work directory (ansible-integration.md §7.2).
+RUN useradd --uid 10001 --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin apm
 COPY docker/tooling/ansible.cfg /etc/apm/ansible.cfg
 COPY docker/tooling/ansible-lint.yml /etc/apm/ansible-lint.yml
 

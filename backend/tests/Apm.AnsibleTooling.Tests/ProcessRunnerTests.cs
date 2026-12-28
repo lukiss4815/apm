@@ -8,13 +8,16 @@ namespace Apm.AnsibleTooling.Tests;
 /// <summary>Process execution rules of ansible-integration.md §7.2, with real processes (inside the tooling image).</summary>
 public sealed class ProcessRunnerTests
 {
+    /// <summary>Any directory: these processes do not use it.</summary>
+    private const string Home = "/tmp/apm-process-home";
+
     [Fact(SkipUnless = nameof(AnsibleEnvironment.Available), SkipType = typeof(AnsibleEnvironment), Skip = AnsibleEnvironment.SkipReason)]
     public async Task A_process_over_the_timeout_is_killed_and_reported_as_timed_out()
     {
         var runner = new ProcessRunner(TimeSpan.FromSeconds(1));
         var stopwatch = Stopwatch.StartNew();
 
-        var result = await runner.RunAsync("python3", ["-I", "-c", "import time; time.sleep(30)"], 1024, 1024, TestContext.Current.CancellationToken);
+        var result = await runner.RunAsync("python3", ["-I", "-c", "import time; time.sleep(30)"], 1024, 1024, Home, TestContext.Current.CancellationToken);
 
         Assert.True(result.TimedOut);
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10), $"took {stopwatch.Elapsed}");
@@ -36,7 +39,7 @@ public sealed class ProcessRunnerTests
         var runner = new ProcessRunner(TimeSpan.FromSeconds(10));
 
         var run = runner.RunAsync(
-            "sh", ["-c", $"sleep {childMarker} & sh -c 'sleep {grandchildMarker} & wait' & wait"], 1024, 1024, ct);
+            "sh", ["-c", $"sleep {childMarker} & sh -c 'sleep {grandchildMarker} & wait' & wait"], 1024, 1024, Home, ct);
 
         // The tree while it runs: sh → (sleep <child>, sh → sleep <grandchild>). The 10 s timeout leaves ample time to find
         // it on a slow runner; the search ends as soon as the tree is complete.
@@ -80,7 +83,7 @@ public sealed class ProcessRunnerTests
 
         // 5 MB on stdout against the 4 MB cap of ansible-doc output.
         var result = await runner.RunAsync(
-            "python3", ["-I", "-c", "import sys; sys.stdout.write('x' * (5 * 1024 * 1024))"], 4 * 1024 * 1024, 1024,
+            "python3", ["-I", "-c", "import sys; sys.stdout.write('x' * (5 * 1024 * 1024))"], 4 * 1024 * 1024, 1024, Home,
             TestContext.Current.CancellationToken);
 
         Assert.False(result.TimedOut);
@@ -94,7 +97,7 @@ public sealed class ProcessRunnerTests
         var runner = new ProcessRunner(TimeSpan.FromSeconds(30));
 
         var result = await runner.RunAsync(
-            "python3", ["-I", "-c", "import sys, os; print(sys.argv[1]); print(os.environ['ANSIBLE_CONFIG'])", "$(id); `id` | x"], 1024, 1024,
+            "python3", ["-I", "-c", "import sys, os; print(sys.argv[1]); print(os.environ['ANSIBLE_CONFIG'])", "$(id); `id` | x"], 1024, 1024, Home,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.ExitCode);
@@ -115,7 +118,7 @@ public sealed class ProcessRunnerTests
             Assert.Equal("1", Environment.GetEnvironmentVariable("APM_ANSIBLE_TESTS"));
             var runner = new ProcessRunner(TimeSpan.FromSeconds(30));
 
-            var result = await runner.RunAsync("env", ["-0"], 64 * 1024, 1024, TestContext.Current.CancellationToken);
+            var result = await runner.RunAsync("env", ["-0"], 64 * 1024, 1024, Home, TestContext.Current.CancellationToken);
 
             Assert.Equal(0, result.ExitCode);
             var variables = result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries)
@@ -127,7 +130,7 @@ public sealed class ProcessRunnerTests
                     ["ANSIBLE_CONFIG"] = "/etc/apm/ansible.cfg",
                     ["ANSIBLE_FORCE_COLOR"] = "0",
                     ["ANSIBLE_NOCOLOR"] = "1",
-                    ["HOME"] = "/tmp/home",
+                    ["HOME"] = Home,
                     ["LANG"] = "C.UTF-8",
                     ["PATH"] = Environment.GetEnvironmentVariable("PATH")!,
                     ["PY_COLORS"] = "0",
@@ -148,7 +151,7 @@ public sealed class ProcessRunnerTests
         try
         {
             var result = await runner.RunCombinedAsync(
-                "sh", ["-c", "pwd; echo err >&2; exit 4"], 1024, dir, TestContext.Current.CancellationToken);
+                "sh", ["-c", "pwd; echo err >&2; exit 4"], 1024, Home, dir, TestContext.Current.CancellationToken);
 
             Assert.Equal(4, result.ExitCode);
             Assert.Equal(string.Empty, result.StandardError);
@@ -167,7 +170,7 @@ public sealed class ProcessRunnerTests
         var runner = new ProcessRunner(TimeSpan.FromSeconds(30));
 
         var result = await runner.RunCombinedAsync(
-            "python3", ["-I", "-c", "import sys; sys.stdout.write('o' * 3000); sys.stdout.flush(); sys.stderr.write('e' * 3000)"], 4096, "/tmp",
+            "python3", ["-I", "-c", "import sys; sys.stdout.write('o' * 3000); sys.stdout.flush(); sys.stderr.write('e' * 3000)"], 4096, Home, "/tmp",
             TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.ExitCode);

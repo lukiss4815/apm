@@ -4,7 +4,8 @@ namespace Apm.AnsibleTooling.Validation;
 
 /// <summary>
 /// The per-request directory <c>&lt;WorkRoot&gt;/&lt;guid&gt;/</c> (a tmpfs in the container, ansible-integration.md §7.2)
-/// with <c>playbook.yml</c>, <c>inventory.ini</c> (the target groups as empty sections) and <c>.ansible-lint</c>.
+/// with <c>home/</c>, the <c>HOME</c> of the tool processes of this request; for a validation also with
+/// <c>playbook.yml</c>, <c>inventory.ini</c> (the target groups as empty sections) and <c>.ansible-lint</c>.
 /// Disposing deletes it with everything the tools wrote into it.
 /// </summary>
 public sealed partial class WorkDirectory : IDisposable
@@ -12,6 +13,7 @@ public sealed partial class WorkDirectory : IDisposable
     public const string PlaybookFileName = "playbook.yml";
     public const string InventoryFileName = "inventory.ini";
     public const string LintConfigFileName = ".ansible-lint";
+    public const string HomeDirectoryName = "home";
 
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -26,6 +28,20 @@ public sealed partial class WorkDirectory : IDisposable
     /// <summary>Absolute path of the directory (no trailing separator).</summary>
     public string Path { get; }
 
+    /// <summary>
+    /// The <c>HOME</c> of a request: a subdirectory, so the files that tools keep there never lie next to the playbook.
+    /// </summary>
+    public static string HomeOf(string workDirectory) => System.IO.Path.Combine(workDirectory, HomeDirectoryName);
+
+    /// <summary>A work directory that holds only <c>home/</c> (<c>/v1/module-docs</c>).</summary>
+    public static WorkDirectory Create(string workRoot, ILogger logger)
+    {
+        var path = System.IO.Path.Combine(workRoot, Guid.NewGuid().ToString("D"));
+        Directory.CreateDirectory(HomeOf(path));
+        return new WorkDirectory(path, logger);
+    }
+
+    /// <summary>The work directory of a validation.</summary>
     public static async Task<WorkDirectory> CreateAsync(
         string workRoot,
         string yaml,
@@ -34,9 +50,8 @@ public sealed partial class WorkDirectory : IDisposable
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        var path = System.IO.Path.Combine(workRoot, Guid.NewGuid().ToString("D"));
-        Directory.CreateDirectory(path);
-        var directory = new WorkDirectory(path, logger);
+        var directory = Create(workRoot, logger);
+        var path = directory.Path;
         try
         {
             await File.WriteAllTextAsync(System.IO.Path.Combine(path, PlaybookFileName), yaml, Utf8NoBom, cancellationToken);
@@ -68,6 +83,6 @@ public sealed partial class WorkDirectory : IDisposable
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete a validation work directory.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete the work directory of a request.")]
     private static partial void LogDeleteFailed(ILogger logger, Exception exception);
 }

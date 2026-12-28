@@ -38,7 +38,7 @@ public static class AnsibleVersionProbe
         {
             result = await Cli.Wrap(executable)
                 .WithArguments(arguments)
-                .WithEnvironmentVariables(ToolProcessEnvironment.Build())
+                .WithEnvironmentVariables(ToolProcessEnvironment.Build(ToolProcessEnvironment.NoHome))
                 .WithValidation(CommandResultValidation.None)
                 .ExecuteBufferedAsync(cts.Token);
         }

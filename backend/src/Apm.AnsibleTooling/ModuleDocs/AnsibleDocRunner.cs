@@ -1,4 +1,5 @@
 using Apm.AnsibleTooling.Processes;
+using Apm.AnsibleTooling.Validation;
 
 namespace Apm.AnsibleTooling.ModuleDocs;
 
@@ -8,8 +9,10 @@ public interface IAnsibleDocRunner
     Task<ProcessResult> RunAsync(IReadOnlyList<string> fqcns, CancellationToken cancellationToken);
 }
 
-/// <summary>Runs <c>ansible-doc -j -t module &lt;fqcn…&gt;</c> (ansible-integration.md §3.3, §7.2).</summary>
-internal sealed class AnsibleDocRunner(ProcessRunner runner) : IAnsibleDocRunner
+/// <summary>
+/// Runs <c>ansible-doc -j -t module &lt;fqcn…&gt;</c> (ansible-integration.md §3.3, §7.2) with a <c>HOME</c> of its own.
+/// </summary>
+internal sealed class AnsibleDocRunner(ProcessRunner runner, ValidationSettings settings, ILogger<AnsibleDocRunner> logger) : IAnsibleDocRunner
 {
     /// <summary>Hard cap for stdout: exceeding it is a tool failure, never a partial parse (§7.2).</summary>
     public const int MaxStandardOutputBytes = 4 * 1024 * 1024;
@@ -19,8 +22,12 @@ internal sealed class AnsibleDocRunner(ProcessRunner runner) : IAnsibleDocRunner
 
     public const string Executable = "ansible-doc";
 
-    public Task<ProcessResult> RunAsync(IReadOnlyList<string> fqcns, CancellationToken cancellationToken)
-        => runner.RunAsync(Executable, BuildArguments(fqcns), MaxStandardOutputBytes, MaxStandardErrorBytes, cancellationToken);
+    public async Task<ProcessResult> RunAsync(IReadOnlyList<string> fqcns, CancellationToken cancellationToken)
+    {
+        using var work = WorkDirectory.Create(settings.WorkRoot, logger);
+        return await runner.RunAsync(
+            Executable, BuildArguments(fqcns), MaxStandardOutputBytes, MaxStandardErrorBytes, WorkDirectory.HomeOf(work.Path), cancellationToken);
+    }
 
     /// <summary>
     /// The argument list given to CliWrap (<c>WithArguments(string[])</c>, no shell): <c>-j -t module</c>, then one element

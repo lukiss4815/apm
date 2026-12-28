@@ -12,11 +12,11 @@ public sealed class ToolProcessEnvironmentTests
         Environment.SetEnvironmentVariable("APM_LEAK_CANARY_HOST", "secret");
         try
         {
-            var variables = ToolProcessEnvironment.Build();
+            var variables = ToolProcessEnvironment.Build("/work/request/home");
 
             Assert.True(variables.ContainsKey("APM_LEAK_CANARY_HOST"));
             Assert.Null(variables["APM_LEAK_CANARY_HOST"]);
-            Assert.Equal("/tmp/home", variables["HOME"]);
+            Assert.Equal("/work/request/home", variables["HOME"]);
             Assert.Equal("/etc/apm/ansible.cfg", variables["ANSIBLE_CONFIG"]);
             Assert.Equal("1", variables["ANSIBLE_NOCOLOR"]);
             Assert.Equal("0", variables["ANSIBLE_FORCE_COLOR"]);
