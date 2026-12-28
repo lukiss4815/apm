@@ -90,7 +90,7 @@ i dacie. `author`: wpisz `http://localhost:4200/admin/audit` → przekierowanie.
   - potwierdzone w dzienniku audytu: grupa `backup` utworzona, opis zmieniony, zarchiwizowana; `debug` wyłączony,
     import 21 modułów, `debug` włączony z powrotem;
   - potwierdzone przez autora, bez śladu w dzienniku: nazwa zarchiwizowanej grupy jest odrzucana; nazwy nie da się
-    edytować; `debug` został wyłączony po imporcie; filtry audytu po akcji i dacie; stronicowanie po odświeżeniu
+    edytować; `debug` po imporcie był dalej wyłączony; filtry audytu po akcji i dacie; stronicowanie po odświeżeniu
     strony; `author` po wpisaniu `/admin/audit` trafia na `/forbidden`.
   - Komunikaty importu 409 i 503 sprawdził agent, nie ręcznie.
 - **Otwarte sprawy (→ `PROGRESS.md`):** #40, #41.
