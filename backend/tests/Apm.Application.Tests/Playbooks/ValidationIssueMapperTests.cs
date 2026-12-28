@@ -58,6 +58,16 @@ public sealed class ValidationIssueMapperTests
     public void Field_falls_back_to_the_message_inside_a_task(string message, string? field)
         => Assert.Equal(field, Lint(10, message).Field);
 
+    // #38: ansible-lint messages are "<rule text> (<finding text>)"; the rule text carries the option name.
+    [Theory]
+    [InlineData("value of state must be one of: absent, present, got: x (Task/Handler: value of other must be)", "state")]
+    [InlineData("Unsupported parameters for (basic.py) module: pkg_name, foo. Supported parameters include: name (Task/Handler: Install)", "pkg_name")]
+    [InlineData("missing required arguments: dest (Task/Handler: Copy it)", "dest")]
+    [InlineData("missing required arguments: dest, src (Task/Handler: Copy it)", "dest")]
+    [InlineData("Commands should not change things if nothing needs doing. (Task/Handler: Run it)", null)]
+    public void Field_is_found_in_a_composed_lint_message(string message, string? field)
+        => Assert.Equal(field, Lint(10, message, "args[module]").Field);
+
     [Fact]
     public void Param_key_line_wins_over_the_message()
         => Assert.Equal("name", Lint(9, "value of state must be one of: present").Field);

@@ -88,9 +88,79 @@ public sealed class ValidateHttpTests : IAsyncLifetime
         AssertTool(body.GetProperty("lint"), success: false, exitCode: 2);
         var issue = Assert.Single(body.GetProperty("lint").GetProperty("issues").EnumerateArray());
         Assert.Equal("no-changed-when", issue.GetProperty("rule").GetString());
+        Assert.Equal("Commands should not change things if nothing needs doing. (Task/Handler: Run it)", issue.GetProperty("message").GetString());
         Assert.Equal("error", issue.GetProperty("level").GetString());
         Assert.Equal(9, issue.GetProperty("line").GetInt32()); // the task's "- name:" line (3 header lines, 5 play lines)
         AssertNoWorkPaths(text);
+    }
+
+    /// <summary>
+    /// #38: SARIF has one text per rule, the message of its first finding. Every rule of
+    /// <see cref="SarifParser.RulesWithConstantMessage"/> gets two findings here; the <c>json</c> format of ansible-lint has
+    /// the own message of each finding and proves that the text also fits the second one.
+    /// </summary>
+    [Fact(SkipUnless = nameof(AnsibleEnvironment.Available), SkipType = typeof(AnsibleEnvironment), Skip = AnsibleEnvironment.SkipReason)]
+    public async Task Rules_with_a_constant_message_explain_every_finding_correctly()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var yaml = Play(
+            ("Run 1", "command:\n        cmd: !unsafe \"echo hi\"", false),
+            ("Run 2", "command:\n        cmd: !unsafe \"uptime\"", false),
+            ("Mode 1", "copy:\n        content: !unsafe \"a\"\n        dest: !unsafe \"/etc/a\"", false),
+            ("Mode 2", "file:\n        path: !unsafe \"/etc/b\"\n        state: !unsafe \"touch\"", false),
+            ("Pipe 1", "shell:\n        cmd: !unsafe \"cat /etc/a | grep a\"", true),
+            ("Pipe 2", "shell:\n        cmd: !unsafe \"cat /etc/b | sort\"", true),
+            ("Shell 1", "shell:\n        cmd: !unsafe \"uptime\"", true),
+            ("Shell 2", "shell:\n        cmd: !unsafe \"whoami\"", true),
+            ("Latest 1", "apt:\n        name: !unsafe \"nginx\"\n        state: !unsafe \"latest\"", false),
+            ("Latest 2", "dnf:\n        name: !unsafe \"httpd\"\n        state: !unsafe \"latest\"", false),
+            ("Clone 1", "git:\n        repo: !unsafe \"https://example.com/a.git\"\n        dest: !unsafe \"/srv/a\"", false),
+            ("Clone 2", "git:\n        repo: !unsafe \"https://example.com/b.git\"\n        dest: !unsafe \"/srv/b\"\n        version: !unsafe \"HEAD\"", false),
+            ("Tab 1", "debug:\n        msg: !unsafe \"a\\tb\"", false),
+            ("Tab 2", "debug:\n        msg: !unsafe \"c\\td\"", false),
+            ("lower 1", "debug:\n        msg: !unsafe \"a\"", false),
+            ("lower 2", "debug:\n        msg: !unsafe \"b\"", false),
+            ("Variable 1", "command:\n        cmd: !unsafe \"FOO=1 uptime\"", true),
+            ("Variable 2", "command:\n        cmd: !unsafe \"BAR=2 whoami\"", true),
+            ("Relative 1", "copy:\n        src: !unsafe \"../files/a\"\n        dest: !unsafe \"/etc/c\"\n        mode: !unsafe \"u=rw\"", false),
+            ("Relative 2", "template:\n        src: !unsafe \"../templates/b\"\n        dest: !unsafe \"/etc/d\"\n        mode: !unsafe \"u=rw\"", false),
+            ("Implicit 1", "copy:\n        content:\n          a: !unsafe \"b\"\n        dest: !unsafe \"/etc/e\"\n        mode: !unsafe \"u=rw\"", false),
+            ("Implicit 2", "copy:\n        content:\n          c: !unsafe \"d\"\n        dest: !unsafe \"/etc/f\"\n        mode: !unsafe \"u=rw\"", false));
+
+        var (_, body, _) = await Validate(yaml, "web");
+        var issues = body.GetProperty("lint").GetProperty("issues").EnumerateArray()
+            .Select(i => (Rule: i.GetProperty("rule").GetString()!, Message: i.GetProperty("message").GetString()!)).ToList();
+
+        using var work = await WorkDirectory.CreateAsync(_workRoot, yaml, ["web"], ToolingConfiguration.DefaultAnsibleLintConfigPath, NullLogger.Instance, ct);
+        var json = await new ProcessRunner(TimeSpan.FromSeconds(60)).RunAsync(
+            "ansible-lint", ["-f", "json", "--nocolor", "playbook.yml"], 4 * 1024 * 1024, 64 * 1024, WorkDirectory.HomeOf(work.Path), ct, work.Path);
+        using var findings = JsonDocument.Parse(json.StandardOutput);
+        var ownMessages = findings.RootElement.EnumerateArray()
+            .ToLookup(f => f.GetProperty("check_name").GetString()!, f => f.GetProperty("description").GetString()!);
+
+        Assert.All(SarifParser.RulesWithConstantMessage, rule =>
+        {
+            Assert.True(ownMessages[rule].Count() >= 2, $"{rule}: fewer than two findings");
+            var text = Assert.Single(ownMessages[rule].Distinct());
+            var messages = issues.Where(i => i.Rule == rule).Select(i => i.Message).ToList();
+            Assert.Equal(ownMessages[rule].Count(), messages.Count);
+            Assert.All(messages, m => Assert.StartsWith(text + " (Task/Handler: ", m, StringComparison.Ordinal));
+        });
+    }
+
+    [Fact(SkipUnless = nameof(AnsibleEnvironment.Available), SkipType = typeof(AnsibleEnvironment), Skip = AnsibleEnvironment.SkipReason)]
+    public async Task A_rule_text_about_the_first_finding_is_not_shown_at_another_one()
+    {
+        var yaml = Play(
+            ("Download", "command:\n        cmd: !unsafe \"curl https://example.com\"", true),
+            ("Restart", "command:\n        cmd: !unsafe \"systemctl restart nginx\"", true));
+
+        var (_, body, _) = await Validate(yaml, "web");
+
+        Assert.Equal(
+            ["curl used in place of get_url or uri module (Task/Handler: Download)", "Task/Handler: Restart"],
+            body.GetProperty("lint").GetProperty("issues").EnumerateArray()
+                .Where(i => i.GetProperty("rule").GetString() == "command-instead-of-module").Select(i => i.GetProperty("message").GetString()));
     }
 
     /// <summary>#32: the tools of one request share a HOME in its work directory; two requests at the same time never do.</summary>
@@ -290,6 +360,12 @@ public sealed class ValidateHttpTests : IAsyncLifetime
         using var document = JsonDocument.Parse(text);
         return (response.StatusCode, document.RootElement.Clone(), text);
     }
+
+    /// <summary>A play with the given tasks: name, module (without <c>ansible.builtin.</c>) with its params, <c>changed_when: false</c>.</summary>
+    private static string Play(params (string Name, string Module, bool Unchanged)[] tasks) =>
+        Header + "- name: !unsafe \"Rules\"\n  hosts: web\n  become: true\n  gather_facts: true\n  tasks:\n"
+        + string.Concat(tasks.Select(t =>
+            $"    - name: !unsafe \"{t.Name}\"\n{(t.Unchanged ? "      changed_when: false\n" : "")}      ansible.builtin.{t.Module}\n"));
 
     private static void AssertTool(JsonElement tool, bool success, int exitCode)
     {

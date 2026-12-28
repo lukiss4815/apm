@@ -162,7 +162,55 @@ public sealed class ValidationOutputTests
         Assert.True(SarifParser.TryParse(NoChangedWhenSarif, out var issues));
 
         var issue = Assert.Single(issues);
-        Assert.Equal((7, (int?)null, "no-changed-when", "Task/Handler: Run it", "error"), (issue.Line, issue.Column, issue.Rule, issue.Message, issue.Level));
+        Assert.Equal((7, (int?)null, "no-changed-when", "Commands should not change things if nothing needs doing. (Task/Handler: Run it)", "error"), (issue.Line, issue.Column, issue.Rule, issue.Message, issue.Level));
+    }
+
+    // #38: what the rule wants (shortDescription) + what ansible-lint says about the finding; never empty or repeated.
+    [Theory]
+    [InlineData("Task/Handler: A", "Do this.", "Do this. (Task/Handler: A)")]
+    [InlineData(" Task/Handler: A ", " Do this.\n", "Do this. (Task/Handler: A)")]
+    [InlineData("Task/Handler: A", null, "Task/Handler: A")]
+    [InlineData("Task/Handler: A", "", "Task/Handler: A")]
+    [InlineData("Task/Handler: A", " \n", "Task/Handler: A")]
+    [InlineData(null, "Do this.", "Do this.")]
+    [InlineData(" ", "Do this.", "Do this.")]
+    [InlineData(null, null, "")]
+    [InlineData("Do this.", "Do this.", "Do this.")]
+    [InlineData("do THIS.", "Do this.", "do THIS.")]
+    [InlineData("Do this. In task A", "Do this.", "Do this. In task A")]
+    [InlineData("Do this", "Do this.", "Do this.")]
+    public void The_message_is_the_rule_text_and_the_finding_text_once(string? text, string? ruleText, string expected) =>
+        Assert.Equal(expected, SarifParser.ComposeMessage(text, ruleText, ruleTextApplies: true));
+
+    [Theory]
+    [InlineData("\"rules\": [{\"id\": \"other\", \"shortDescription\": {\"text\": \"Wrong rule.\"}}]")] // unknown rule
+    [InlineData("\"rules\": [{\"id\": \"r\"}]")]
+    [InlineData("\"rules\": [{\"id\": \"r\", \"shortDescription\": null}]")]
+    [InlineData("\"rules\": [{\"id\": \"r\", \"shortDescription\": {}}]")]
+    [InlineData("\"rules\": [{\"id\": \"r\", \"shortDescription\": {\"text\": 7}}]")]
+    [InlineData("\"rules\": [{\"id\": \"r\", \"shortDescription\": {\"text\": \"  \"}}]")]
+    [InlineData("\"rules\": [1, null, {\"id\": 5}]")]
+    [InlineData("\"rules\": {}")]
+    [InlineData("\"name\": \"x\"")]
+    public void Without_a_usable_rule_text_the_message_stays_as_it_is(string driver)
+    {
+        var sarif = "{\"runs\": [{\"tool\": {\"driver\": {" + driver + "}}, \"results\": [{\"ruleId\": \"r\", \"message\": {\"text\": \"Task/Handler: A\"}}]}]}";
+
+        Assert.True(SarifParser.TryParse(sarif, out var issues));
+        Assert.Equal("Task/Handler: A", Assert.Single(issues).Message);
+    }
+
+    // SARIF has one shortDescription per rule: the message of its first finding. It must not explain another finding.
+    [Theory]
+    [InlineData("command-instead-of-module", "curl used in place of get_url or uri module", "Task/Handler: B")]
+    [InlineData("some-new-rule", "Text of the first finding", "Task/Handler: B")]
+    [InlineData("package-latest", "Package installs should not use latest.", "Package installs should not use latest. (Task/Handler: B)")]
+    public void A_later_finding_gets_the_rule_text_only_when_it_is_constant(string rule, string ruleText, string second)
+    {
+        var sarif = $$$"""{"runs": [{"tool": {"driver": {"rules": [{"id": "{{{rule}}}", "shortDescription": {"text": "{{{ruleText}}}"}}]}}, "results": [{"ruleId": "{{{rule}}}", "message": {"text": "Task/Handler: A"}}, {"ruleId": "{{{rule}}}", "message": {"text": "Task/Handler: B"}}]}]}""";
+
+        Assert.True(SarifParser.TryParse(sarif, out var issues));
+        Assert.Equal([$"{ruleText} (Task/Handler: A)", second], issues.Select(i => i.Message));
     }
 
     // Finding 1: a location in another file than the playbook gives no line, as for syntax-check origins.
