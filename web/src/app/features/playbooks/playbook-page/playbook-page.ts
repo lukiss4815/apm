@@ -1,7 +1,7 @@
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
-import { MatButton } from '@angular/material/button';
+import { MatAnchor, MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import {
@@ -27,6 +27,7 @@ import { listVersions } from '../../../api/generated/fn/versions/list-versions';
 import { Playbook } from '../../../api/generated/models/playbook';
 import { PlaybookAction } from '../../../api/generated/models/playbook-action';
 import { VersionSummary } from '../../../api/generated/models/version-summary';
+import { CurrentUserService } from '../../../core/auth/current-user.service';
 import { SKIP_NOT_FOUND_PAGE } from '../../../core/http/error.interceptor';
 import { ConfirmDialog, ConfirmDialogData } from '../../../shared/confirm-dialog/confirm-dialog';
 import { StatusChip } from '../../../shared/status-chip/status-chip';
@@ -42,6 +43,7 @@ import { EditPlaybookDialog } from '../edit-playbook-dialog/edit-playbook-dialog
   imports: [
     RouterLink,
     DatePipe,
+    MatAnchor,
     MatButton,
     MatIcon,
     MatTooltip,
@@ -66,6 +68,8 @@ export class PlaybookPage {
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
   private readonly yaml = inject(VersionYamlService);
+  /** Only for the link to the admin screen (navigation, frontend.md §1). */
+  protected readonly currentUser = inject(CurrentUserService);
 
   /** Route parameter `:id`. */
   readonly id = input.required<string>();

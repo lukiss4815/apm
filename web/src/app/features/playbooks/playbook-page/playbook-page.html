@@ -13,6 +13,17 @@
       }
     </div>
     <div class="actions">
+      @if (currentUser.isAdmin()) {
+        <a
+          mat-button
+          routerLink="/admin/audit"
+          [queryParams]="{ playbookId: p.id }"
+          data-testid="audit-link"
+        >
+          <mat-icon>history</mat-icon>
+          Audit log
+        </a>
+      }
       @if (can('Update')) {
         <button
           mat-stroked-button

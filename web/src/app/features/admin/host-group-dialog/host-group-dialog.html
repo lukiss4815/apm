@@ -1,0 +1,51 @@
+<h2 mat-dialog-title>{{ group ? 'Edit host group' : 'New host group' }}</h2>
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <mat-dialog-content class="fields">
+    @if (group) {
+      <p class="name" data-testid="hg-fixed-name">
+        <code>{{ group.name }}</code>
+        <span class="hint">The name cannot be changed.</span>
+      </p>
+    } @else {
+      <mat-form-field>
+        <mat-label>Name</mat-label>
+        <input matInput formControlName="name" autocomplete="off" data-testid="hg-name" />
+        <mat-hint data-testid="hg-name-hint">
+          Cannot be changed later. The name stays taken even after the group is archived.
+        </mat-hint>
+        @if (nameError(); as message) {
+          <mat-error data-testid="hg-name-error">{{ message }}</mat-error>
+        }
+      </mat-form-field>
+    }
+    <mat-form-field>
+      <mat-label>Description</mat-label>
+      <textarea
+        matInput
+        rows="3"
+        formControlName="description"
+        data-testid="hg-description"
+      ></textarea>
+      @if (form.controls.description.hasError('maxlength')) {
+        <mat-error data-testid="hg-description-error">
+          Use at most {{ descriptionMax }} characters.
+        </mat-error>
+      } @else if (form.controls.description.hasError('server')) {
+        <mat-error data-testid="hg-description-error">{{
+          form.controls.description.getError('server')
+        }}</mat-error>
+      }
+    </mat-form-field>
+    @for (message of messages(); track $index) {
+      <p class="error" data-testid="hg-message">{{ message }}</p>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="saving()" data-testid="hg-cancel">
+      Cancel
+    </button>
+    <button mat-flat-button type="submit" [disabled]="saving()" data-testid="hg-save">
+      {{ group ? 'Save' : 'Create' }}
+    </button>
+  </mat-dialog-actions>
+</form>

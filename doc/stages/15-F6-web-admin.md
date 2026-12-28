@@ -62,9 +62,35 @@ i dacie. `author`: wpisz `http://localhost:4200/admin/audit` → przekierowanie.
 
 ## Wynik (wypełnij przed scaleniem)
 
-- **Sesje:** 
-- **PR:** #
-- **Data scalenia:** 
-- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** 
-- **Weryfikacja ręczna – co sprawdziłem i wynik:** 
-- **Otwarte sprawy (→ `PROGRESS.md`):**
+- **Sesje:** 1 sesja agenta (2026-12-28): plan, implementacja, `/code-review`, jedna poprawka.
+- **PR:** #58
+- **Data scalenia:** 2026-12-28
+- **Odstępstwa od planu / nowe decyzje (AD-…, D-…):** bez nowych wierszy AD/D, bez nowych zależności, bez zmian w
+  `agent-docs/reference/` i `backend/`.
+  - Uwagi G9 zatwierdzone razem z planem i dopisane do frontend.md §1, §5, §7, §8 oraz api.md §1, §7: moduły nie mają
+    `allowedActions` (wyjątek w §1); reguły ekranów administracji; nieznany wynik importu to nigdy „nie zaimportowano”;
+    409 `host_group_name_taken` przy polu nazwy; `page` powyżej 2147483647 → 400.
+  - Import działa poza stroną: wyjście z niej go nie przerywa, wynik pokazuje komunikat, a potem strona.
+  - Link „Audit log” na stronie playbooka i wersji (tylko Admin), bo filtrów po id nikt nie wpisuje ręcznie.
+  - Usunięty nieużywany `shared/placeholder-page/placeholder-page.ts` (zgoda autora).
+  - `/code-review` na poziomie *high* zamiast *medium* (w prompcie etapu). Jedna uwaga *important*, poprawiona
+    z testami: starsze zdarzenia odrzuconego szkicu miały link „Open” do nieistniejącej strony.
+- **Sprawdzenia agenta:** lint, 975 testów (przed etapem 822) i build – PASS; initial 663,51 → 657,85 kB (−5,66 kB),
+  w `main` brak kodu z `features/` i `shared/`; 10 mutacji kodu, każda wykryta przez test.
+  - Headless Chrome na backendzie (`author`, `admin`): 55/55 – przekierowanie `author` z `/admin/*`; grupy: utworzenie,
+    zajęta nazwa, opis, archiwizacja, nazwa zarchiwizowanej grupy, zgubiona odpowiedź; moduły: wyłączenie `debug`,
+    import (21), `debug` dalej wyłączony, wyjście w trakcie importu, prawdziwe 503 (zatrzymany `ansible-tooling`);
+    audyt: filtry, daty, stronicowanie, Wstecz, odświeżenie, strona za ostatnią, zdarzenia systemowe.
+  - Tylko symulowane w Chrome: 409, 500 i zgubiona odpowiedź importu.
+  - Pierwsze uruchomienie testów przed zmianami dało 820/822, drugie bez żadnych zmian 822/822. Nazw tych dwóch testów
+    nie zapisano; w kolejnych uruchomieniach nie wróciły.
+  - Po sprawdzeniach: 21 z 21 modułów włączonych (jak przed etapem), grupy `f6_check_…` zarchiwizowane, grupy `backup`
+    nie ma (nazwa wolna do testu ręcznego).
+- **Weryfikacja ręczna – co sprawdziłem i wynik:** ręcznie, na działającym stosie, 2026-12-28, PASS:
+  - potwierdzone w dzienniku audytu: grupa `backup` utworzona, opis zmieniony, zarchiwizowana; `debug` wyłączony,
+    import 21 modułów, `debug` włączony z powrotem;
+  - potwierdzone przez autora, bez śladu w dzienniku: nazwa zarchiwizowanej grupy jest odrzucana; nazwy nie da się
+    edytować; `debug` po imporcie był dalej wyłączony; filtry audytu po akcji i dacie; stronicowanie po odświeżeniu
+    strony; `author` po wpisaniu `/admin/audit` trafia na `/forbidden`.
+  - Komunikaty importu 409 i 503 sprawdził agent, nie ręcznie.
+- **Otwarte sprawy (→ `PROGRESS.md`):** #40, #41.

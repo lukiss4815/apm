@@ -31,6 +31,7 @@ import { Playbook } from '../../../api/generated/models/playbook';
 import { PlaybookPage } from '../../../api/generated/models/playbook-page';
 import { VersionStatus } from '../../../api/generated/models/version-status';
 import { CurrentUserService } from '../../../core/auth/current-user.service';
+import { lastPageInstead, nextPaging } from '../../../shared/paging/paging';
 import { StatusChip } from '../../../shared/status-chip/status-chip';
 import { NewPlaybookDialog } from '../new-playbook-dialog/new-playbook-dialog';
 import {
@@ -164,11 +165,7 @@ export class PlaybookListPage implements OnInit {
   }
 
   protected onPage(event: PageEvent): void {
-    const pageSizeChanged = event.pageSize !== this.query().pageSize;
-    this.update({
-      page: pageSizeChanged ? 1 : event.pageIndex + 1,
-      pageSize: event.pageSize,
-    });
+    this.update(nextPaging(this.query(), event));
   }
 
   protected newPlaybook(): void {
@@ -187,11 +184,8 @@ export class PlaybookListPage implements OnInit {
    * playbooks exist: go to the last page, replacing the URL so Back does not return to it.
    */
   private leaveOutOfRangePage(page: PlaybookPage): void {
-    if (page.items.length > 0 || page.totalCount === 0 || page.page <= 1) {
-      return;
-    }
-    const lastPage = Math.max(1, Math.ceil(page.totalCount / page.pageSize));
-    if (lastPage < page.page) {
+    const lastPage = lastPageInstead(page);
+    if (lastPage !== null) {
       this.update({ page: lastPage }, true);
     }
   }

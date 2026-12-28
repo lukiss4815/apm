@@ -8,6 +8,17 @@
       <app-status-chip [status]="v.status" />
     </h1>
     <div class="actions">
+      @if (currentUser.isAdmin()) {
+        <a
+          mat-button
+          routerLink="/admin/audit"
+          [queryParams]="{ versionId: v.id }"
+          data-testid="audit-link"
+        >
+          <mat-icon>history</mat-icon>
+          Audit log
+        </a>
+      }
       @if (can('Edit')) {
         <a mat-flat-button [routerLink]="['/versions', v.id, 'edit']" data-testid="edit-draft">
           <mat-icon>edit</mat-icon>
