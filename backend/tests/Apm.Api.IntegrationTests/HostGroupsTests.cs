@@ -135,6 +135,71 @@ public sealed class HostGroupsTests(TestHostFixture host) : IClassFixture<TestHo
         Assert.Equal(["description"], errors.Keys);
     }
 
+    /// <summary>#41: the limit is 500 Unicode code points (contract, PostgreSQL <c>length()</c>), not UTF-16 units.</summary>
+    [Theory]
+    [InlineData("x")]
+    [InlineData("🚀")] // two UTF-16 units, one code point
+    public async Task Description_limit_is_500_code_points_on_create_and_update(string character)
+    {
+        var longest = string.Concat(Enumerable.Repeat(character, 500));
+        var tooLong = longest + character;
+        var name = NewName();
+        using var admin = host.Factory.CreateClientAs("admin");
+
+        using (var create = await admin.PostAsJsonAsync(Url, new { name, description = tooLong }, TestContext.Current.CancellationToken))
+        {
+            var errors = Errors(await Problem.AssertAsync(create, 400, "validation_failed"));
+            Assert.Equal(["description"], errors.Keys);
+            Assert.Equal(["The description must be at most 500 characters."], errors["description"]);
+        }
+
+        var group = await CreateAsync(name, longest);
+        var id = group.GetProperty("id").GetGuid();
+        Assert.Equal(longest, group.GetProperty("description").GetString());
+
+        using (var update = await admin.PutAsJsonAsync($"{Url}/{id}", new { description = tooLong }, TestContext.Current.CancellationToken))
+        {
+            Assert.Equal(["description"], Errors(await Problem.AssertAsync(update, 400, "validation_failed")).Keys);
+        }
+
+        var other = "y" + string.Concat(Enumerable.Repeat(character, 499));
+        using var saved = await admin.PutAsJsonAsync($"{Url}/{id}", new { description = other }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal(1L, await CountAsync("SELECT count(*) FROM host_groups WHERE id = @id AND length(description) = 500", ("id", id)));
+    }
+
+    /// <summary>#41: the rules of a playbook description – never a 500 from PostgreSQL and nothing stored.</summary>
+    [Theory]
+    [InlineData("\\u0000")]
+    [InlineData("a\\u0000b")]
+    [InlineData("a\\u001bb")]
+    [InlineData("a\\u0085b")]
+    [InlineData("a\\ud800b")]
+    [InlineData("a\\udc00")]
+    public async Task Control_characters_and_unpaired_surrogates_in_the_description_are_400_never_500(string escaped)
+    {
+        var name = NewName();
+        var id = (await CreateAsync(NewName(), "Old")).GetProperty("id").GetGuid();
+        using var admin = host.Factory.CreateClientAs("admin");
+
+        using var create = await admin.PostAsync(Url, Json($$"""{"name": "{{name}}", "description": "{{escaped}}"}"""), TestContext.Current.CancellationToken);
+        using var update = await admin.PutAsync($"{Url}/{id}", Json($$"""{"description": "{{escaped}}"}"""), TestContext.Current.CancellationToken);
+
+        Assert.Equal((400, 400), ((int)create.StatusCode, (int)update.StatusCode));
+        Assert.Equal(["description"], Errors(await Problem.AssertAsync(create, 400, "validation_failed")).Keys);
+        Assert.Equal(["description"], Errors(await Problem.AssertAsync(update, 400, "validation_failed")).Keys);
+        Assert.Equal(0L, await CountAsync("SELECT count(*) FROM host_groups WHERE name = @name", ("name", name)));
+        Assert.Equal(1L, await CountAsync("SELECT count(*) FROM host_groups WHERE id = @id AND description = 'Old'", ("id", id)));
+    }
+
+    [Fact]
+    public async Task Line_breaks_and_tabs_in_the_description_are_stored_as_sent()
+    {
+        const string description = "First\r\nsecond\tline\n";
+
+        Assert.Equal(description, (await CreateAsync(NewName(), description)).GetProperty("description").GetString());
+    }
+
     [Fact]
     public async Task Duplicate_name_is_409_host_group_name_taken_also_for_an_archived_group()
     {

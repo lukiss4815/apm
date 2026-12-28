@@ -86,7 +86,7 @@ Lazy-load each feature via routes. Access guards (`canActivate`/`canMatch`) chec
 *Host groups*
 - Edit and Archive follow `allowedActions` of the row. The name is text in the edit dialog, never a field.
 - Archiving cannot be undone and the name stays taken forever: the confirm dialog says so (with the double-click guard), and the create form says it under the name.
-- 409 `host_group_name_taken` is shown at the name field: the `detail` and that archived groups keep their names. The limit of the description is counted like in the backend (500 UTF-16 units).
+- 409 `host_group_name_taken` is shown at the name field: the `detail` and that archived groups keep their names. The limit of the description is 500 Unicode code points, like in the backend.
 - The list is loaded again after every closed dialog and every result. **Unknown result** (0, 5xx): never "not created" or "not saved"; the dialog stays open with the typed text. A later 409 for the same name says that it can be the group from the earlier attempt.
 - **Known limit:** `HostGroupUpdate` has no `rowVersion`; when two admins edit a description, the last save wins.
 

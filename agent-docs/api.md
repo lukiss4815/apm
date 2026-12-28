@@ -77,6 +77,7 @@ Step 1 applies to routes that exist: a path that matches no route is 404 `not_fo
 
 ## 4. Request/response notes per area
 
+- **Host group description:** the rules of a playbook description ([ansible-integration.md §4.3](ansible-integration.md#43-level-1-validation-backend-own-code--runs-on-save-preview-validate-and-submit)) with a limit of 500 Unicode code points: control characters other than `\n`, `\r`, `\t` (incl. NUL) and unpaired surrogates are rejected, always with the key `description`. Checked at step 2 (§3, D-14).
 - **Create playbook:** body `{name, description, targetGroupIds}` → playbook + Draft v1 (`become=false`, `gatherFacts=true`, no tasks). `Location` points to the playbook; `draftVersionId` in the body points to the new Draft. 409 only from a database guard (§6.2), e.g. a selected group archived concurrently → `host_group_archived`.
 - **Update playbook:** a request that changes neither name nor description changes nothing: no audit event, `updated_at` untouched; the response is the unchanged playbook.
 - **Create draft:** copy of the latest version (by number) as described in [workflow.md §2](workflow.md#2-version-state-machine); the target groups keep their order without the archived ones, renumbered `1..n`. Version number = max(existing numbers) + 1, so a discarded Draft's number may be used again (its audit events keep the old `versionId`).

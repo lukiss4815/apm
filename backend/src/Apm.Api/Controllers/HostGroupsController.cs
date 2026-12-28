@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Apm.Api.Auth;
 using Apm.Application.Features.HostGroups;
+using Apm.Application.Features.Playbooks.Validation;
 using Apm.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,15 +17,26 @@ public sealed class HostGroupCreateRequest
         ErrorMessage = "The name must start with a lowercase letter and contain only lowercase letters, digits and '_' (at most 63 characters).")]
     public string? Name { get; set; }
 
-    [MaxLength(500, ErrorMessage = "The description must be at most 500 characters.")]
+    [HostGroupDescription]
     public string? Description { get; set; }
 }
 
 /// <summary>Schema <c>HostGroupUpdate</c>: only the description; unknown properties (including <c>name</c>) are ignored.</summary>
 public sealed class HostGroupUpdateRequest
 {
-    [MaxLength(500, ErrorMessage = "The description must be at most 500 characters.")]
+    [HostGroupDescription]
     public string? Description { get; set; }
+}
+
+/// <summary>
+/// The description rules of <see cref="TextRules.CheckHostGroupDescription"/> as a model-binding attribute: host group
+/// bodies keep their limits at step 2 of api.md §3 (D-14).
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+internal sealed class HostGroupDescriptionAttribute : ValidationAttribute
+{
+    protected override ValidationResult? IsValid(object? value, ValidationContext validationContext) =>
+        TextRules.CheckHostGroupDescription((string?)value) is { } error ? new ValidationResult(error) : ValidationResult.Success;
 }
 
 [ApiController]

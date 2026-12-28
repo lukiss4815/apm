@@ -45,9 +45,11 @@ import {
       <mat-dialog-content class="fields">
         <mat-form-field>
           <mat-label>Name</mat-label>
-          <input matInput formControlName="name" [maxlength]="nameMax" data-testid="ep-name" />
+          <input matInput formControlName="name" data-testid="ep-name" />
           @if (form.controls.name.hasError('required')) {
             <mat-error>Name is required.</mat-error>
+          } @else if (form.controls.name.hasError('maxlength')) {
+            <mat-error>Use at most {{ nameMax }} characters.</mat-error>
           } @else if (form.controls.name.hasError('server')) {
             <mat-error>{{ form.controls.name.getError('server') }}</mat-error>
           }
@@ -58,10 +60,11 @@ import {
             matInput
             rows="3"
             formControlName="description"
-            [maxlength]="descriptionMax"
             data-testid="ep-description"
           ></textarea>
-          @if (form.controls.description.hasError('server')) {
+          @if (form.controls.description.hasError('maxlength')) {
+            <mat-error>Use at most {{ descriptionMax }} characters.</mat-error>
+          } @else if (form.controls.description.hasError('server')) {
             <mat-error>{{ form.controls.description.getError('server') }}</mat-error>
           }
         </mat-form-field>

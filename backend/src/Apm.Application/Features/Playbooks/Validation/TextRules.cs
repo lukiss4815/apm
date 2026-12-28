@@ -9,6 +9,7 @@ public static class TextRules
 {
     public const int MaxNameLength = 200;
     public const int MaxDescriptionLength = 2000;
+    public const int MaxHostGroupDescriptionLength = 500;
     public const int MaxCommentLength = 2000;
     public const int MaxValueLength = 100_000;
 
@@ -32,6 +33,9 @@ public static class TextRules
 
     /// <summary>Playbook description: ≤ 2000 code points, no control characters except <c>\n</c>, <c>\r</c>, <c>\t</c>.</summary>
     public static string? CheckDescription(string? description) => CheckFreeText(description, "description", MaxDescriptionLength);
+
+    /// <summary>Host group description (api.md §4): the rules of a playbook description, ≤ 500 code points.</summary>
+    public static string? CheckHostGroupDescription(string? description) => CheckFreeText(description, "description", MaxHostGroupDescriptionLength);
 
     /// <summary>Review comment (api.md §4): the rules of a description. Whether it may be blank depends on the decision.</summary>
     public static string? CheckComment(string? comment) => CheckFreeText(comment, "comment", MaxCommentLength);

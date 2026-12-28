@@ -118,15 +118,17 @@ describe('HostGroupDialog', () => {
       backend.expectOne(URL).flush(WEB);
     });
 
-    it('description: 500 UTF-16 units at most, like the backend', async () => {
+    it('description: 500 code points at most, like the contract', async () => {
       await type('hg-name', 'web');
-      await type('hg-description', '😀'.repeat(250) + 'x');
+      await type('hg-description', '😀'.repeat(501));
       await save();
       expect(text('hg-description-error')).toBe('Use at most 500 characters.');
       backend.expectNone(URL);
-      await type('hg-description', '😀'.repeat(250));
+      await type('hg-description', '😀'.repeat(500));
       await save();
-      backend.expectOne(URL).flush(WEB);
+      const request = backend.expectOne(URL);
+      expect(request.request.body).toEqual({ name: 'web', description: '😀'.repeat(500) });
+      request.flush(WEB);
     });
 
     it('one request for two clicks; the dialog cannot be closed while it runs', async () => {

@@ -154,7 +154,7 @@ Errors use keys relative to the request body; **task indexes are 0-based array i
 
 The two normalizations (empty values removed, `\r\n` → `\n`) also define what a save stores (§4.2).
 
-Rules for every user string (playbook name and description, task names, option values, list elements, dict values): lengths are counted in Unicode code points – the unit of PostgreSQL `length()` and of JSON Schema `maxLength` – not UTF-16 code units; an unpaired UTF-16 surrogate (invalid Unicode, which PostgreSQL cannot store) is an error with the key of the field. Pattern checks never accept a trailing `\n` (.NET `$` matches before it, PostgreSQL `~` does not).
+Rules for every user string (playbook name and description, task names, option values, list elements, dict values; also the host group description, which is checked earlier – [api.md §4](api.md)): lengths are counted in Unicode code points – the unit of PostgreSQL `length()` and of JSON Schema `maxLength` – not UTF-16 code units; an unpaired UTF-16 surrogate (invalid Unicode, which PostgreSQL cannot store) is an error with the key of the field. Pattern checks never accept a trailing `\n` (.NET `$` matches before it, PostgreSQL `~` does not).
 
 Testing the table (B3a): every row has a unit test of the validator that asserts its error key. Rows that only apply to an operation B3 does not expose (validate, submit) are tested through the validator's operation parameter; the `dict` and `suboptions` rows use a synthetic module definition (§3.4: no imported option has them).
 

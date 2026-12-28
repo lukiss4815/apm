@@ -1,12 +1,10 @@
 import { AbstractControl, ValidationErrors } from '@angular/forms';
+import { codePoints } from '../../shared/form-validators/form-validators';
+
+export { codePoints } from '../../shared/form-validators/form-validators';
 
 /** Contract limit of `ReviewCreate.comment`, in Unicode code points (api.md §4). */
 export const COMMENT_MAX_LENGTH = 2000;
-
-/** Like the backend: a surrogate pair counts once. */
-export function codePoints(text: string): number {
-  return [...text].length;
-}
 
 /** Empty or only Unicode whitespace; `trim()` would also remove U+FEFF, which the backend keeps. */
 export function isBlank(text: string): boolean {

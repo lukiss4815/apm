@@ -26,13 +26,13 @@ import { HostGroup } from '../../../api/generated/models/host-group';
 import { SKIP_NOT_FOUND_PAGE } from '../../../core/http/error.interceptor';
 import { toProblemDetails } from '../../../core/http/problem-details';
 import { isResultUnknown, statusOf } from '../../../core/http/request-result';
-import { descriptionOrNull } from '../../../shared/form-validators/form-validators';
+import { descriptionOrNull, maxCodePoints } from '../../../shared/form-validators/form-validators';
 import { applyServerErrors } from '../../../shared/form-validators/server-errors';
 
 /** `HostGroupCreate.name` (openapi.yaml). */
 const NAME_PATTERN = /^[a-z][a-z0-9_]{0,62}$/;
 const RESERVED_NAMES = ['all', 'ungrouped', 'localhost'];
-/** Counted in UTF-16 units, like the backend does for this field. */
+/** Contract limit of the description, in Unicode code points. */
 const DESCRIPTION_MAX_LENGTH = 500;
 
 function notReserved(control: AbstractControl<string>): ValidationErrors | null {
@@ -100,7 +100,7 @@ export class HostGroupDialog {
     }),
     description: new FormControl(this.group?.description ?? '', {
       nonNullable: true,
-      validators: Validators.maxLength(DESCRIPTION_MAX_LENGTH),
+      validators: maxCodePoints(DESCRIPTION_MAX_LENGTH),
     }),
   });
 
